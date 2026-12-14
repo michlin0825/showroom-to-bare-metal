@@ -1,0 +1,29 @@
+# Local secrets & environment-specific overrides (NEVER commit!)
+secrets.env
+*.secret.yaml
+*.local.yaml
+*.local.yml
+terraform.tfvars
+*.auto.tfvars
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Cluster credentials, kubeconfigs, pull secrets, & keys
+kubeconfig
+*kubeconfig*
+pull-secret*
+*pull_secret*
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Cloned upstream reference repos & scratch artifacts
+upstream/
+upstream-cache/
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

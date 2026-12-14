@@ -1,0 +1,31 @@
+# Showroom to Bare Metal
+
+**Hardening Red Hat's Official OpenShift AI, Virtualization, Air-Gap, & Managed Cloud Labs on Real Constrained Hardware.**
+
+This repository is the companion code & manifest bank for the **`Showroom to Bare Metal`** technical blog series on Dev.to. Every YAML manifest here is declarative, modular (zero `sed` patching, zero live pod hot-patching), and battle-tested on bare-metal Single Node OpenShift (`Minisforum MS-01` + `NVIDIA RTX A1000 8GB` + `ESXi 8.0 U3e Free`), Intel NUC SNO, and PAYG AWS/Azure managed OpenShift clusters.
+
+---
+
+## Series Roadmap & Live Labs
+
+| # | Lab | Focus | Status | Manifests & Article |
+| :-: | :--- | :--- | :---: | :--- |
+| **01** | **Lab A1** | **RHOAI 3.5.6 on 8 GB GPU & Free ESXi 8** (`Llama-3.2-3B`, `OGX` Playground, MCP, `llm-d` ClusterIP Gateway) | **✅ LIVE** | [manifests/lab-a1](manifests/lab-a1/) · [Post #01](blog/01-rhoai35-rtx-a1000-battle-scars.md) |
+| | | | | |
+| **02** | **Lab A2** | Govern & Benchmark with `EvalHub`, MaaS Rate Limiting, & DCGM | Planned | Coming next |
+| | | | | |
+| **03–05** | **Labs A3–A5** | Enterprise RAG (`zh-TW`), NeMo Guardrails & Safety, OpenTelemetry Tracing | Planned | Track A (RHOAI 3.5) |
+| | | | | |
+| **06–10** | **Labs B1–B5** | OpenShift Virtualization, MTV Migration Factory, AAP, OADP DR, Break-Fix | Planned | Track B (Virt & Automation) |
+| | | | | |
+| **11** | **Lab C1** | Single-Pass Disconnected / Air-Gapped OpenShift + RHOAI | Planned | Track C (Air-Gap Capstone) |
+| | | | | |
+| **12–15** | **Labs R1–R4** | AWS ROSA HCP (`Terraform`, Zero-Egress/Shared VPC, Multi-Region DR) & Azure ARO HCP Contrast | Planned | Track D (Managed Cloud) |
+
+---
+
+## Security & Credential Hygiene
+
+- **Zero secrets committed:** All credentials (pull secrets, vCenter passwords, GitHub PATs, AWS/Azure account IDs) are kept out of manifests and loaded strictly from git-ignored `secrets.env` / `terraform.tfvars` files generated from committed `*.example` templates.
+- **Private lab FQDNs:** Example routes (e.g., `apps.ai.lab.local`) use private non-routable lab domains — swap in your own cluster's `apps.<cluster-domain>` before applying.
+- **Pre-commit secret guard:** Install [`scripts/pre-commit-secret-guard.sh`](scripts/pre-commit-secret-guard.sh) into `.git/hooks/pre-commit` to block accidental secret commits automatically.
