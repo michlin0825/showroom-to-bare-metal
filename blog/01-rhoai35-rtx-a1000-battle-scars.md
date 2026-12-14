@@ -288,7 +288,7 @@ Pair it with a `termination: passthrough` OpenShift `Route` pointing to `openshi
 Copying community vLLM manifests often breaks under OpenShift's strict `restricted-v2` SCC (`PermissionError: '/.cache/huggingface'`), while default RHCL/Authorino gateways can time out under slow auth handshakes (`RHOAIENG-80360`).
 
 **2. The Root Cause**
-OpenShift enforces arbitrary non-root UIDs (e.g., `1000860000`) with read-only root home directories, and RHCL's default Authorino timeout is aggressive on constrained control planes.
+Even when you serve weights strictly from a local **OCI ModelCar** (`/mnt/models`) with zero Hugging Face Hub downloads, vLLM still uses Hugging Face's Python `transformers` and `huggingface_hub` libraries internally to parse `config.json`, `tokenizer.json`, and model metadata. Those libraries default to creating cache directories under `$HOME/.cache/huggingface` — which fails under OpenShift's `restricted-v2` SCC because arbitrary non-root UIDs (e.g., `1000860000`) map `$HOME` to a read-only `/` root filesystem. Separately, RHCL's default Authorino timeout is aggressive on constrained control planes.
 
 **3. The Clean Declarative Fix**
 Bake all three hardening lines directly into your base manifests from Day 1:
