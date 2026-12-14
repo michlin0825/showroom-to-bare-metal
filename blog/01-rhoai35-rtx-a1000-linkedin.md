@@ -8,7 +8,7 @@ I just got Llama-3.2-3B-Instruct running at 70 tok/s (117ms TTFT, 58°C) with RH
 • No Max tokens slider in Playground UI: patching OGXServer VLLM_MAX_TOKENS_1=1024 to satisfy input + max_tokens <= 2048.
 • Bare-metal platform: none Gateway API: fixing LoadBalancer <pending> with ClusterIP parametersRef + passthrough Route.
 
-Full deep dive + KV-cache math + 5 fixed-GPU levers: <YOUR_DEVTO_URL>
+Full deep dive + KV-cache math + 5 fixed-GPU levers: https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5
 Clean modular YAMLs (00–08, zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a1
 
 [Attach: assets/a1/01-playground-50tps-hero.png]

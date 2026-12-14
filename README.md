@@ -10,7 +10,7 @@ This repository is the companion code & manifest bank for the **`Showroom to Bar
 
 | # | Lab | Focus | Status | Manifests & Article |
 | :-: | :--- | :--- | :---: | :--- |
-| **01** | **Lab A1** | **RHOAI 3.5.6 on 8 GB GPU & Free ESXi 8** (`Llama-3.2-3B`, `OGX` Playground, MCP, `llm-d` ClusterIP Gateway) | **✅ LIVE** | [manifests/lab-a1](manifests/lab-a1/) · [Post #01](blog/01-rhoai35-rtx-a1000-battle-scars.md) |
+| **01** | **Lab A1** | **RHOAI 3.5.6 on 8 GB GPU & Free ESXi 8** (`Llama-3.2-3B`, `OGX` Playground, MCP, `llm-d` ClusterIP Gateway) | **✅ LIVE** | [manifests/lab-a1](manifests/lab-a1/) · [Dev.to Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) |
 | | | | | |
 | **02** | **Lab A2** | Govern & Benchmark with `EvalHub`, MaaS Rate Limiting, & DCGM | Planned | Coming next |
 | | | | | |
