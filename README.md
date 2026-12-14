@@ -16,7 +16,7 @@ This repository is the companion code & manifest bank for the **`Showroom to Bar
 | | | | | |
 | **03–05** | **Labs A3–A5** | Enterprise RAG (`zh-TW`), NeMo Guardrails & Safety, OpenTelemetry Tracing | Planned | Track A (RHOAI 3.5) |
 | | | | | |
-| **06–11** | **Labs B1–B6** | OpenShift Virtualization, MTV Migration Factory, OADP DR, Break-Fix, & **Legacy SQL Server FCI (SCSI-3 PR) vs. AAG Capstone** | Planned | Track B (Virt & Stateful DB) |
+| **06–11** | **Labs B1–B6** | OpenShift Virtualization, MTV Migration Factory, **Bare-Metal Networking (`SMB` L2 vs. `ENT` BGP/BFD + UDN)**, OADP DR, Break-Fix, & **Legacy SQL Server FCI (SCSI-3 PR) vs. AAG Capstone** | Planned | Track B (Virt & Stateful DB) |
 | | | | | |
 | **12** | **Lab C1** | Single-Pass Disconnected / Air-Gapped OpenShift + RHOAI | Planned | Track C (Air-Gap Capstone) |
 | | | | | |
