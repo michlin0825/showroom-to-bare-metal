@@ -16,7 +16,7 @@ _How I got Llama-3.2-3B hitting **70 tok/s (117ms TTFT)** with RHOAI 3.5.6 Gen A
 This post is built directly on Red Hat's official flagship RHOAI 3.x workshop, **[`rhpds/redhat-openshift-ai-3-showroom`](https://github.com/rhpds/redhat-openshift-ai-3-showroom)**. The original Showroom lab is designed to showcase Red Hat OpenShift AI 3.x's end-to-end Gen AI story in one flow:
 * Serving an LLM (`Llama-3.2-3B-Instruct`) from an **OCI ModelCar** on **vLLM** using `HardwareProfile`s and KServe `RawDeployment`,
 * Interacting with it inside the new **Gen AI Studio Playground** wired to **Model Context Protocol (MCP)** tool servers, and
-* Standing up the **`llm-d` / Red Hat Connectivity Link (RHCL) Gateway API** foundation for Model-as-a-Service (MaaS).
+* Building the Kubernetes **Gateway API** inference layer (`llm-d` + Red Hat Connectivity Link) for shared Model-as-a-Service.
 
 In Red Hat's hosted cloud sandbox, that workshop runs on an AWS `g5.2xlarge` with a 24 GB NVIDIA A10G, plenty of vCPUs, and automatic cloud LoadBalancers — so everything looks effortless. **Why rebuild it on bare metal?** Because real enterprise edge, factory-floor, and regulated on-prem OpenShift clusters rarely look like a clean cloud sandbox. Stripping away the cloud safety net — running that **exact same RHOAI 3.5.6 stack** on an **8 GB NVIDIA RTX A1000**, an **8 vCPU Free ESXi 8 cap**, and **`platform: none`** with no cloud LoadBalancer — immediately surfaces every hidden sizing, CRD, and ingress assumption before a customer production rollout does.
 
