@@ -1,6 +1,6 @@
 Cloud AI sandboxes hide the friction. Put Red Hat OpenShift AI 3.5.6 on an 8 GB NVIDIA RTX A1000 and an 8 vCPU Free ESXi 8 host, and every hidden assumption breaks fast.
 
-I just got Llama-3.2-3B-Instruct running at 56 tok/s (67ms TTFT, 58°C) with RHOAI 3.5.6 Gen AI Playground, MCP discovery, and a bare-metal llm-d Gateway on a Minisforum MS-01 — zero sed hacks, zero root SCCs.
+I just got Llama-3.2-3B-Instruct running at 70 tok/s (117ms TTFT, 58°C) with RHOAI 3.5.6 Gen AI Playground, MCP discovery, and a bare-metal llm-d Gateway on a Minisforum MS-01 — zero sed hacks, zero root SCCs.
 
 4 battle scars nobody warns you about:
 • Exact GQA KV-cache math (112 KiB/token): why upstream 20K context OOMs an 8 GB GPU at ~10 GiB — and why --max-model-len=2048 + --enforce-eager holds rock-solid at 7471 / 8188 MiB.
