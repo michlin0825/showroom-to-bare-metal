@@ -1,5 +1,5 @@
 ---
-title: "Running Red Hat OpenShift AI 3.5 on an 8 GB GPU & Free ESXi 8: 6 Production Battle Scars Cloud Sandboxes Hide"
+title: "Running Red Hat OpenShift AI 3.5 on an 8 GB GPU: 6 Production Battle Scars Cloud Sandboxes Hide"
 published: false
 description: "Llama-3.2-3B at 70 tok/s (117ms TTFT) with OGX Playground & llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, & RHOAI 3.5.6 fixes."
 tags: openshift, ai, kubernetes, homelab
