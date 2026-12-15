@@ -1,0 +1,54 @@
+{
+  "id": "tmmluplus_taiwan",
+  "name": "TMMLU+ (Taiwan Traditional Chinese)",
+  "title": "TMMLU+ Taiwan Traditional Chinese (iKala & NYCU)",
+  "description": "Custom EvalHub provider exposing Taiwan Traditional Chinese TMMLU+ (ikala/tmmluplus) benchmarks via RHOAI's official lm-evaluation-harness runtime.",
+  "runtime": {
+    "k8s": {
+      "Image": "registry.redhat.io/rhoai/odh-ta-lmes-job-rhel9@sha256:2f1161958b95fb738594767662fe011cbe32f02f0357924081c96b3533be3f4b",
+      "Entrypoint": [
+        "/opt/app-root/bin/python",
+        "/opt/app-root/src/main.py"
+      ],
+      "CPURequest": "100m",
+      "MemoryRequest": "256Mi",
+      "CPULimit": "500m",
+      "MemoryLimit": "4Gi"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "tmmluplus_administrative_law",
+      "name": "TMMLU+ Taiwan Administrative Law (zh-TW)",
+      "description": "Taiwan administrative law multiple-choice benchmark in Traditional Chinese (ikala/tmmluplus).",
+      "category": "multilingual",
+      "metrics": ["acc", "acc_norm"],
+      "num_few_shot": 0,
+      "tags": ["zh-TW", "taiwan", "tmmluplus", "law", "lm_eval"],
+      "primary_score": { "metric": "acc_norm" },
+      "pass_criteria": { "threshold": 0.25 }
+    },
+    {
+      "id": "tmmluplus_management_accounting",
+      "name": "TMMLU+ Taiwan Management Accounting (zh-TW)",
+      "description": "Taiwan management accounting multiple-choice benchmark in Traditional Chinese (ikala/tmmluplus).",
+      "category": "multilingual",
+      "metrics": ["acc", "acc_norm"],
+      "num_few_shot": 0,
+      "tags": ["zh-TW", "taiwan", "tmmluplus", "finance", "lm_eval"],
+      "primary_score": { "metric": "acc_norm" },
+      "pass_criteria": { "threshold": 0.25 }
+    },
+    {
+      "id": "tmmluplus_engineering_math",
+      "name": "TMMLU+ Taiwan Engineering Math (zh-TW)",
+      "description": "Taiwan engineering mathematics multiple-choice benchmark in Traditional Chinese (ikala/tmmluplus).",
+      "category": "multilingual",
+      "metrics": ["acc", "acc_norm"],
+      "num_few_shot": 0,
+      "tags": ["zh-TW", "taiwan", "tmmluplus", "engineering", "lm_eval"],
+      "primary_score": { "metric": "acc_norm" },
+      "pass_criteria": { "threshold": 0.25 }
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+# Lab A2 — Kuadrant (Authorino + Limitador) + MaaS & Inference Gateways (Bare-Metal No-LB)
+# Verified against RHOAI 3.5.6 + rhpds/redhat-ai-inference bare-metal pattern:
+#   - Service uses type: LoadBalancer so `oc patch svc --subresource=status` can inject
+#     the *.apps.ai.lab.local Route hostname into gateway.status.addresses (required by maas-api!)
+#   - OpenShift reencrypt Routes terminate external TLS and forward SNI to the Gateway Services.
+---
+apiVersion: kuadrant.io/v1beta1
+kind: Kuadrant
+metadata:
+  name: kuadrant
+  namespace: kuadrant-system
+spec:
+  observability:
+    enable: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authorino-authorino-authorization
+  namespace: kuadrant-system
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: authorino-server-cert
+spec:
+  internalTrafficPolicy: Cluster
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack
+  ports:
+    - name: grpc
+      port: 50051
+      protocol: TCP
+      targetPort: 50051
+    - name: http
+      port: 5001
+      protocol: TCP
+      targetPort: 5001
+  selector:
+    authorino-resource: authorino
+    control-plane: controller-manager
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: operator.authorino.kuadrant.io/v1beta1
+kind: Authorino
+metadata:
+  name: authorino
+  namespace: kuadrant-system
+spec:
+  replicas: 1
+  clusterWide: true
+  listener:
+    tls:
+      enabled: true
+      certSecretRef:
+        name: authorino-server-cert
+  logLevel: info
+  oidcServer:
+    tls:
+      enabled: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: authorino-authorino
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: authorino-manager-role
+subjects:
+  - kind: ServiceAccount
+    name: authorino-authorino
+    namespace: kuadrant-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: authorino-authorino-k8s-auth
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: authorino-manager-k8s-auth-role
+subjects:
+  - kind: ServiceAccount
+    name: authorino-authorino
+    namespace: kuadrant-system
+---
+# 1. Shared MaaS Gateway (hardcoded name: openshift-ingress/maas-default-gateway)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: maas-default-gateway-config
+  namespace: openshift-ingress
+data:
+  service: |
+    metadata:
+      annotations:
+        service.beta.openshift.io/serving-cert-secret-name: "maas-gw-service-tls"
+    spec:
+      type: LoadBalancer
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: maas-default-gateway
+  namespace: openshift-ingress
+  annotations:
+    opendatahub.io/managed: "false"
+    security.opendatahub.io/authorino-tls-bootstrap: "true"
+  labels:
+    app.kubernetes.io/name: maas
+    app.kubernetes.io/instance: maas-default-gateway
+    app.kubernetes.io/component: gateway
+    kuadrant.io/gateway: "true"
+spec:
+  gatewayClassName: data-science-gateway-class
+  infrastructure:
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: maas-default-gateway-config
+  listeners:
+    - name: https
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: maas-gw-service-tls
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: maas-gateway-route
+  namespace: openshift-ingress
+  labels:
+    gateway.networking.k8s.io/gateway-name: maas-default-gateway
+  annotations:
+    haproxy.router.openshift.io/timeout: 300s
+spec:
+  host: maas.apps.ai.lab.local
+  to:
+    kind: Service
+    name: maas-default-gateway-data-science-gateway-class
+    weight: 100
+  port:
+    targetPort: https
+  tls:
+    termination: reencrypt
+    insecureEdgeTerminationPolicy: Redirect
+# Note: Only `maas-default-gateway` is deployed on 8-vCPU SNO (all models route
+# through MaaS; omitting a second unauthenticated inference gateway saves +100m CPU).

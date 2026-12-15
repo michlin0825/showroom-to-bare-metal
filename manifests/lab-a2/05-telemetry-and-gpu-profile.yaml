@@ -1,0 +1,52 @@
+# Lab A2 — MaaS Token TelemetryPolicy (FinOps showback labels) & RTX A1000 HardwareProfile
+---
+apiVersion: extensions.kuadrant.io/v1alpha1
+kind: TelemetryPolicy
+metadata:
+  name: maas-telemetry
+  namespace: openshift-ingress
+  labels:
+    app.kubernetes.io/part-of: maas-observability
+spec:
+  metrics:
+    default:
+      labels:
+        cost_center: 'has(auth.identity.subscription_info.costCenter) ? auth.identity.subscription_info.costCenter: ""'
+        group: auth.identity.groups_str
+        model: responseBodyJSON("/model")
+        organization_id: 'has(auth.identity.subscription_info.organizationId) ? auth.identity.subscription_info.organizationId: ""'
+        subscription: auth.identity.selected_subscription
+        user: auth.identity.userid
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: maas-default-gateway
+---
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: nvidia-rtx-a1000-8gb
+  namespace: redhat-ods-applications
+  annotations:
+    opendatahub.io/display-name: "NVIDIA RTX A1000 8GB"
+    opendatahub.io/description: "Bare-metal MS-01 RTX A1000 8GB (50m CPU req for 8 vCPU SNO)"
+spec:
+  identifiers:
+    - displayName: CPU
+      identifier: cpu
+      minCount: "50m"
+      maxCount: 4
+      defaultCount: "50m"
+      resourceType: CPU
+    - displayName: Memory
+      identifier: memory
+      minCount: 2Gi
+      maxCount: 8Gi
+      defaultCount: 4Gi
+      resourceType: Memory
+    - displayName: NVIDIA GPU
+      identifier: nvidia.com/gpu
+      minCount: 1
+      maxCount: 1
+      defaultCount: 1
+      resourceType: Accelerator

@@ -12,9 +12,11 @@ This repository is the companion code & manifest bank for the **`Showroom to Bar
 | :-: | :--- | :--- | :---: | :--- |
 | **01** | **Lab A1** | **RHOAI 3.5.6 on 8 GB GPU & Free ESXi 8** (`Llama-3.2-3B`, `OGX` Playground, MCP, `llm-d` ClusterIP Gateway) | **✅ LIVE** | [manifests/lab-a1](manifests/lab-a1/) · [Dev.to Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) |
 | | | | | |
-| **02** | **Lab A2** | Govern & Benchmark with `EvalHub`, MaaS Rate Limiting, & DCGM | Planned | Coming next |
+| **02** | **Lab A2 · Part 1** | **Hybrid MaaS Governance on RHOAI 3.5.6** (Free `429` vs Gold `200`, Gateway API `platform: none`, Local `3B` + External NVIDIA NIM `120B`, IPP label fix & `410` EOL hot-swap) | **✅ READY** | [manifests/lab-a2](manifests/lab-a2/) · [Post #02 Draft](blog/02-rhoai35-maas-hybrid-governance.md) |
 | | | | | |
-| **03–05** | **Labs A3–A5** | Enterprise RAG (`zh-TW`), NeMo Guardrails & Safety, OpenTelemetry Tracing | Planned | Track A (RHOAI 3.5) |
+| **03** | **Lab A2 · Part 2** | **Proving AI Readiness on 8 GB GPU** (`EvalHub v1`, `MLflow 3.14.0`, Taiwan `TMMLU+` `3B` vs `120B`, `C=1..24` SLA knee `520.5 tok/s` & `1->8->16 GPU` Scaling Bridge) | **✅ READY** | [manifests/lab-a2](manifests/lab-a2/) · [Post #03 Draft](blog/03-rhoai35-evalhub-tmmluplus-sla.md) |
+| | | | | |
+| **04–06** | **Labs A3–A5** | Enterprise RAG (`zh-TW`), NeMo Guardrails & Safety, OpenTelemetry Tracing | Planned | Track A (RHOAI 3.5) |
 | | | | | |
 | **06–11** | **Labs B1–B6** | OpenShift Virtualization, MTV Migration Factory, **Bare-Metal Networking (`SMB` L2 vs. `ENT` BGP/BFD + UDN)**, OADP DR, Break-Fix, & **Legacy SQL Server FCI (SCSI-3 PR) vs. AAG Capstone** | Planned | Track B (Virt & Stateful DB) |
 | | | | | |
