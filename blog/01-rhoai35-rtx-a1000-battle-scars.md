@@ -23,6 +23,7 @@ In Red Hat's hosted cloud sandbox, that workshop runs on an AWS `g5.2xlarge` wit
 And once you respect the physics, an 8 GB edge GPU flies:
 
 ![RHOAI 3.5.6 Gen AI Playground running Llama-3.2-3B-Instruct at 70 tokens per second and 117ms TTFT on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/01-playground-50tps-hero.png)
+
 _Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving `Llama-3.2-3B-Instruct` at **70 T/s**, **117ms TTFT**, and **1.46s total** on an 8 GB RTX A1000 — notice `Settings -> Model` exposes only `Temperature` and `Streaming` (no `Max tokens` slider, which causes Battle Scar #4 below)._
 
 ### What You'll Learn in 8 Minutes
@@ -40,6 +41,7 @@ _Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving `Llama-3.2-
 My testbed is a single **Minisforum MS-01** running **ESXi 8.0 U3e Free** with PCIe DirectPath passthrough handing a low-profile **NVIDIA RTX A1000 (8 GB / 50W)** directly to an **OpenShift 4.20 Single Node OpenShift (`v1.33.13`)** VM.
 
 ![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png)
+
 _Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both the `data-science-gateway` (OGX Playground + TrustyAI CRD + MCP) and the bare-metal `ClusterIP` `llm-d` Gateway path down to PCIe DirectPath RTX A1000._
 
 Here is the exact hardware gap between Red Hat's upstream `redhat-openshift-ai-3-showroom` sandbox and my bare-metal SNO box:
@@ -328,15 +330,19 @@ manifests/lab-a1/
 Here is the end-to-end live verification across the RHOAI 3.5.6 UI, bare-metal NVIDIA GPU driver pod, and OpenShift Gateway/SCC layer:
 
 ![RHOAI 3.5.6 Projects Deployments tab showing llama-32-3b-instruct Ready on NVIDIA RTX A1000 8GB](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/02-rhoai35-deployments-ready.png)
+
 _Figure 3: RHOAI 3.5.6 `Projects -> my-first-model -> Deployments` showing `llama-32-3b-instruct` green **Ready** on `vLLM NVIDIA GPU ServingRuntime for KServe (v0.24.0 Latest)` bound to `HardwareProfile/NVIDIA RTX A1000 8GB`._
 
 ![RHOAI 3.5.6 Gen AI Playground MCP tab showing GitHub-MCP-Server discovered](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/03-playground-mcp-settings.png)
+
 _Figure 4: Gen AI Playground `Settings -> MCP` discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **70 T/s (117ms TTFT)** response._
 
 ![nvidia-smi output showing VLLM::EngineCore using 7471MiB of 8188MiB at 58C on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png)
+
 _Figure 5: Live `nvidia-smi` from inside the NVIDIA GPU Operator driver pod — `VLLM::EngineCore` holding steady at **7471 / 8188 MiB (91.2%)** and a cool **58°C (30% fan)** under CUDA 13.2 / Driver `595.91.07`._
 
 ![OpenShift terminal showing ClusterIP Gateway Programmed True, passthrough Route, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png)
+
 _Figure 6: Live verification of `openshift-ai-inference` (`ClusterIP`, `Programmed: True`, `passthrough` Route on `inference-gateway.apps.ai.lab.local`) and zero-root `openshift.io/scc: restricted-v2` + `HF_HOME: /tmp/hf_home`._
 
 ### Observed Telemetry Scorecard
@@ -391,7 +397,7 @@ And here is how every homelab workaround in this post translates directly to ent
 
 ---
 
-## 8. Save-This Cheat Sheet & Next in the Series
+## 8. Cheat Sheet & Next in the Series
 
 ### Bookmark Cheat Sheet (RHOAI 3.5.6 on Constrained Bare Metal)
 1. **Shift-left first:** Check `oc explain hardwareprofile.spec`, `oc get template vllm-cuda-runtime-template`, and `oc get secret -n openshift-ingress` before applying any workshop YAML.
