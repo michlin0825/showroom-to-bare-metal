@@ -1,6 +1,6 @@
 ---
 title: "Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Cloud-Burst Failover"
-published: false
+published: true
 description: "Multi-tenant MaaS on bare-metal OpenShift AI 3.5.6: Free 429 vs Gold 200 token limits, Local 3B + External NVIDIA NIM 120B behind ONE Gateway, IPP secret label fix, & zero-downtime EOL swap."
 tags: openshift, ai, kubernetes, devops
 series: "Showroom to Bare Metal"
@@ -36,7 +36,7 @@ _Figure 1: Live Red Hat OpenShift AI 3.5.6 **`Subscriptions`** view — **`maas-
   3. **Hall-of-Fame Scar:** Fixing `HTTP 500: authType 'apikey' credentials not found` via IPP's undocumented `inference.llm-d.ai/ipp-managed=true` Secret label.
   4. **Real-World Day-2 Proof:** Zero-downtime hot-swap when `meta/llama-3.3-70b-instruct` returned live **`HTTP 410 Gone`** (EOL) — cutting over to **`nvidia/nemotron-3.5-super-vl-120b-a12b`** with zero client changes.
 
-*(In **Part 2 — Post #03**, we run `EvalHub v1`, `MLflow 3.14.0`, a Taiwan `TMMLU+` Traditional Chinese `3B vs 120B` showdown, and a 6-point bare-metal concurrency SLA sweep through this exact governed gateway.)*
+*(In **[Part 2 — Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we run `EvalHub v1`, `MLflow 3.14.0`, a Taiwan `TMMLU+` Traditional Chinese `3B vs 120B` showdown, and a 6-point bare-metal concurrency SLA sweep through this exact governed gateway.)*
 
 > 💡 **Key Takeaway:** Enterprise MaaS isn't just an API proxy — it decouples tenants from GPU hardware and cloud vendors so you can enforce token budgets, isolate tiers, and swap EOL cloud models with a 1-line GitOps edit.
 
@@ -251,4 +251,4 @@ curl -sk -H "Authorization: Bearer $GOLD_KEY" "$U" | jq '.data[].id'
 ### Next in the Series: Lab A2 · Part 2 (Post #03)
 Now that our hybrid MaaS gateway governs every token cleanly, **how do we prove our models are actually accurate *and* fast enough for production before shipping them?**
 
-In **Post #03 (`Proving AI Readiness on an 8 GB GPU: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Bare-Metal Concurrency SLAs`)**, we wire **`EvalHub v1`** + **`MLflow 3.14.0`** directly into this governed gateway, hit two surprise evaluation battle scars (bare-metal Two-CA `HTTP 502` and HuggingFace `datasets >= 4.0` banning `tmmluplus.py`), prove why **even a 40× larger `120B` US model only scores `50%` on Taiwan Administrative Law (`zh-TW`)**, and push our `50W` RTX A1000 to **`520.5 tok/s` (`19.1×`)** to map the exact `C = 16` SLA knee and `1 -> 8 -> 16 GPU` enterprise scaling blueprint!
+In **[Post #03 (`Proving AI Readiness on an 8 GB GPU: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Bare-Metal Concurrency SLAs`)](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we wire **`EvalHub v1`** + **`MLflow 3.14.0`** directly into this governed gateway, hit two surprise evaluation battle scars (bare-metal Two-CA `HTTP 502` and HuggingFace `datasets >= 4.0` banning `tmmluplus.py`), prove why **even a 40× larger `120B` US model only scores `50%` on Taiwan Administrative Law (`zh-TW`)**, and push our `50W` RTX A1000 to **`520.5 tok/s` (`19.1×`)** to map the exact `C = 16` SLA knee and `1 -> 8 -> 16 GPU` enterprise scaling blueprint!

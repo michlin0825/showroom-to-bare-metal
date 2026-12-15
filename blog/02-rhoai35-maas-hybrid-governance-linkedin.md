@@ -16,7 +16,7 @@ In **Post #02** of my **Showroom to Bare Metal** series, I rebuilt Red Hat's `re
 - `FREE` key (`100 tok/1m`): Call #1 `HTTP 200` (`102` tok) -> Call #2 **`HTTP 429`** (`Limitador`) · External `120B` -> **`HTTP 403`** (`Authorino`).
 - `GOLD` key (`20k` local + `10k` cloud): **`HTTP 200`** uninterrupted on both Local `3B` AND Cloud `120B`.
 
-Read the full walkthrough + declarative manifests: `<INSERT_DEVTO_POST_02_URL>`
+Read the full walkthrough + declarative manifests: https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i
 GitHub repo: https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2
 
 #RedHat #OpenShiftAI #RHOAI #Kubernetes #GatewayAPI #MaaS #EnterpriseAI #NVIDIA #Homelab #MLOps

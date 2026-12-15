@@ -1,6 +1,6 @@
 ---
 title: "Proving AI Readiness on an 8 GB GPU: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Bare-Metal Concurrency SLAs"
-published: false
+published: true
 description: "Live EvalHub v1 + MLflow 3.14, Taiwan TMMLU+ zh-TW (Local 3B 40% vs Cloud 120B 50%), Two-CA 502 & HF 4.0 fixes, plus C=1..24 MaaS concurrency SLA sweep (520.5 tok/s, 19.1x) and 1->16 GPU scaling."
 tags: openshift, ai, llm, benchmarks
 series: "Showroom to Bare Metal"
@@ -12,7 +12,7 @@ _Governance without proof is flying blind. Here is how I wired `EvalHub v1` and 
 
 ## 1. The Hook & 30-Second Proof
 
-In **Part 1 (Post #02)**, we locked down a hybrid bare-metal Model-as-a-Service (MaaS) gateway (`https://maas.apps.ai.lab.local`) governing **both** a local `Llama-3.2-3B-Instruct` GPU (`8 GB` NVIDIA RTX A1000) and a cloud-burst `NVIDIA Nemotron 3.5 Super 120B` endpoint behind `Authorino` + `Limitador` token quotas.
+In **[Part 1 (Post #02)](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)**, we locked down a hybrid bare-metal Model-as-a-Service (MaaS) gateway (`https://maas.apps.ai.lab.local`) governing **both** a local `Llama-3.2-3B-Instruct` GPU (`8 GB` NVIDIA RTX A1000) and a cloud-burst `NVIDIA Nemotron 3.5 Super 120B` endpoint behind `Authorino` + `Limitador` token quotas.
 
 Now comes the question every Enterprise Architect and AI Risk Committee asks **before** green-lighting production traffic:
 1. **Quality Gate:** Does this model actually pass accuracy, hallucination, and **regional sovereign language (`zh-TW` Taiwan law)** benchmarks — and are those scores logged reproducibly to an audit trail (`MLflow`)?

@@ -2,8 +2,8 @@
 
 Modular, declarative, zero-`sed`, zero-secret manifests and Python evaluation/benchmark harnesses built on [`rhpds/redhat-ai-inference`](https://github.com/rhpds/redhat-ai-inference) and hardened on bare-metal **OpenShift 4.20.43 SNO + Red Hat OpenShift AI 3.5.6 (`eus-3.5`) + `1× NVIDIA RTX A1000 (8 GB / 50W)`**.
 
-- **Part 1 Deep Dive (Governance & Cloud Burst):** [`blog/02-rhoai35-maas-hybrid-governance.md`](../../blog/02-rhoai35-maas-hybrid-governance.md)
-- **Part 2 Deep Dive (EvalHub, Taiwan `TMMLU+`, & Concurrency SLAs):** [`blog/03-rhoai35-evalhub-tmmluplus-sla.md`](../../blog/03-rhoai35-evalhub-tmmluplus-sla.md)
+- **Part 1 Deep Dive (Live on Dev.to — Governance & Cloud Burst):** [Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Cloud-Burst Failover](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i) ([Markdown source](../../blog/02-rhoai35-maas-hybrid-governance.md))
+- **Part 2 Deep Dive (Live on Dev.to — EvalHub, Taiwan `TMMLU+`, & Concurrency SLAs):** [Proving AI Readiness on an 8 GB GPU: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Bare-Metal Concurrency SLAs](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) ([Markdown source](../../blog/03-rhoai35-evalhub-tmmluplus-sla.md))
 
 ---
 
