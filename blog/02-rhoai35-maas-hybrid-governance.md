@@ -57,7 +57,7 @@ If you've run OpenShift for years, you know classic **`Route`** (`route.openshif
 * **Kubernetes `Gateway` + `HTTPRoute` (Envoy / Istio data plane):** Separates infrastructure (`Gateway` owned by platform admins in `openshift-ingress`) from routing (`HTTPRoute` auto-created per model in tenant namespaces). Because it runs on Envoy, Red Hat Connectivity Link (**RHCL / Kuadrant**) and RHOAI's **Inference Payload Processor (IPP)** hook directly into every `/v1/chat/completions` request via `ext_authz` and `ext_proc` filters.
 * **How bare metal bridges them:** On `platform: none` (no AWS NLB / MetalLB), an OpenShift **`reencrypt` `Route`** (`maas.apps.ai.lab.local`) simply acts as the front door into the `maas-default-gateway` Service!
 
-![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=3)
+![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=4)
 
 _Figure 2: End-to-end Lab A2 hybrid architecture on bare-metal OpenShift 4.20.43 SNO — one governed `maas-default-gateway` fronted by an OpenShift `reencrypt` Route enforces `Authorino` + `Limitador` + `IPP` policies across both local `RTX A1000` (`3B`) and external NVIDIA NIM (`120B`)._
 
