@@ -408,7 +408,9 @@ And here is how every homelab workaround in this post translates directly to ent
 6. **Bare-metal Gateway API without MetalLB:** Pass `spec.type: ClusterIP` via `Gateway.spec.infrastructure.parametersRef` + a `termination: passthrough` OpenShift `Route`.
 
 ### Next in *Showroom to Bare Metal*
-In **Post #02 (`Lab A2`: Govern & Benchmark)**, we clone a fresh SNO snapshot and layer **Model-as-a-Service (MaaS) API key & token rate limiting (RHCL/Limitador)**, **automated LLM evaluation with `EvalHub`**, and **live NVIDIA DCGM GPU telemetry** onto our 8 GB RTX A1000.
+Ready to turn this single `8 GB` GPU into a governed, benchmarked enterprise endpoint? Continue straight into **Lab A2**:
+- **[Post #02 (`Lab A2 · Part 1`: Governing Hybrid AI on OpenShift AI 3.5)](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i):** Multi-tenant MaaS token quotas (`Free HTTP 429` vs. `Gold HTTP 200`), bare-metal Gateway API, and hybrid failover from our local `3B` GPU to an external `120B` NVIDIA NIM endpoint.
+- **[Post #03 (`Lab A2 · Part 2`: Proving AI Readiness on an 8 GB GPU)](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel):** Automated `EvalHub v1` + `MLflow 3.14.0` quality gates, a live Taiwan `TMMLU+` (`3B` vs. `120B`) showdown, and a `C = 1..24` concurrency SLA sweep hitting **`520.5 tok/s` (`19.1×`)**.
 
 *Full modular manifests (`00`–`08`) for this post are live on GitHub: [`showroom-to-bare-metal/manifests/lab-a1`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a1). Hit a different RHOAI 3.5 or bare-metal Gateway API snag? Drop it in the comments — I'm documenting every lab in this series live.*
 

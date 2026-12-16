@@ -31,3 +31,5 @@ Thumbs.db
 # Generated MkDocs GitHub Pages staging & output
 docs/
 site/
+__pycache__/
+*.pyc

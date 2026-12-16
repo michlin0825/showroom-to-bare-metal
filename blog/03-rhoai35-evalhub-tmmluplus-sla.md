@@ -246,7 +246,10 @@ python3 "$D/eval-tmmluplus-csv.py" 10
 for C in 1 2 4 8 16 24; do python3 "$D/bench-concurrency.py" "$C"; done
 ```
 
-### Next in the Series: Lab A3 (Post #04)
+### Next in the Series: Lab A3 — 3-Part Sovereign Enterprise RAG (`zh-TW`) Arc (Now LIVE!)
 Our Taiwan `TMMLU+` run just handed us the ultimate cliffhanger: **even a 40× larger `120B` US model lifted local `3B` (`40%`) to `70%`, yet still missed `30%` of hyper-local Taiwan statutory law without grounded local knowledge.**
 
-In **Post #04 (`Lab A3 — Sovereign Enterprise RAG (zh-TW) on OpenShift AI 3.5`)**, we close that exact accuracy gap — ingesting Traditional Chinese documents with **Docling**, indexing embeddings into a **vector database**, grounding our local `8 GB` GPU with real retrieval, and proving the before-vs-after accuracy jump right inside **`EvalHub` + `MLflow`**!
+Continue straight into our **3-part Lab A3 Sovereign Enterprise RAG deep dive** on this exact same `$3K` bare-metal `8 GB` GPU:
+- **[Post #04 (`Lab A3 · Part 1`: Platform, AWS Bedrock Reality Check, 5 Bare-Metal Scars, & KFP v2 Burst Sizing)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k):** 100% Non-PRC `RHOAI 3.5.6` + `Milvus 2.5.27` architecture, `mariadb-dspa` `latin1` byte trace, and `1,800`-company FSC burst sizing math.
+- **[Post #05 (`Lab A3 · Part 2`: Taming Real Taiwan PDFs — Docling TableFormer, 0-Byte CPA OCR, & NHIA Clause Superseding)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402):** Zero pre-slicing across `293` untouched real pages with 5 real 250-DPI PDF red-box ground-truth crops and `bbox.l < 48%` live clause superseding.
+- **[Post #06 (`Lab A3 · Part 3`: Data Engineering Beats Parameter Count — Milvus 2.5 ICU Hybrid RAG, 8 GB GPU Prefix Caching, & Closing Taiwan TMMLU+)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):** `40% -> 90%` Recall@3 (`0.850` MRR), `Naive 12/12 HTTP 400` vs. `Hero 83.3%`, **`4.80×` `vLLM` prefix caching**, Adaptive `TMMLU+` closure, and **`MLflow 3.14`** experiment proof!
