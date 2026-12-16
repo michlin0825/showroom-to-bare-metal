@@ -10,6 +10,6 @@ Inside Part 1:
 - Grounded Apr–Jun Taiwan FSC 1,800-company (`~180,000`-page) burst sizing math: `1` CPU worker (`6.6 days`) -> `20` ephemeral OpenShift KFP v2 `ParallelFor` CPU workers (`7.9 hrs`, scale-to-zero after June)
 
 Read the full walkthrough + declarative manifests:
-[PASTE DEV.TO POST #04 URL HERE]
+https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k
 
 #OpenShiftAI #RHOAI #EnterpriseRAG #SovereignAI #Kubernetes #Milvus #AWS #RedHat #Docling

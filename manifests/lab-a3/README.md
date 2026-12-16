@@ -2,9 +2,9 @@
 
 Modular, declarative, zero-`sed`, zero-secret manifests and Python ingestion/evaluation pipelines adapted from Red Hat Summit 2026's **[`rhpds/intelligent-apps-python-rag-showroom`](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[`rhpds/lb1768-intelligent-apps-rag-automation`](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)**, hardened on bare-metal **OpenShift 4.20 SNO + Red Hat OpenShift AI `3.5.6` (`eus-3.5`) + `Milvus 2.5.27` + `1× NVIDIA RTX A1000 (8 GB / 50W)`**.
 
-- **Part 1 (Platform, AWS Bedrock Reality Check, 5 Bare-Metal Scars, & Burst Sizing):** [Post #04 Markdown](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
-- **Part 2 (Plane 1 Document Engineering — `C1`–`C4`, `C7` Real PDF Proofs):** [Post #05 Markdown](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)
-- **Part 3 (Plane 2 Retrieval, `8 GB` GPU Physics, `TMMLU+` Closure, & `MLflow 3.14`):** [Post #06 Markdown](../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)
+- **Part 1 Deep Dive (Live on Dev.to — Platform, AWS Reality Check, Scars, & Burst):** [Building Sovereign zh-TW RAG on OpenShift AI 3.5: AWS Bedrock Reality Check, 5 Bare-Metal Scars, & KFP v2 Burst Sizing](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) ([Markdown source](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md))
+- **Part 2 Deep Dive (Live on Dev.to — Plane 1 Taiwan PDF Crops `C1`–`C4`, `C7`):** [Taming Real Taiwan PDFs for Sovereign RAG: Docling TableFormer, 0-Byte CPA OCR, & NHIA Clause Superseding](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) ([Markdown source](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md))
+- **Part 3 Deep Dive (Live on Dev.to — Plane 2 `Milvus ICU`, `8 GB` GPU, `TMMLU+`, & `MLflow 3.14`):** [Data Engineering Beats Parameter Count: Milvus 2.5 ICU Hybrid RAG, 8 GB GPU Prefix Caching, & Closing Taiwan TMMLU+](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) ([Markdown source](../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md))
 
 ---
 
@@ -34,8 +34,8 @@ Modular, declarative, zero-`sed`, zero-secret manifests and Python ingestion/eva
   - `cathay-2882-cpa-scanned-ocr.pdf` (`1p` 200-DPI 0-byte scan): `PyPDF` = `0` chars -> **`Tesseract 5 chi_tra+eng` = `3,379` chars (`8` chunks in `10.85s`)**.
   - `nhia-sec9-1151123.pdf` (`109p`): **`179.73s`** · **`316` ACTIVE + `2` SUPERSEDED** (after Dec `9.67.Ponatinib` amendment `bbox.l < 48%` spatial cut dropped legacy `原給付規定` and flipped old `9.67` chunks to `[SUPERSEDED]`).
   - Official Taiwan MOJ Statutes (`law.moj.gov.tw`, 8 statutes): **`617` articles** indexed in `134.7s`.
-- **Plane 2 Retrieval Ablation, Showdown, & `8 GB` GPU Physics (`MLflow 3.14` Tracked):**
-  - **4-Stage `Milvus 2.5` Ablation:** `std_bm25` **`40.0%` (`0.400` MRR)** -> `dense_only` **`70.0%` (`0.567`)** -> `icu_hybrid` **`80.0%` (`0.750`)** -> **`hero_rerank` (+ mMARCO + Same-Page Companion) = `90.0%` Recall@3 | `0.850` MRR (`2.25×` Recall@3)**.
+- **Plane 2 Retrieval Breakdown, Showdown, & `8 GB` GPU Physics (`MLflow 3.14` Tracked):**
+  - **4-Stage `Milvus 2.5` Retrieval Breakdown:** `std_bm25` **`40.0%` (`0.400` MRR)** -> `dense_only` **`70.0%` (`0.567`)** -> `icu_hybrid` **`80.0%` (`0.750`)** -> **`hero_rerank` (+ mMARCO + Same-Page Companion) = `90.0%` Recall@3 | `0.850` MRR (`2.25×` Recall@3)**.
   - **12-Q Multi-Industry Compliance Showdown:** **No-RAG `16.7%` (`2/12`)** vs. **Naive RAG `0.0%` (`12/12 HTTP 400: 2048 tokens`)** vs. **Hero Sovereign RAG `83.3%` (`10/12`, `+66.6 pts`)** — `NHIA 4/4 (100%)`, `ABST 2/2 (100%, 0 GPU tok on ABST-01)`, `FSC 4/6`.
   - **`vLLM --enable-prefix-caching` TTFT:** `383.5 ms` Cold -> **`79.9 ms` Warm (`4.80×` faster, `-79.2%`)** on `7,475 / 8,188 MiB` VRAM (`RTX A1000 8 GB / 50W`).
   - **CPU Reranker Waterfall Tuning:** `2,606.2 ms` (`top_15×1000`) -> **`1,049.8 ms` (`top_8×550`, `-59.7%`, `2.48×` faster)**; `Milvus ICU` = **`4.3 ms`**.
@@ -75,7 +75,7 @@ Modular, declarative, zero-`sed`, zero-secret manifests and Python ingestion/eva
 | | |
 | `12-ingest-tw-admin-law.py` | Official Taiwan MOJ (`law.moj.gov.tw`) statute fetcher indexing 8 Taiwan administrative law statutes (`617` articles, ASCII `clause_id < 20` bytes) |
 | | |
-| `13-run-plane1-and-plane2-proofs.py` | Complete Plane 2 benchmark harness (Adaptive `TMMLU+`, 4-stage `Milvus ICU` ablation, Same-Page Companion Expansion, 12-Q 3-way showdown, Prefix-Cache TTFT, zero-evasion arithmetic, & `MLflow 3.14` logging) |
+| `13-run-plane1-and-plane2-proofs.py` | Complete Plane 2 benchmark harness (Adaptive `TMMLU+`, 4-stage `Milvus ICU` retrieval breakdown, Same-Page Companion Expansion, 12-Q 3-way showdown, Prefix-Cache TTFT, zero-evasion arithmetic, & `MLflow 3.14` logging) |
 | | |
 | `14-demo-c7-delta-and-c1-diff.py` | Live `C7` delta test (`9.67.Ponatinib`) + `PyPDF` vs. `Docling`/`Tesseract` diff demo |
 

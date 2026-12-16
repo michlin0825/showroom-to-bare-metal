@@ -32,8 +32,8 @@ _Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI `3.5.6` — explici
 
 ### What You'll Learn Across This 3-Part Lab A3 Series
 - **Part 1 (This Post):** AWS Bedrock vs. Sovereign RHOAI reality check, `2024 -> Dec 2026` honesty scorecard, 5-layer Non-PRC audit, S3 bucket separation, **5 real RHOAI `3.5.6` bare-metal scars** (including the `mariadb-dspa` `latin1` byte trace), and real **`1,800`-company FSC burst sizing math**.
-- **[Part 2 (Post #05)](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md):** Diligent 1-by-1 document-engineering deep dives (**`C1`–`C4` & `C7`**) with real 250-DPI red-box original PDF crops, `Docling TableFormer`, `Tesseract 5` OCR, and live **`bbox.l < 48%` NHIA amendment superseding**.
-- **[Part 3 (Post #06)](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md):** Plane 2 retrieval & `8 GB` GPU physics (**`C5`–`C6`, `C8`–`C10`**), `Milvus 2.5 ICU` 4-stage ablation (`40% -> 90%` Recall@3), `Naive 12/12 HTTP 400` vs. `Hero 83.3%`, **`4.80×` `vLLM` prefix caching**, closing Lab A2's `TMMLU+` cliffhanger, and **`MLflow 3.14`** experiment proof.
+- **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402):** Diligent 1-by-1 document-engineering deep dives (**`C1`–`C4` & `C7`**) with real 250-DPI red-box original PDF crops, `Docling TableFormer`, `Tesseract 5` OCR, and live **`bbox.l < 48%` NHIA amendment superseding**.
+- **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):** Plane 2 retrieval & `8 GB` GPU physics (**`C5`–`C6`, `C8`–`C10`**), `Milvus 2.5 ICU` 4-stage retrieval breakdown (`40% -> 90%` Recall@3), `Naive 12/12 HTTP 400` vs. `Hero 83.3%`, **`4.80×` `vLLM` prefix caching**, closing Lab A2's `TMMLU+` cliffhanger, and **`MLflow 3.14`** experiment proof.
 
 ---
 
@@ -168,7 +168,7 @@ _Figure 3: Live multi-industry `Pipelines -> Runs` dashboard — `nhia-sec9-1151
 ### Grounded Apr–Jun `1,800`-Company Burst Sizing Math
 Anchored directly on our live measured **TSMC `92p` Docling throughput (`0.317 pages/sec` on 4 CPU cores)** — and `0.296 p/s` blended across all `293` dense FSC + NHIA pages — here is the exact OpenShift capacity math for Taiwan's annual **Apr–Jun `1,800`-company (`~180,000`-page)** filing burst:
 
-![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers under 2h alongside compact_md -54.6 percent and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png)
+![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers under 2h alongside compact_md -54.6 percent and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png?v=2)
 
 _Figure 4: Measured burst sizing (`180,000` pages at live `0.317 p/s`) — **1 CPU worker = `157.5 hrs` (`6.6 days`)** -> **`20` ephemeral OpenShift `KFP v2` `ParallelFor` CPU workers = `7.9 hrs` (`1` business day, scales to `0` after June!)** -> **`4×` GPU Docling pods = `< 2 hrs`**._
 
@@ -176,6 +176,6 @@ _Figure 4: Measured burst sizing (`180,000` pages at live `0.317 p/s`) — **1 C
 
 ## Up Next: Part 2 — Taming Real Taiwan PDFs (`C1`–`C4` & `C7`)
 
-Now that our sovereign event-driven platform is hardened and sized, **[Part 2 (Post #05)](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)** zooms directly into the real 250-DPI Taiwan PDF pages — with **red ground-truth boxes**, under-the-hood `Docling TableFormer` / spatial `bbox.l < 48%` mechanics, and live `Milvus 2.5` `[SUPERSEDED]` vs. `[ACTIVE]` proofs for our 5 hardest document-engineering bosses!
+Now that our sovereign event-driven platform is hardened and sized, **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** zooms directly into the real 250-DPI Taiwan PDF pages — with **red ground-truth boxes**, under-the-hood `Docling TableFormer` / spatial `bbox.l < 48%` mechanics, and live `Milvus 2.5` `[SUPERSEDED]` vs. `[ACTIVE]` proofs for our 5 hardest document-engineering bosses!
 
 All declarative manifests and harnesses for this 3-part lab live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.

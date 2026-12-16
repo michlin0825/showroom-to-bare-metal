@@ -6,7 +6,7 @@ tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
 ---
 
-_In **[Part 1 (Post #04)](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)**, we hardened our 100% Non-PRC Sovereign RAG platform on Red Hat OpenShift AI `3.5.6` + `Milvus 2.5.27`, walked through the verified AWS Bedrock reality check, and solved 5 bare-metal scars. Now in **Part 2**, we open the real PDFs. Instead of "cheating" with pre-sliced toy pages, we ingested **all `293` full untouched pages** of real 2025/2026 Taiwan filings — **TSMC (`2330`, 92p)**, **Cathay FHC (`2882`, 82p + 200-DPI 0-byte CPA scan)**, and **Taiwan NHIA Chapter 9 (`第9節 抗癌瘤藥物`, 109p + Dec 2026 live amendments)** — and inspect **5 real 250-DPI original PDF ground-truth crops** side-by-side with the exact mechanisms that solved them._
+_In **[Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, we hardened our 100% Non-PRC Sovereign RAG platform on Red Hat OpenShift AI `3.5.6` + `Milvus 2.5.27`, walked through the verified AWS Bedrock reality check, and solved 5 bare-metal scars. Now in **Part 2**, we open the real PDFs. Instead of "cheating" with pre-sliced toy pages, we ingested **all `293` full untouched pages** of real 2025/2026 Taiwan filings — **TSMC (`2330`, 92p)**, **Cathay FHC (`2882`, 82p + 200-DPI 0-byte CPA scan)**, and **Taiwan NHIA Chapter 9 (`第9節 抗癌瘤藥物`, 109p + Dec 2026 live amendments)** — and inspect **5 real 250-DPI original PDF ground-truth crops** side-by-side with the exact mechanisms that solved them._
 
 ---
 
@@ -19,7 +19,7 @@ Most RAG tutorials look magical because the author hand-extracts the 2 clean par
 - Zero-byte scanned **CPA Audit Reports (`會計師查核報告`)** that silently yield `0` characters in `PyPDF`.
 - Borderless 2-column **Amendment Comparison Tables (`修訂對照表`)** that put the new rule (`修訂後給付規定`) and the repealed rule (`原給付規定`) side-by-side — where naive indexing poisons doctors with contradictory clauses and triggers **NHI Claim Clawbacks (`健保核刪`)**.
 
-Before we dive diligently into **Plane 1's five document-engineering bosses (`C1`–`C4` & `C7`)** here — and **Plane 2's five retrieval/GPU bosses (`C5`–`C6`, `C8`–`C10`)** in **[Part 3 (Post #06)](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)** — use this **At-a-Glance Technique Cue Card** to map every challenge to its exact technical combination.
+Before we dive diligently into **Plane 1's five document-engineering bosses (`C1`–`C4` & `C7`)** here — and **Plane 2's five retrieval/GPU bosses (`C5`–`C6`, `C8`–`C10`)** in **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** — use this **At-a-Glance Technique Cue Card** to map every challenge to its exact technical combination.
 
 ---
 
@@ -123,12 +123,12 @@ This is the single most valuable real-world engineering pattern in Lab A3 — an
 On **December 11, 2026**, Taiwan's NHIA issued official bulletin **`健保審字第1150058724號`** updating **Clause `9.67. Ponatinib (Iclusig)`** effective **`116/01/01` (Jan 1, 2027)** — expanding coverage to **newly diagnosed Ph+ ALL adult patients combined with chemotherapy** (`I. 新診斷之病人，且須併用化療 (116/1/1)`) alongside a **Drug Price Revision Table (`附件1`, `BC27269100` `Iclusig 15mg`: `1,674 -> 1,215`)**.
 
 Look at the real 250-DPI official NHIA PDFs below:
-- **Top Panel (`nhia-amend-v2-a.pdf`):** A **2-column side-by-side comparison table** (`修訂後給付規定` on the left, `原給付規定` on the right). Worse, Taiwan NHIA PDFs frequently insert CJK kerning spaces (`修 訂 後`) and omit inner grid borders, so even `Docling TableFormer` sometimes classifies the page as two free-floating text columns (`doc.tables == []`)!
-- **Bottom Panel (`nhia-price-v2.pdf`):** Row 1 (`BC27269100`, `15mg`, `1,674 -> 1,215`) sits directly above Row 2 (`BC27270100`, `45mg`, `4,941 -> 3,280`) — requiring exact row-level cell binding.
+- **Left Panel (`nhia-amend-v2-a.pdf`):** A **2-column side-by-side comparison table** (`修訂後給付規定` on the left, `原給付規定` on the right). Worse, Taiwan NHIA PDFs frequently insert CJK kerning spaces (`修 訂 後`) and omit inner grid borders, so even `Docling TableFormer` sometimes classifies the page as two free-floating text columns (`doc.tables == []`)!
+- **Right Panel (`nhia-price-v2.pdf`):** Row 1 (`BC27269100`, `15mg`, `1,674 -> 1,215`) sits directly above Row 2 (`BC27270100`, `45mg`, `4,941 -> 3,280`) — requiring exact row-level cell binding.
 
-![C7 Ground Truth real 250-DPI 2-panel crop of NHIA 9.67 Ponatinib amendment showing bold crimson dashed vertical spatial cut at x=48 percent keeping Col 0 Active 116/01/01 and dropping Col 1 Legacy plus bottom Drug Price Table locking Row 1 BC27269100 15mg 1,674 to 1,215](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png)
+![C7 Ground Truth real 250-DPI Left-Right crop of NHIA 9.67 Ponatinib amendment showing bold crimson dashed vertical spatial cut at x=48 percent keeping Col 0 Active 116/01/01 and dropping Col 1 Legacy on the left plus Drug Price Table locking Row 1 BC27269100 15mg 1,674 to 1,215 on the right](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=2)
 
-_Figure 5: Real 250-DPI 2-panel ground-truth proof for **C7** — **Top:** Bold crimson dashed cut line at `x = 48%` (`Docling prov[0].bbox.l < 0.48 * page_w`) keeps **Col 0 (`修訂後給付規定`, Green)** including the newly added `I. 新診斷之病人，且須併用化療 (116/1/1)` while physically discarding **Col 1 (`原給付規定`, Red X)**. **Bottom:** Row 1 price lock (`BC27269100` `15mg`: `1,674 -> 1,215`) cleanly isolated from Row 2 (`45mg`: `4,941 -> 3,280`)._
+_Figure 5: Real 250-DPI Left-Right ground-truth proof for **C7** — **Left:** Bold crimson dashed cut line at `x = 48%` (`Docling prov[0].bbox.l < 0.48 * page_w`) keeps **Col 0 (`修訂後給付規定`, Green)** including the newly added `I. 新診斷之病人，且須併用化療 (116/1/1)` while physically discarding **Col 1 (`原給付規定`, Red X)**. **Right:** Full bulletin table + zoomed key columns showing Row 1 price lock (`BC27269100` `15mg`: `1,674 -> 1,215`) cleanly isolated from Row 2 (`45mg`: `4,941 -> 3,280`)._
 
 ### Under-the-Hood Mechanism: Two-Layer Spatial Cut + Clause-Level Soft-Supersede
 Why can we trust this deterministically at the theory level? Because **every Docling text element carries exact PDF page geometry (`item.prov[0].bbox.l` in points)**!
@@ -171,7 +171,7 @@ _Figure 6: Live bare-metal terminal proof — `Milvus 2.5` (`Total Chunks = 1970
 
 ## Up Next: Part 3 — Retrieval, `8 GB` GPU Physics, & Closing Lab A2's `TMMLU+` Cliffhanger
 
-We just proved **Plane 1** turns raw, hostile Taiwan PDFs into clean, version-governed UTF-8 chunks inside `Milvus 2.5`. In **[Part 3 (Post #06)](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)**, we put **Plane 2** under the microscope:
-- The **4-stage `Milvus 2.5 ICU` retrieval ablation (`40% -> 90%` Recall@3 | `0.850` MRR)**,
+We just proved **Plane 1** turns raw, hostile Taiwan PDFs into clean, version-governed UTF-8 chunks inside `Milvus 2.5`. In **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**, we put **Plane 2** under the microscope:
+- The **4-stage `Milvus 2.5 ICU` retrieval breakdown (`40% -> 90%` Recall@3 | `0.850` MRR)**,
 - Why **`Naive RAG` crashes `12/12` (`100%`) with `HTTP 400`** on an `8 GB` GPU while `Hero RAG` hits **`83.3%`** (`NHIA 4/4`, `ABST 2/2`),
 - **`4.80×` `vLLM` prefix caching**, a **`-59.7%` CPU reranker waterfall fix**, **closing Lab A2's `TMMLU+` cliffhanger** (including our Context-Poisoning discovery!), and the live **`MLflow 3.14`** experiment comparison!

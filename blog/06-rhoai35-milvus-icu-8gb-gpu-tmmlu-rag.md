@@ -1,12 +1,12 @@
 ---
 title: "Data Engineering Beats Parameter Count: Milvus 2.5 ICU Hybrid RAG, 8 GB GPU Prefix Caching, & Closing Taiwan TMMLU+"
 published: true
-description: "Plane 2 empirical proofs on RHOAI 3.5.6 + RTX A1000 8 GB: Milvus 2.5 ICU ablation (40% to 90% Recall@3, 0.850 MRR), Naive 12/12 HTTP 400 vs Hero 83.3%, 4.80x vLLM prefix caching, -59.7% CPU rerank fix, Adaptive TMMLU+ closure, and MLflow 3.14 audit."
+description: "Plane 2 empirical proofs on RHOAI 3.5.6 + RTX A1000 8 GB: 4-stage Milvus 2.5 ICU retrieval breakdown (40% to 90% Recall@3, 0.850 MRR), Naive 12/12 HTTP 400 vs Hero 83.3%, 4.80x vLLM prefix caching, -59.7% CPU rerank fix, Adaptive TMMLU+ closure, and MLflow 3.14 audit."
 tags: openshift, ai, rag, benchmarks
 series: "Showroom to Bare Metal"
 ---
 
-_In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, scaling up **40×** in parameters (`3B -> 120B`) still left a `30%` local gap on Taiwan Traditional Chinese (`zh-TW`) compliance. In **[Part 1](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)** and **[Part 2](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)**, we built a 100% Non-PRC `RHOAI 3.5.6` + `Milvus 2.5.27` ingestion plane across **293 full untouched real Taiwan PDF pages + 617 official MOJ statutory articles**. Now in **Part 3**, we prove **Plane 2** end-to-end on the exact same `$3K` **`8 GB` NVIDIA RTX A1000 (`Llama-3.2-3B-Instruct`)** — exposing why `Naive RAG` crashes **`12/12` (`100%`) with `HTTP 400`**, how `Milvus 2.5 ICU Hybrid + mMARCO + Same-Page Companion` jumps Recall@3 from **`40% -> 90%` (`0.850` MRR)** and accuracy from **`16.7% -> 83.3%`**, how `vLLM --enable-prefix-caching` slashes TTFT **`4.80×`**, and where RAG honestly stops so Agentic Tool Calling can take over._
+_In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, scaling up **40×** in parameters (`3B -> 120B`) still left a `30%` local gap on Taiwan Traditional Chinese (`zh-TW`) compliance. In **[Part 1](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** and **[Part 2](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)**, we built a 100% Non-PRC `RHOAI 3.5.6` + `Milvus 2.5.27` ingestion plane across **293 full untouched real Taiwan PDF pages + 617 official MOJ statutory articles**. Now in **Part 3**, we prove **Plane 2** end-to-end on the exact same `$3K` **`8 GB` NVIDIA RTX A1000 (`Llama-3.2-3B-Instruct`)** — exposing why `Naive RAG` crashes **`12/12` (`100%`) with `HTTP 400`**, how `Milvus 2.5 ICU Hybrid + mMARCO + Same-Page Companion` jumps Recall@3 from **`40% -> 90%` (`0.850` MRR)** and accuracy from **`16.7% -> 83.3%`**, how `vLLM --enable-prefix-caching` slashes TTFT **`4.80×`**, and where RAG honestly stops so Agentic Tool Calling can take over._
 
 ---
 
@@ -14,19 +14,19 @@ _In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-
 
 On an **`8 GB` VRAM GPU** (`7,475 / 8,188 MiB` occupied by `Llama-3.2-3B-Instruct` + KV cache at `--max-model-len=2048`), you have **zero margin for sloppy retrieval**. Every single millisecond of latency and every single prompt token has to earn its place:
 
-![Plane 2 Precision zh-TW Retrieval, 8 GB GPU Physics, and MLflow Proof Architecture showing Milvus 2.5 ICU Hybrid 4.3 ms, Same-Page Companion, mMARCO Reranker MRR 0.850, C8 Confidence Gate 0 GPU tokens, vLLM 8 GB 4.80x TTFT, and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00b-plane2-rag-inference-architecture.png)
+![Plane 2 Precision zh-TW Retrieval, 8 GB GPU Physics, and MLflow Proof Architecture showing Milvus 2.5 ICU Hybrid 4.3 ms, Same-Page Companion, mMARCO Reranker MRR 0.850, C8 Confidence Gate 0 GPU tokens, vLLM 8 GB 4.80x TTFT, and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00b-plane2-rag-inference-architecture.png?v=2)
 
 _Figure 1: Plane 2 Online RAG & Inference Architecture on RHOAI `3.5.6` (`RTX A1000 8 GB / 50W`) — pairing `4.3 ms` `Milvus 2.5 ICU Hybrid` + `< 3 ms` Same-Page Companion Expansion + tuned `mMARCO` CPU reranking + `C8` zero-GPU-token abstention + `vLLM --enable-prefix-caching`._
 
 Here are all four empirical Plane 2 proofs from [`lab_a3_results.json`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3) in one executive snapshot before we unpack each boss (`C5`, `C6`, `C8`, `C9`, `C10`) and our `TMMLU+` closure:
 
-![Plane 2 Empirical Proofs 2x2 chart showing 4-Stage Milvus 2.5 Ablation 40 to 90 percent Recall@3, 12-Q Showdown No-RAG 16.7 percent vs Naive 0 percent 12/12 HTTP 400 vs Hero 83.3 percent, vLLM Prefix Caching 383.5 ms to 79.9 ms 4.80x TTFT, and CPU Rerank Waterfall cut -59.7 percent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07-plane2-ablation-latency-gpu.png)
+![Plane 2 Empirical Proofs 2x2 chart showing 4-Stage Milvus 2.5 Retrieval Breakdown 40 to 90 percent Recall@3, 12-Q Showdown No-RAG 16.7 percent vs Naive 0 percent 12/12 HTTP 400 vs Hero 83.3 percent, vLLM Prefix Caching 383.5 ms to 79.9 ms 4.80x TTFT, and CPU Rerank Waterfall cut -59.7 percent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07-plane2-ablation-latency-gpu.png?v=3)
 
 _Figure 2: All four live Plane 2 empirical proofs measured directly against our `293`-page Taiwan corpus on bare-metal `RTX A1000 8 GB` and logged to `MLflow 3.14`._
 
 ---
 
-## 2. Deep Dive C5 — 4-Stage `Milvus 2.5` Retrieval Ablation (`40% -> 90%` Recall@3)
+## 2. Deep Dive C5 — 4-Stage `Milvus 2.5` Retrieval Breakdown (`40% -> 90%` Recall@3)
 
 Why did we refuse to settle for dense-only embeddings or default whitespace BM25? Because Taiwan compliance queries fuse **semantic Traditional Chinese prose** (*"費城染色體陽性急性淋巴性白血病新診斷給付"*) with **exact alphanumeric statutory/accounting codes** (`41000`, `BC27269100`, `9.67`, `9.1.1`) — and Traditional Chinese has **no spaces between words**!
 

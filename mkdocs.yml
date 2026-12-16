@@ -62,6 +62,10 @@ nav:
       - "Post #01 · Lab A1: 8 GB GPU & 6 Battle Scars": track-a/01-rhoai35-rtx-a1000.md
       - "Post #02 · Lab A2 (Pt 1): Hybrid MaaS Governance": track-a/02-maas-hybrid-governance.md
       - "Post #03 · Lab A2 (Pt 2): EvalHub, Taiwan TMMLU+, & SLAs": track-a/03-evalhub-tmmluplus-sla.md
+      - "Post #04 · Lab A3 (Pt 1): Sovereign zh-TW RAG Platform": track-a/04-sovereign-zhtw-rag-platform.md
+      - "Post #05 · Lab A3 (Pt 2): Taming Real Taiwan PDFs (C1-C4, C7)": track-a/05-taiwan-pdf-docling-nhia-delta.md
+      - "Post #06 · Lab A3 (Pt 3): Milvus ICU, 8 GB GPU, & TMMLU+": track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md
   - "Lab Manifests":
       - "Lab A1 Manifests": manifests/lab-a1.md
       - "Lab A2 Manifests": manifests/lab-a2.md
+      - "Lab A3 Manifests": manifests/lab-a3.md

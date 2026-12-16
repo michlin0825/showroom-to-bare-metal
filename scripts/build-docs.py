@@ -16,11 +16,15 @@ POSTS = [
     ("blog/01-rhoai35-rtx-a1000-battle-scars.md", "track-a/01-rhoai35-rtx-a1000.md"),
     ("blog/02-rhoai35-maas-hybrid-governance.md", "track-a/02-maas-hybrid-governance.md"),
     ("blog/03-rhoai35-evalhub-tmmluplus-sla.md", "track-a/03-evalhub-tmmluplus-sla.md"),
+    ("blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md", "track-a/04-sovereign-zhtw-rag-platform.md"),
+    ("blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md", "track-a/05-taiwan-pdf-docling-nhia-delta.md"),
+    ("blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md", "track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md"),
 ]
 
 MANIFEST_READMES = [
     ("manifests/lab-a1/README.md", "manifests/lab-a1.md"),
     ("manifests/lab-a2/README.md", "manifests/lab-a2.md"),
+    ("manifests/lab-a3/README.md", "manifests/lab-a3.md"),
 ]
 
 
@@ -58,6 +62,7 @@ def main() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme = readme.replace("(manifests/lab-a1/)", "(manifests/lab-a1.md)")
     readme = readme.replace("(manifests/lab-a2/)", "(manifests/lab-a2.md)")
+    readme = readme.replace("(manifests/lab-a3/)", "(manifests/lab-a3.md)")
     readme = readme.replace("(scripts/pre-commit-secret-guard.sh)", "(https://github.com/michlin0825/showroom-to-bare-metal/blob/main/scripts/pre-commit-secret-guard.sh)")
     (DOCS / "index.md").write_text(readme, encoding="utf-8", newline="\n")
 
@@ -74,6 +79,9 @@ def main() -> None:
         body = body.replace("../../blog/01-rhoai35-rtx-a1000-battle-scars.md", "../track-a/01-rhoai35-rtx-a1000.md")
         body = body.replace("../../blog/02-rhoai35-maas-hybrid-governance.md", "../track-a/02-maas-hybrid-governance.md")
         body = body.replace("../../blog/03-rhoai35-evalhub-tmmluplus-sla.md", "../track-a/03-evalhub-tmmluplus-sla.md")
+        body = body.replace("../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md", "../track-a/04-sovereign-zhtw-rag-platform.md")
+        body = body.replace("../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md", "../track-a/05-taiwan-pdf-docling-nhia-delta.md")
+        body = body.replace("../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md", "../track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md")
         dst.write_text(body, encoding="utf-8", newline="\n")
 
     print(f"BUILD_DOCS_OK: generated {len(POSTS)} posts + {len(MANIFEST_READMES)} manifest guides -> {DOCS}")

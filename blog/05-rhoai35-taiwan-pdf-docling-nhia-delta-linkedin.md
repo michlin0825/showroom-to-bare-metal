@@ -9,6 +9,6 @@ Part 2 of our 3-part Sovereign zh-TW RAG series is live — built as a bookmarka
 - C7 (Crown Jewel): Borderless 2-column NHIA `9.67.Ponatinib` `修訂對照表` -> Docling `bbox.l < 48%` spatial cut drops legacy `原給付規定`, flips old chunks to `[SUPERSEDED]` in `Milvus 2.5`, and row-locks `BC27269100` (`1,674 -> 1,215`)!
 
 Read Part 2 with all real 250-DPI crops & code:
-[PASTE DEV.TO POST #05 URL HERE]
+https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402
 
 #OpenShiftAI #RAG #Docling #Milvus #OCR #Tesseract #TaiwanAI #LLM #DataEngineering
