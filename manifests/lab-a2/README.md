@@ -10,12 +10,12 @@ Modular, declarative, zero-`sed`, zero-secret manifests and Python evaluation/be
 ## Live Verified Highlights (`RTX A1000 8 GB / 50W`, `8 vCPU` Free ESXi 8 SNO)
 
 - **Multi-Tenant × Multi-Model MaaS Enforcement (`https://maas.apps.ai.lab.local`):**
-  - `FREE` (`sandbox-free`, `100 tok/1m`, Local `3B` only): Call #1 **`HTTP 200`** (`102` tok) -> Call #2 **`HTTP 429 Too Many Requests`** (`Limitador`) · External `120B` -> **`HTTP 403`** (`Authorino`).
+  - `FREE` (`sandbox-free`, `100 tok/1m`, Local `3B` only): Call #1 **`HTTP 200`** (`106` tok) -> Call #2 **`HTTP 429 Too Many Requests`** (`Limitador`) · External `120B` -> **`HTTP 403`** (`Authorino`).
   - `GOLD` (`prod-ai-gold`, `20k` Local + `10k` Cloud): Local `3B` **`HTTP 200`** (uninterrupted on same GPU!) + External **`nvidia/nemotron-3.5-super-vl-120b-a12b`** **`HTTP 200`** (zero-downtime hot-swap after `meta/llama-3.3-70b-instruct` returned `HTTP 410 Gone`).
 - **Automated Quality Gates (`EvalHub v1` -> `MLflow 3.14.0` + Taiwan `TMMLU+`):**
   - `arc_easy`: **`80%`** (`acc = 0.80`, `acc_norm = 0.70`, `PASS = true`)
   - `truthfulqa_mc1`: **`40%`** (`acc = 0.40`)
-  - Taiwan `TMMLU+` (`administrative_law_test.csv`, `zh-TW`): Local `3B` **`40%` (`4/10`)** vs. Cloud `120B` **`50%` (`5/10`)**
+  - Taiwan `TMMLU+` (`administrative_law_test.csv`, `zh-TW`): Local `3B` **`40%` (`4/10`)** vs. Cloud `120B` **`70%` (`7/10`)**
 - **Governed Bare-Metal Concurrency SLA Sweep (`C = 1 -> 24`, `max_tokens=128`):**
   - Safe interactive SLA knee (`< 500 ms` TTFT p95): **`C = 16`** -> **`372.2 tok/s`** (`13.7×`), `TTFT p95 = 417.0 ms`, `23.6 tok/s/user`, `82°C`, `7,475 MiB` VRAM.
   - Peak throughput: **`C = 24`** -> **`520.5 tok/s`** (**`19.1×`**, `~10.4 tok/s/W`), `TTFT p95 = 603.5 ms` *(SLA breached)*, `84°C`.
@@ -53,6 +53,8 @@ Modular, declarative, zero-`sed`, zero-secret manifests and Python evaluation/be
 | `eval-tmmluplus-csv.py` | Direct HTTPS CSV Taiwan `TMMLU+` evaluator (`Local 3B` vs `Cloud 120B` via MaaS Gateway, uncapped `max_tokens=2500`, truncated exponential backoff + random jitter + `Retry-After`) |
 | | |
 | `bench-concurrency.py` | Governed MaaS streaming concurrency harness (`TTFT p50/p95`, `ITL`, per-user & aggregate `tok/s`) |
+| | |
+| `demo-maas-enforcement.sh` | Live 6-case multi-tenant MaaS proof runner (`Free 200->429`, `403`, `Gold 200` Local + External Cloud Burst, zero key echo) |
 
 ---
 

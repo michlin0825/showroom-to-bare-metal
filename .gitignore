@@ -27,3 +27,7 @@ upstream-cache/
 Thumbs.db
 *.tmp
 *.bak
+
+# Generated MkDocs GitHub Pages staging & output
+docs/
+site/

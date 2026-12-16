@@ -13,7 +13,7 @@ In **Post #02** of my **Showroom to Bare Metal** series, I rebuilt Red Hat's `re
 4. **Live Day-2 Model EOL (`HTTP 410 Gone`):** When upstream `meta/llama-3.3-70b-instruct` hit EOL mid-lab, a 1-line `spec.targetModel` GitOps edit cut over to live `nvidia/nemotron-3.5-super-vl-120b-a12b` in 4 seconds — zero client URL, key, or alias changes!
 
 **Live proof on the same GPU:**
-- `FREE` key (`100 tok/1m`): Call #1 `HTTP 200` (`102` tok) -> Call #2 **`HTTP 429`** (`Limitador`) · External `120B` -> **`HTTP 403`** (`Authorino`).
+- `FREE` key (`100 tok/1m`): Call #1 `HTTP 200` (`106` tok) -> Call #2 **`HTTP 429`** (`Limitador`) · External `120B` -> **`HTTP 403`** (`Authorino`).
 - `GOLD` key (`20k` local + `10k` cloud): **`HTTP 200`** uninterrupted on both Local `3B` AND Cloud `120B`.
 
 Read the full walkthrough + declarative manifests: https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i

@@ -1,0 +1,67 @@
+site_name: "Bare Metal to Cloud: Enterprise AI & OpenShift Field Notes"
+site_description: "Hardening Red Hat OpenShift AI, NVIDIA Enterprise AI, Virtualization, Air-Gap, Managed Cloud, & AAP 2.6 on real hardware — with battle scars, math, and declarative IaC."
+site_author: "Michael Lin (michlin0825)"
+site_url: "https://michlin0825.github.io/showroom-to-bare-metal/"
+repo_url: "https://github.com/michlin0825/showroom-to-bare-metal"
+repo_name: "michlin0825/showroom-to-bare-metal"
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: red
+      accent: red
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: red
+      accent: red
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+  - glightbox:
+      touchNavigation: true
+      loop: false
+      effect: zoom
+      zoomable: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - "Track A: OpenShift AI 3.5":
+      - "Post #01 · Lab A1: 8 GB GPU & 6 Battle Scars": track-a/01-rhoai35-rtx-a1000.md
+      - "Post #02 · Lab A2 (Pt 1): Hybrid MaaS Governance": track-a/02-maas-hybrid-governance.md
+      - "Post #03 · Lab A2 (Pt 2): EvalHub, Taiwan TMMLU+, & SLAs": track-a/03-evalhub-tmmluplus-sla.md
+  - "Lab Manifests":
+      - "Lab A1 Manifests": manifests/lab-a1.md
+      - "Lab A2 Manifests": manifests/lab-a2.md
