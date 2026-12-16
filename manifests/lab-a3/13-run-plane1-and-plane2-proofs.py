@@ -33,8 +33,8 @@ VLLM_URL = os.environ.get(
 )
 MODEL_ID = "llama-32-3b-instruct"
 COL = "taiwan_sovereign_rag"
-COL_STD_BM25 = "ablation_std_bm25_villain"
-COL_NAIVE = "ablation_naive_pypdf_villain"
+COL_STD_BM25 = "baseline_std_bm25"
+COL_NAIVE = "baseline_naive_pypdf"
 
 TMMLU_CSV = (
     "https://huggingface.co/datasets/ikala/tmmluplus/resolve/main/"
@@ -180,8 +180,8 @@ def call_vllm_ttft(messages, max_tokens=48):
 
 def build_villain_collections(client: MilvusClient, embedder: SentenceTransformer):
     """Build two villain baselines on the exact same real PDFs:
-    1. ablation_std_bm25_villain : Milvus default whitespace 'standard' BM25 analyzer (proves 0 hits on CJK!)
-    2. ablation_naive_pypdf_villain : PyPDF flat text + fixed 900-char chunks + Dense-only (no metadata/rerank!)
+    1. baseline_std_bm25 : Milvus default whitespace 'standard' BM25 analyzer (proves poor recall on CJK!)
+    2. baseline_naive_pypdf : PyPDF flat text + fixed 700-char chunks + Dense-only (no metadata/rerank!)
     """
     # 1. Standard whitespace BM25 collection (subset of 300 active chunks from main collection)
     if client.has_collection(COL_STD_BM25):

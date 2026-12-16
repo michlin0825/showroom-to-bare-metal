@@ -10,7 +10,28 @@ _In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-
 
 ---
 
-## 1. The Origin Story & 30-Second Proof
+## 1. The 5-Second Gameplan & Architecture Proof
+
+**What you build in Part 1:** A complete, event-driven **Sovereign RAG Ingestion Pipeline & Infrastructure Stack** on bare-metal Red Hat OpenShift AI `3.5.6` (`MinIO S3` -> `25m`-CPU Webhook -> `KFP v2` -> `Milvus 2.5.27` + `MLflow 3.14`) — hardened for `zh-TW`, audited 100% Non-PRC, and open-sourced in [`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3).
+
+**What you walk away with in 10 minutes:**
+- **The Cloud-to-Sovereign Reality Map:** Exactly which RAG bugs **AWS Bedrock + Claude** quietly absorb for you — and the **4 Taiwan `zh-TW` traps that still break on AWS anyway**.
+- **Complete Sovereign RAG Pipeline Infra (Declarative YAML):** Two cleanly separated S3 buckets (`s3://s3-a3-rag-docs` vs. `s3://pipelines`), a `25m`-CPU S3 webhook, `KFP v2` (`DSPA`), `Milvus 2.5.27` (`ICU` Hybrid), and `MLflow 3.14` running live on **one `$3K` `8 GB` GPU box**.
+- **5 Zero-Hack Bare-Metal Fixes:** Including a byte-for-byte trace of RHOAI's `mariadb-dspa` `latin1` crash (`Error 1366`) with a 3-pattern enterprise decision table, plus fixing `IBM Granite 278M`'s `>20 min` CPU `bfloat16` stall (`-54.6%` chunk bloat + `1.42×` AVX2 speedup).
+- **Boardroom Filing-Burst Math:** Exact capacity sizing for **1,800 listed firms (`~180,000` pages)** — `1` worker (`6.6 days`) -> **`20` ephemeral OpenShift `KFP v2` workers (`7.9 hrs`, scale-to-zero after June)**.
+
+Here is the complete **Plane 1 Sovereign Ingestion Architecture** running live on our `$3K` bare-metal box:
+
+![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png)
+
+_Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI `3.5.6` — explicitly separating **Document Landing S3 (`s3://s3-a3-rag-docs`)** from **KFP Artifact S3 (`s3://pipelines`)** and isolating **`mariadb-dspa` (`latin1` metadata)** from **native UTF-8 `Milvus 2.5.27`**._
+
+### How This 3-Part Series Fits Together
+- **Part 1 (This Post):** Platform architecture, AWS Bedrock reality check, 5-layer Non-PRC audit, 5 RHOAI `3.5.6` bare-metal scars, and `1,800`-firm burst sizing.
+- **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402):** Diligent 1-by-1 document-engineering deep dives (**`C1`–`C4` & `C7`**) with 5 real 250-DPI red-box original PDF crops, `Docling TableFormer`, `Tesseract 5` OCR, and live **`bbox.l < 48%` NHIA clause superseding**.
+- **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):** Plane 2 retrieval & `8 GB` GPU physics (**`C5`–`C6`, `C8`–`C10`**), `Milvus 2.5 ICU` 4-stage retrieval breakdown (`40% -> 90%` Recall@3), `Naive 12/12 HTTP 400` vs. `Hero 83.3%`, **`4.80×` `vLLM` prefix caching**, closing Lab A2's `TMMLU+` cliffhanger, and **`MLflow 3.14`** proof.
+
+### Why This Problem Exists: Real Taiwan Stakes (FSC & NHIA)
 
 Every spring between **April and June**, Taiwan's Financial Supervisory Commission (**FSC**, `金管會`) mandates that all **~1,800 listed and OTC companies** publish audited annual reports (`股東會年報`, ~100 pages each — **`~180,000` dense Traditional Chinese pages** packed with multi-header financial tables, Republic of China calendar years like `民國114年`, and scanned CPA audit reports).
 
@@ -35,17 +56,6 @@ This 3-part lab adapts Red Hat Summit 2026's **[`rhpds/intelligent-apps-python-r
 2. **`Milvus v2.5.27` Native Unicode `ICU` BM25 + HNSW Hybrid Search & Clause Superseding** (upgrading from `v2.3.10` dense-only Milvus to solve exact Taiwan codes + borderless 2-column NHIA amendments).
 3. **Zero Pre-Slicing ("Zero Cheating") + `MLflow 3.14` Audit:** Ingesting **all `293` full untouched pages** of real 2025/2026 Taiwan filings (TSMC `2330`, Cathay FHC `2882`, NHIA Chapter 9 + Dec 2026 amendments) plus **617 official Taiwan Ministry of Justice (`MOJ`) statutory articles**.
 4. **Constrained `$3K` Bare-Metal Hardening (`8 vCPU` / `8 GB` VRAM):** Replacing a `4+ vCPU` eventing stack with a **`25m`-CPU MinIO S3 Webhook -> `KFP v2`**, solving `mariadb-dspa` `latin1`, AVX2 `bfloat16`, `2048`-token VRAM overflows, and sizing an `1,800`-company FSC burst.
-
-Here is the complete **Plane 1 Sovereign Ingestion Architecture** running live on our `$3K` bare-metal box:
-
-![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png)
-
-_Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI `3.5.6` — explicitly separating **Document Landing S3 (`s3://s3-a3-rag-docs`)** from **KFP Artifact S3 (`s3://pipelines`)** and isolating **`mariadb-dspa` (`latin1` metadata)** from **native UTF-8 `Milvus 2.5.27`**._
-
-### What You'll Learn Across This 3-Part Lab A3 Series
-- **Part 1 (This Post):** AWS Bedrock vs. Sovereign RHOAI reality check, `2024 -> Dec 2026` honesty scorecard, 5-layer Non-PRC audit, S3 bucket separation, **5 real RHOAI `3.5.6` bare-metal scars** (including the `mariadb-dspa` `latin1` byte trace), and real **`1,800`-company FSC burst sizing math**.
-- **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402):** Diligent 1-by-1 document-engineering deep dives (**`C1`–`C4` & `C7`**) with real 250-DPI red-box original PDF crops, `Docling TableFormer`, `Tesseract 5` OCR, and live **`bbox.l < 48%` NHIA amendment superseding**.
-- **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):** Plane 2 retrieval & `8 GB` GPU physics (**`C5`–`C6`, `C8`–`C10`**), `Milvus 2.5 ICU` 4-stage retrieval breakdown (`40% -> 90%` Recall@3), `Naive 12/12 HTTP 400` vs. `Hero 83.3%`, **`4.80×` `vLLM` prefix caching**, closing Lab A2's `TMMLU+` cliffhanger, and **`MLflow 3.14`** experiment proof.
 
 ---
 

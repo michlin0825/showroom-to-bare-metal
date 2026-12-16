@@ -32,7 +32,7 @@ _Figure 2: All four live Plane 2 empirical proofs measured directly against our 
 
 Why did we refuse to settle for dense-only embeddings or default whitespace BM25? Because Taiwan compliance queries fuse **semantic Traditional Chinese prose** (*"newly diagnosed Ph+ ALL reimbursement"*, `"費城染色體陽性急性淋巴性白血病新診斷給付"`) with **exact alphanumeric statutory/accounting codes** (`41000`, `BC27269100`, `9.67`, `9.1.1`) — and Traditional Chinese has **no spaces between words**!
 
-To prove each layer's exact marginal value on the same 293 untouched pages (`13-run-plane1-and-plane2-proofs.py`), we built a real villain baseline (`ablation_std_bm25_villain` using Milvus's default `{"type": "standard"}` analyzer) alongside our production `taiwan_sovereign_rag` collection (`{"tokenizer": "icu", "filter": ["lowercase", "removepunct"]}`).
+To prove each layer's exact marginal value on the same 293 untouched pages (`13-run-plane1-and-plane2-proofs.py`), we built a real baseline collection (`baseline_std_bm25` using Milvus's default `{"type": "standard"}` analyzer) alongside our production `taiwan_sovereign_rag` collection (`{"tokenizer": "icu", "filter": ["lowercase", "removepunct"]}`).
 
 **Quick Metric Guide (Plain English):**
 - **`Recall@3`:** Did the exact ground-truth chunk appear anywhere inside the top 3 retrieved results?
@@ -87,7 +87,7 @@ Look at our live `nvidia-smi` inside the `vLLM v0.24.0` KServe pod on bare-metal
 _Figure 3: Live `nvidia-smi` inside `llama-32-3b-instruct` (`vLLM v0.24.0`, CUDA `13.2`) — **`7,475 / 8,188 MiB`** VRAM locked at `57°C` (`50W` cap), serving `--max-model-len=2048 --enable-prefix-caching`._
 
 ### 1. Why `Naive RAG` Crashed `12 / 12` (`100%`) With `HTTP 400` (And the AWS Bedrock Token-Bill Callback!)
-Our `ablation_naive_pypdf_villain` baseline mimicked a classic tutorial: `PyPDF` + `700`-char chunks + `top_k=10` dense retrieval. Because Traditional Chinese tokenizes at roughly `~1.3–1.8` tokens per character in Llama 3's BPE vocabulary, dumping 10 sloppy chunks into `vLLM` blew past our `2048`-token ceiling on **all `12 / 12` (`100%`) queries**:
+Our `baseline_naive_pypdf` collection mimicked a classic tutorial: `PyPDF` + `700`-char chunks + `top_k=10` dense retrieval. Because Traditional Chinese tokenizes at roughly `~1.3–1.8` tokens per character in Llama 3's BPE vocabulary, dumping 10 sloppy chunks into `vLLM` blew past our `2048`-token ceiling on **all `12 / 12` (`100%`) queries**:
 
 ```text
 HTTP 400: This model's maximum context length is 2048 tokens.
