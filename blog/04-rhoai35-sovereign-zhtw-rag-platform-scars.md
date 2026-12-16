@@ -12,17 +12,29 @@ _In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-
 
 ## 1. The Origin Story & 30-Second Proof
 
-Every spring between **April and June**, Taiwan's Financial Supervisory Commission (**FSC**, `金管會`) mandates that all **~1,800 listed and OTC companies** publish audited annual reports (`股東會年報`, ~100 pages each — **`~180,000` dense Traditional Chinese pages** packed with multi-header financial tables, Republic of China calendar years like `民國114年`, and scanned CPA audit reports). At the same time, Taiwan hospitals face monthly **National Health Insurance Administration (`NHIA`, 健保署)** cancer-drug reimbursement amendments (`藥品給付規定修訂對照表`) where serving one stale clause triggers immediate **NHI Claim Clawbacks (`健保核刪`)**.
+Every spring between **April and June**, Taiwan's Financial Supervisory Commission (**FSC**, `金管會`) mandates that all **~1,800 listed and OTC companies** publish audited annual reports (`股東會年報`, ~100 pages each — **`~180,000` dense Traditional Chinese pages** packed with multi-header financial tables, Republic of China calendar years like `民國114年`, and scanned CPA audit reports).
 
-Neither banks handling unreleased filings nor hospitals handling **PDPA Article 6 special-category health data (`特種個資`)** can ship raw documents to public cloud APIs — and Taiwan enterprises face strict **Non-PRC AI supply-chain mandates** plus tight GPU budgets (for SMBs and branch offices, often a single **`$3K` bare-metal 1-box Single Node OpenShift (`SNO`)** with an `8 GB` GPU).
+In parallel, Taiwan hospitals operate under the **National Health Insurance Administration (`NHIA`, 健保署)** — a single-payer system where hospitals dispense high-cost oncology drugs up front (such as Ponatinib `Iclusig` at `NT$1,215–3,280` per tablet, often `NT$100K+` per patient per month) and submit reimbursement claims afterward against monthly-amended **Drug Reimbursement Rules (`藥品給付規定`)**. If an AI assistant serves a stale or misquoted clause — for example, blending a neighboring drug's 5-year cap into a 3-year drug — NHIA auditors deny reimbursement (**NHI Claim Clawbacks, `健保核刪`**), forcing the hospital to eat 100% of the drug cost out of pocket (and under Taiwan's sampling-audit rules, a single error can be multiplied across similar claims). Conversely, serving a repealed restriction forces an eligible cancer patient to pay `NT$100K+/month` out of pocket (`自費`) unnecessarily.
 
-### Upstream Attribution & How Lab A3 Extends It
-This 3-part lab adapts Red Hat Summit 2026's **[`rhpds/intelligent-apps-python-rag-showroom`](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[`rhpds/lb1768-intelligent-apps-rag-automation`](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)** onto our bare-metal **Minisforum MS-01 (`8 vCPU` Free ESXi 8 · `52 GB` RAM · `1× NVIDIA RTX A1000 8 GB / 50W`)** running **OpenShift 4.20 + RHOAI `3.5.6`**, pushing four leaps beyond the English cloud workshop:
+That leaves Taiwan enterprises squeezed between **two very different — yet equally real — constraints**:
+- **The Regulatory & Sovereignty Wall (Why Public Cloud APIs Are Off the Table):** Banks reviewing unreleased material filings or credit memos and hospitals handling **PDPA Article 6 special-category health data (`特種個資`)** cannot legally or policy-wise ship raw documents to external public cloud APIs — and regulated Taiwan procurement further enforces **strict Non-PRC AI supply-chain mandates** (ruling out `Qwen`, `DeepSeek`, `BAAI/bge`, and `PaddleOCR`).
+- **The CapEx & GPU Budget Wall (Why `$300K+` `8× H100` Racks Aren't an Option for Everyone):** Even when on-premises AI is mandatory, SMBs, regional clinics, and enterprise pilot teams rarely have budget for a half-million-dollar GPU rack just to prove departmental compliance RAG — they need an architecture that runs credibly on a **`$3K` 1-box Single Node OpenShift (`SNO`) node with an `8 GB` GPU**, yet scales out unchanged on the exact same OpenShift manifests during peak filing bursts.
 
-1. **100% Non-PRC + Commercial-Safe 5-Layer Stack** (zero `Qwen`/`DeepSeek`/`BAAI/bge`/`RapidOCR`/non-commercial rerankers).
-2. **`Milvus v2.5.27` Native Unicode `ICU` BM25 + HNSW Hybrid Search** (replacing the workshop's `v2.3.10` dense-only Milvus and RHOAI Playground's `pgvector`).
-3. **Zero Pre-Slicing ("Zero Cheating"):** We ingested **all `293` full untouched pages** of real 2025/2026 public Taiwan filings (TSMC `2330`, Cathay FHC `2882`, NHIA Chapter 9 + Dec 2026 amendments) plus **617 official Taiwan Ministry of Justice (`MOJ`) statutory articles**.
-4. **Event-Driven `25m`-CPU MinIO S3 Webhook -> `KFP v2` (`DSPA`)** replacing a `4+ vCPU` Kafka + Knative stack on `8 vCPU` bare metal.
+**Why we invested in building and open-sourcing this 3-part reference architecture:** to prove teams don't have to choose between *unregulated public cloud APIs* and *massive GPU CapEx* — disciplined data engineering on **Red Hat OpenShift AI `3.5.6`** delivers auditable, 100% Non-PRC `zh-TW` RAG on `$3K` of bare metal today.
+
+### The Upstream Base Lab & How Lab A3 Extends It
+This 3-part lab adapts Red Hat Summit 2026's **[`rhpds/intelligent-apps-python-rag-showroom`](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[`rhpds/lb1768-intelligent-apps-rag-automation`](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)** onto our bare-metal **Minisforum MS-01 (`8 vCPU` Free ESXi 8 · `52 GB` RAM · `1× NVIDIA RTX A1000 8 GB / 50W`)** running **OpenShift 4.20 + RHOAI `3.5.6`**.
+
+**What the upstream English cloud workshop covers (3 core pillars):**
+- **Automated Document Ingestion:** Dropping English PDFs into **MinIO S3** and parsing them with **Docling** inside **Kubeflow Pipelines (`KFP v2` / `DSPA`)**.
+- **Dense Vector Indexing:** Embedding English chunks and storing them in **`Milvus v2.3.10`** (dense-only vector search).
+- **RAG Application Serving:** Querying `Milvus` from a Python RAG app backed by a `KServe` / `vLLM` model running on an elastic cloud cluster.
+
+**How Lab A3 pushes four leaps beyond the English cloud workshop:**
+1. **100% Non-PRC + Commercial-Safe 5-Layer `zh-TW` Stack** (replacing English `all-MiniLM` and excluding `Qwen`, `DeepSeek`, `BAAI/bge`, `RapidOCR`, and non-commercial rerankers).
+2. **`Milvus v2.5.27` Native Unicode `ICU` BM25 + HNSW Hybrid Search & Clause Superseding** (upgrading from `v2.3.10` dense-only Milvus to solve exact Taiwan codes + borderless 2-column NHIA amendments).
+3. **Zero Pre-Slicing ("Zero Cheating") + `MLflow 3.14` Audit:** Ingesting **all `293` full untouched pages** of real 2025/2026 Taiwan filings (TSMC `2330`, Cathay FHC `2882`, NHIA Chapter 9 + Dec 2026 amendments) plus **617 official Taiwan Ministry of Justice (`MOJ`) statutory articles**.
+4. **Constrained `$3K` Bare-Metal Hardening (`8 vCPU` / `8 GB` VRAM):** Replacing a `4+ vCPU` eventing stack with a **`25m`-CPU MinIO S3 Webhook -> `KFP v2`**, solving `mariadb-dspa` `latin1`, AVX2 `bfloat16`, `2048`-token VRAM overflows, and sizing an `1,800`-company FSC burst.
 
 Here is the complete **Plane 1 Sovereign Ingestion Architecture** running live on our `$3K` bare-metal box:
 
@@ -72,6 +84,8 @@ Before claiming victory, let's do an honest reality check on our **10 Taiwan Ent
 | **Our Integrated Lab A3 Sovereign Stack (LIVE)** | **9.5 / 10** | Solves `C1`–`C9` end-to-end on one `$3K` `8 GB` GPU with 100% Non-PRC Apache 2.0 components. The **honest residual `0.5`**: multi-row 10-digit mental arithmetic on a `3B` LLM (`58.73%` vs exact `58.66%` — handed cleanly to Agentic Tool Calling in Lab A5!). |
 
 ### Why `Milvus v2.5.27` & 100% Non-PRC Components?
+**Goal:** Deliver full Chinese hybrid search and local OCR on one `8 GB` bare-metal node with **zero PRC model weights** and **zero non-commercial licenses**.
+
 RHOAI `3.5.6` does **not** bundle Milvus (`OGX` Playground ships `pgvector`), while Red Hat Summit 2026 (`lb1758-1.0.3`) deploys `Milvus v2.3.10` (dense-only). Upgrading to **`Milvus v2.5.27`** (`04-sr-a3-project-and-milvus25.yaml`, `100m` CPU, `restricted-v2` SCC safe, embedded `etcd` + local LVMS PVC) gives us **native `FunctionType.BM25` + built-in Unicode `ICU` CJK tokenization + server-side `RRFRanker`** in a single pod!
 
 Every single layer of our stack passes a strict **Non-PRC + Commercial-Safe** audit:
@@ -85,6 +99,8 @@ Every single layer of our stack passes a strict **Non-PRC + Commercial-Safe** au
 
 ## 4. Explicit S3 Bucket Separation: Document Repository vs. KFP Artifact Store
 
+**Goal:** Auto-trigger ingestion the instant a new PDF arrives, without letting pipeline temp files create an infinite loop or burning `4+ vCPU` on Kafka.
+
 One architectural detail that constantly trips up first-time OpenShift AI / Kubeflow Pipelines teams is treating "MinIO S3" as one monolithic bucket. In [`03-minio-s3-and-buckets.yaml`](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/manifests/lab-a3/03-minio-s3-and-buckets.yaml), our single MinIO endpoint cleanly separates **two distinct data planes** so you never create an infinite webhook trigger loop:
 
 | MinIO S3 Bucket | Architectural Role | What Lives Inside | Webhook Event Trigger? |
@@ -97,9 +113,13 @@ One architectural detail that constantly trips up first-time OpenShift AI / Kube
 
 To keep our `8 vCPU` bare-metal box lean, [`07-kfp-s3-webhook.yaml`](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/manifests/lab-a3/07-kfp-s3-webhook.yaml) replaces a `4+ vCPU` Strimzi Kafka + Knative stack with a **`25m`-CPU Python stdlib webhook bridge** that verifies OpenShift's `service-ca.crt` TLS cert, maps the S3 prefix (`fsc/` vs `nhia/`) into the `domain_profile` KFP parameter, sorts pipeline versions by `created_at desc`, and launches `sovereign-zhtw-rag-ingest` on `ds-pipeline-dspa:8443` within 2 seconds of any S3 PDF upload.
 
+> **Burst Durability & When to Promote to Kafka:** A `25m`-CPU webhook doesn't silently drop files during filing bursts because MinIO buffers webhook events in a local disk-backed queue (`MINIO_NOTIFY_WEBHOOK_QUEUE_DIR_RAG=/tmp/webhooks`, `QUEUE_LIMIT=1000`). Use this lean bridge for edge, SMB, and departmental deployments; promote to **Kafka / Red Hat Streams for Apache Kafka + KEDA** once you exceed `~100+` uploads/sec or need multi-consumer fan-out (RAG + DLP audit + archival) — with zero changes to the KFP v2 pipeline itself.
+
 ---
 
 ## 5. Five Real RHOAI `3.5.6` Bare-Metal Scars (And Zero-Hack Fixes)
+
+**Goal:** Fix every real bare-metal OpenShift AI `3.5.6` control-plane failure declaratively in Git — zero live pod hot-patches and zero manual database charset hacks.
 
 ### Scar #1 (The Showstopper): `mariadb-dspa` `latin1` vs. `zh-TW` KFP v2 (`Error 1366`)
 The moment we uploaded `fsc/tsmc-2330-2025-annual.pdf`, `kfp-s3-webhook` returned `HTTP 500`, and `ds-pipeline-api-server` logged:
@@ -165,7 +185,11 @@ _Figure 2: Live RHOAI `3.5.6` `KFP v2` run `s3-fsc-tsmc-2330-2025-annual-081415`
 
 _Figure 3: Live multi-industry `Pipelines -> Runs` dashboard — `nhia-sec9-1151123` (`109p`, `179.73s`, `318` chunks), `cathay-2882-2025-annual` (`82p`, `482.4s`, `379` chunks), `tsmc-2330-2025-annual` (`92p`, `289.81s`, `641` chunks), and `cathay-2882-cpa-scanned-ocr` (`1p` 0-byte scan, `10.85s`, `8` chunks)._
 
+> **Capacity-Planning Lesson — Why `82` Pages Took `1.66×` Longer Than `92` Pages:** Notice Cathay FHC (`82p`, `482.4s`) took significantly longer than TSMC (`92p`, `289.81s`). **Docling throughput scales with visual/table density, not raw page count:** Cathay's financial-holding report packs dense 40-row IFRS-17 insurance statements, embedded raster graphics, and red corporate chop seals (`印鑑`) that trigger heavier `TableFormer` and OCR passes. Always size ingestion clusters from your *densest* real filings (`0.296 p/s` blended across our corpus), never clean text-only PDFs.
+
 ### Grounded Apr–Jun `1,800`-Company Burst Sizing Math
+**Goal:** Prove how a `$3K` single-node pipeline scales horizontally to ingest all `~180,000` annual Taiwan FSC filing pages inside one business day — then scales back to zero.
+
 Anchored directly on our live measured **TSMC `92p` Docling throughput (`0.317 pages/sec` on 4 CPU cores)** — and `0.296 p/s` blended across all `293` dense FSC + NHIA pages — here is the exact OpenShift capacity math for Taiwan's annual **Apr–Jun `1,800`-company (`~180,000`-page)** filing burst:
 
 ![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers under 2h alongside compact_md -54.6 percent and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png?v=2)

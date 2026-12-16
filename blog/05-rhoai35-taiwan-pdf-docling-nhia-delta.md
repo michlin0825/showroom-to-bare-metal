@@ -51,6 +51,8 @@ Before we dive diligently into **Plane 1's five document-engineering bosses (`C1
 
 ## 3. Deep Dive C1 — Multi-Header & Double-Page FSC Financial Spreads (`TSMC 2330`)
 
+**Goal:** Keep side-by-side Consolidated and Standalone income statements strictly separated with intact column alignment — without doubling our vector index with whitespace bloat.
+
 Open `tsmc-2330-2025-annual.pdf` to **PDF Page 65** (printed book spread `pp. 126–127`), and you immediately see why generic PDF extractors fail on real Taiwan annual reports: TSMC publishes **two complete 5-column income statements side-by-side on ONE single wide landscape PDF page** — Consolidated (`台積公司及子公司財務報表`) on the left, Standalone (`台積公司財務報表`) on the right, each crowned by a tiny `單位：新台幣仟元` (*Unit: NT$ Thousands*) caption.
 
 ![C1 Ground Truth real 250-DPI crop of TSMC 2025 Annual Report p.65 showing side-by-side Consolidated 3,809,054,272 and Standalone 3,784,388,760 tables with red, green, and amber callout boxes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c1-tsmc-spread.png)
@@ -64,6 +66,8 @@ _Figure 1: Real 250-DPI crop of `tsmc-2330-2025-annual.pdf` p.65 — Red Box = C
 ---
 
 ## 4. Deep Dive C2 — ROC Years (`民國114年`), Accounting Parentheses, & Detached Units (`Cathay 2882`)
+
+**Goal:** Keep ROC fiscal years, negative accounting parentheses `(2,969,734)`, subsidiary headings, and detached `NT$ Thousands` unit captions attached to every retrieved financial row.
 
 Taiwan financial statements combine **four distinct layout traps** on the exact same page — look at our real multi-region 250-DPI crops of **Cathay FHC (`cathay-2882-2025-annual.pdf`) Pages 51 and 59**:
 
@@ -84,6 +88,8 @@ _Figure 2: Multi-region real 250-DPI crop of `cathay-2882-2025-annual.pdf` pp. 5
 
 ## 5. Deep Dive C3 — 0-Byte Scanned CPA Audit Reports (`會計師查核報告`)
 
+**Goal:** Detect and OCR image-only CPA audit reports automatically — without wasting 5× CPU running OCR on normal digital pages.
+
 In Taiwan MOPS filings and bank credit packages, stamped CPA audit opinions (`會計師查核報告`) and signed board resolutions are routinely inserted as **flat raster images** inside an otherwise digital PDF. To test this honestly without guessing, we rasterized Cathay FHC `p.48` at 200 DPI (`embedded_text_len = 0` bytes) and uploaded `fsc/cathay-2882-cpa-scanned-ocr.pdf` directly to `s3://s3-a3-rag-docs`.
 
 ![C3 Ground Truth real 250-DPI crop of Cathay FHC 2882 p.48 CPA Audit Report showing Audit Title, CPA Opinion, and Key Audit Matters with PyPDF 0 chars vs Docling plus Tesseract 5 chi_tra 3,379 chars verdict](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c3-cathay-cpa-ocr.png)
@@ -91,13 +97,15 @@ In Taiwan MOPS filings and bank credit packages, stamped CPA audit opinions (`�
 _Figure 3: Real 250-DPI crop of `cathay-2882-cpa-scanned-ocr.pdf` (`p.48` CPA Audit Report) — Red = Audit Title, Green = CPA Opinion (`民國114年及113年12月31日之合併資產負債表`), Blue = Key Audit Matters (`關鍵查核事項`)._
 
 ### Under-the-Hood Mechanism
-1. **Stage 1 (`download_and_triage`):** Before invoking heavy OCR on all 293 pages (which would burn 5× CPU unnecessarily), `pypdf` scans each page's embedded character count in `< 1s`. Any page with `< 40` embedded characters is flagged in `triage_json["scan_pages"]`.
+1. **Stage 1 (`download_and_triage`):** Before invoking heavy OCR on all 293 pages (which would burn 5× CPU unnecessarily), `pypdf` scans each page's embedded character count in `< 1s`. Any page with `< 40` embedded characters is flagged in `triage_json["scan_pages"]`. **Why `< 40` instead of `== 0`?** Many scanned corporate reports still carry a digital running header or footer (such as *"Cathay FHC Financial Report 47"*, `國泰金控財報 47`, ~10–25 characters) — checking `== 0` silently misses those hybrid scans, whereas `< 40` catches them reliably without triggering OCR on normal digital pages.
 2. **Stage 2 (`docling_parse_normalize`):** When `scan_pages` is non-empty, Docling activates **`TesseractCliOcrOptions(lang=["chi_tra", "eng"], force_full_page_ocr=True)`** (100% Apache 2.0, Non-PRC — replacing `RapidOCR`/PaddleOCR).
 3. **Empirical Result:** `PyPDF` extracted **`0` characters** (silent data loss!). `Docling + Tesseract 5 (chi_tra+eng)` recovered **`3,379` Traditional Chinese characters into `8` active Milvus 2.5 chunks in `10.85 seconds`** — preserving `會計師查核報告`, `查核意見`, and `關鍵查核事項` verbatim!
 
 ---
 
 ## 6. Deep Dive C4 — Nested NHIA Clinical Exclusions & Adjacent-Drug Bleed (`第9節`)
+
+**Goal:** Isolate each drug's statutory duration cap and negative exclusions so neighboring cancer drugs on the exact same page never bleed across chunk boundaries.
 
 Healthcare compliance (`健保給付規定`) introduces a completely different failure mode from financial tables: **high-density neighboring clauses on the exact same page**. Look closely at **Page 1 of real `nhia-sec9-1151123.pdf`** (`第9節 抗癌瘤藥物`, *Chapter 9: Antineoplastic Drugs*):
 
@@ -110,13 +118,15 @@ Healthcare compliance (`健保給付規定`) introduces a completely different f
 _Figure 4: Real 250-DPI crop of `nhia-sec9-1151123.pdf` p.1 — illustrating why naive fixed-character chunking bleeds `9.1.2`'s **5 years** and `9.1.3`'s **`2.5mg` / 4 years** directly into `9.1.1 Exemestane`'s **3-year** statutory limit._
 
 ### Under-the-Hood Mechanism
-- **No-RAG Failure (`Llama-3.2-3B`):** Hallucinated `"不得與甲基苯丙胺（Methoxyflurane）併用"` — completely dangerous medical fabrication!
-- **Clause-Aware NHIA Chunking:** Our NHIA domain profile splits strictly on statutory clause boundaries (`r"(?m)^\s*(9\.\d+(?:\.\d+)?)\."`), attaches `條次:9.1.1` into both the Milvus scalar `clause_id` field and the chunk header, and keeps negative exclusion sub-clauses `(1)`, `(2)` atomic inside their parent drug clause.
-- **Empirical Result (`NHIA-01`):** `Llama-3.2-3B` returned the **exact verbatim statutory law** — *"不得與 tamoxifen 或其他 aromatase inhibitor 併用。此外，本案藥品使用不得超過三年。"* — zero bleed from `9.1.2` or `9.1.3`!
+- **No-RAG Failure (`Llama-3.2-3B`):** Hallucinated an entirely fabricated contraindication (*"cannot be combined with Methoxyflurane"*, `"不得與甲基苯丙胺（Methoxyflurane）併用"`) — a dangerous medical fabrication!
+- **Clause-Aware NHIA Chunking:** Our NHIA domain profile splits strictly on statutory clause boundaries (`r"(?m)^\s*(9\.\d+(?:\.\d+)?)\."`), attaches the clause key (`條次:9.1.1`) into both the Milvus scalar `clause_id` field and the chunk header, and keeps negative exclusion sub-clauses `(1)`, `(2)` atomic inside their parent drug clause.
+- **Empirical Result (`NHIA-01`):** `Llama-3.2-3B` returned the **exact verbatim statutory law** — *"cannot be combined with tamoxifen or other aromatase inhibitors; usage must not exceed three years"* (`"不得與 tamoxifen 或其他 aromatase inhibitor 併用。此外，本案藥品使用不得超過三年。"`) — zero bleed from `9.1.2` or `9.1.3`!
 
 ---
 
 ## 7. Deep Dive C7 (The Crown Jewel) — Borderless 2-Col NHIA `修訂對照表` (`bbox.l < 48%`) & Live Milvus Delta Superseding
+
+**Goal:** Ingest ONLY the newly effective left-hand rule, physically drop the legacy right-hand rule, and flip outdated chunks to `[SUPERSEDED]` without deleting audit history.
 
 This is the single most valuable real-world engineering pattern in Lab A3 — and the one **no out-of-the-box cloud or open-source RAG stack solves automatically**.
 
@@ -132,6 +142,8 @@ _Figure 5: Real 250-DPI Left-Right ground-truth proof for **C7** — **Left:** B
 
 ### Under-the-Hood Mechanism: Two-Layer Spatial Cut + Clause-Level Soft-Supersede
 Why can we trust this deterministically at the theory level? Because **every Docling text element carries exact PDF page geometry (`item.prov[0].bbox.l` in points)**!
+
+**Why `0.48 * page_w` — and how to make it self-healing in production:** A `48%` cutoff places a `2%` safety margin just left of the `50%` center divider, keeping left-column *Revised Rules* (`修訂後給付規定`) items cleanly while dropping right-column *Original Rules* (`原給付規定`) items starting around `51–53%`. For maximum resilience against future bulletin template changes, dynamically derive the horizontal cut line from the detected `bbox.l` coordinate of the *Original Rules* (`原給付規定`) header cell itself whenever present, falling back to `0.48 * page_w`!
 
 ```python
 # Excerpt from 10-compile-kfp-pipeline.py (annotated — pure-ASCII \uXXXX in KFP source!)

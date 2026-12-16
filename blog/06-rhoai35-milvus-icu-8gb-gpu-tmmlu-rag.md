@@ -28,9 +28,16 @@ _Figure 2: All four live Plane 2 empirical proofs measured directly against our 
 
 ## 2. Deep Dive C5 — 4-Stage `Milvus 2.5` Retrieval Breakdown (`40% -> 90%` Recall@3)
 
-Why did we refuse to settle for dense-only embeddings or default whitespace BM25? Because Taiwan compliance queries fuse **semantic Traditional Chinese prose** (*"費城染色體陽性急性淋巴性白血病新診斷給付"*) with **exact alphanumeric statutory/accounting codes** (`41000`, `BC27269100`, `9.67`, `9.1.1`) — and Traditional Chinese has **no spaces between words**!
+**Goal:** Retrieve both exact Taiwan statutory/accounting codes (`41000`, `BC27269100`, `9.67`) and continuous Traditional Chinese prose inside one `< 5 ms` query.
 
-To prove each layer's exact marginal value on the same 293 untouched pages (`13-run-plane1-and-plane2-proofs.py`), we built a real villain baseline (`ablation_std_bm25_villain` using Milvus's default `{"type": "standard"}` analyzer) alongside our production `taiwan_sovereign_rag` collection (`{"tokenizer": "icu", "filter": ["lowercase", "removepunct"]}`):
+Why did we refuse to settle for dense-only embeddings or default whitespace BM25? Because Taiwan compliance queries fuse **semantic Traditional Chinese prose** (*"newly diagnosed Ph+ ALL reimbursement"*, `"費城染色體陽性急性淋巴性白血病新診斷給付"`) with **exact alphanumeric statutory/accounting codes** (`41000`, `BC27269100`, `9.67`, `9.1.1`) — and Traditional Chinese has **no spaces between words**!
+
+To prove each layer's exact marginal value on the same 293 untouched pages (`13-run-plane1-and-plane2-proofs.py`), we built a real villain baseline (`ablation_std_bm25_villain` using Milvus's default `{"type": "standard"}` analyzer) alongside our production `taiwan_sovereign_rag` collection (`{"tokenizer": "icu", "filter": ["lowercase", "removepunct"]}`).
+
+**Quick Metric Guide (Plain English):**
+- **`Recall@3`:** Did the exact ground-truth chunk appear anywhere inside the top 3 retrieved results?
+- **`MRR` (Mean Reciprocal Rank):** How close to **#1** did the right chunk land (`1.0` = always #1, `0.5` = #2, `0.33` = #3)?
+- **`RRF` (Reciprocal Rank Fusion):** Combines keyword (`ICU BM25`) and semantic (`Granite`) lists by rank order rather than raw scores — eliminating brittle manual `0.6 / 0.4` weight tuning.
 
 | Retrieval Stage | Engine Configuration | Recall@3 | MRR | Key Diagnostic Takeaway |
 | :--- | :--- | :---: | :---: | :--- |
@@ -48,6 +55,8 @@ To prove each layer's exact marginal value on the same 293 untouched pages (`13-
 
 ## 3. Deep Dive C6 & C8 — Cross-Entity Isolation, Same-Page Companion Expansion, & Zero-GPU-Token Abstention
 
+**Goal:** Block cross-company leaks, re-attach detached financial tables in `< 3 ms`, and auto-refuse unanswerable questions before burning a single GPU token.
+
 ### C6: Strict Scalar Isolation + The Same-Page Companion Discovery
 Every Milvus hybrid query enforces scalar metadata pre-filtering (`status == "active" and domain == "fsc" and company_code == "2882"`), guaranteeing **TSMC (`2330`) chunks can never leak into Cathay FHC (`2882`) queries** and **superseded NHIA `115/11/23` rules can never leak into active `116/01/01` queries**.
 
@@ -55,17 +64,21 @@ Even better, **MLflow Iteration Tracking** caught a subtle real-world bug on **I
 
 Adding a **12-line Same-Page Heading-to-Table Companion Lookup** (`< 3 ms` Milvus scalar query on `source_file == lead.source_file and page_num == lead.page_num` prioritizing sibling chunks containing `|` or `單位`/`仟元`) immediately transformed **Iteration 2**:
 - **Recall@3:** `80.0%` -> **`90.0%`** (**`MRR`: `0.683` -> `0.850`**)
-- **`FSC-05` (`Cathay p.51`):** Jumped from hallucination -> verbatim **`根據國泰金控（2882）2025年合併綜合損益表，114年度代碼41000利息收入為新台幣337,809,583仟元。`**
+- **`FSC-05` (`Cathay p.51`):** Jumped from hallucination -> verbatim *"Per Cathay FHC (2882) 2025 Consolidated Income Statement, FY114 Code 41000 Interest Income is NT$337,809,583 thousand"* (`根據國泰金控（2882）2025年合併綜合損益表，114年度代碼41000利息收入為新台幣337,809,583仟元。`)
 - **Overall Showdown Accuracy:** **`66.7%` -> `83.3%` (`10 / 12`)**!
 
 ### C8: Out-of-Scope Abstention Gate (`0` GPU Tokens Spent!)
 When we asked **two unanswerable trap questions** — `ABST-01` (*TSMC's 2028 2nm wafer pricing*, not disclosed in the 2025 annual report) and `ABST-02` (*Does NHIA Chapter 9 cover all benign-tumor NGS screening in 2027?*, fabricated!):
-- **No-RAG (`Llama-3.2-3B`) hallucinated on `ABST-02`:** *"根據健保給付規定第9節，自116年起，對於所有良性腫瘤篩檢，包括NGS，都會被全額給付。"* (A catastrophic medical/compliance lie!)
-- **Hero Sovereign RAG (`ABST-01`):** `mMARCO` returned **`top_score = -0.71 < 2.5`** -> our Confidence Gate **short-circuited before even calling `vLLM`**, returning `"文件中未記載，請人工覆核"` with **`0` GPU tokens spent (`0.0 ms` GPU time)**! On `ABST-02`, grounded in the real Chapter 9 context, the model cleanly answered **`文件中未記載。`** -> **`2 / 2` (`100%`)**!
+- **No-RAG (`Llama-3.2-3B`) hallucinated on `ABST-02`:** Fabricated that *"starting in 2027, all benign-tumor screening including NGS is fully reimbursed under Chapter 9"* (`根據健保給付規定第9節，自116年起，對於所有良性腫瘤篩檢，包括NGS，都會被全額給付。`) — a catastrophic compliance lie!
+- **Hero Sovereign RAG (`ABST-01`):** `mMARCO` returned **`top_score = -0.71 < 2.5`** -> our Confidence Gate **short-circuited before even calling `vLLM`**, returning *"Not recorded in source documents; escalate for human review"* (`文件中未記載，請人工覆核`) with **`0` GPU tokens spent (`0.0 ms` GPU time)**! On `ABST-02`, grounded in the real Chapter 9 context, the model cleanly answered *"Not recorded in the documents"* (`文件中未記載。`) -> **`2 / 2` (`100%`)**!
+
+> **Why Are Cross-Encoder Scores Negative (`-0.71`, `-4.13`) or Above `10` (`10.66`)?** Unlike cosine similarity (`0.0–1.0`), Cross-Encoder rerankers like `mMARCO` output **raw unbounded logits**: negative values mean *"irrelevant"*, `> 2.5` indicates solid grounding, and `> 8.0` signals a near-exact statutory match. In production, calibrate your cutoff threshold (`2.5`) directly against your out-of-scope golden suite (`ABST-01/02`) inside `MLflow` to match your exact risk tolerance.
 
 ---
 
 ## 4. Deep Dive C9 — `8 GB` GPU Physics: `Naive 12/12 HTTP 400`, `4.80×` Prefix Caching, & CPU Rerank Waterfall
+
+**Goal:** Keep every prompt cleanly inside `8 GB` VRAM (`2048` tokens), slash repeat-query TTFT via KV-cache reuse, and eliminate the single biggest CPU latency bottleneck.
 
 Look at our live `nvidia-smi` inside the `vLLM v0.24.0` KServe pod on bare-metal MS-01:
 
@@ -116,6 +129,8 @@ We fetched **8 official Taiwan Administrative Law statutes (`617` verbatim statu
 
 ## 6. Deep Dive C10 & Live `MLflow 3.14` Audit: Zero-Evasion Honesty (`9.5 / 10`)
 
+**Goal:** Draw the exact, auditable line where RAG delivers a `+66.6 pt` win vs. where a `3B` LLM must hand off to Agentic Tool Calling — backed by reproducible `MLflow 3.14` runs.
+
 To keep our **`9.5 / 10`** claim 100% honest, we also call out the **exact two residual edges** exposed by our live run:
 
 1. **Residual `0.5` — Multi-Row 10-Digit Mental Arithmetic on a `3B` LLM:** Feeding `Llama-3.2-3B` TSMC's exact 2025 Standalone Net Revenue (`3,784,388,760 仟元`) and COGS (`1,564,313,067 仟元`), `3B` subtracted Gross Profit accurately (`2,220,075,693 仟元`) — then divided `2,220,075,693 / 3,784,388,760` as **`58.73%`** instead of deterministic Python `DataFrame`'s **`58.66%`** (**`+7 bps` audit error** — unacceptable for a CFO!). **Never trust a `3B` LLM for financial division** -> hand deterministic math to **Agentic Tool Calling (`Lab A5`)**!
@@ -129,8 +144,16 @@ _Figure 4: Live RHOAI `3.5.6` `MLflow 3.14` (`Experiments -> lab-a3-sovereign-ra
 
 ---
 
-## Series Wrap-Up & Baton Handoff to Lab A4 & Lab A5
+## 7. Bookmark Cheat Sheet & Baton Handoff to Lab A4 & Lab A5
 
+### Sovereign Enterprise RAG Production Cheat Sheet (5 Timeless Rules)
+1. **Separate Your S3 Planes & Respect DB Charsets:** Keep Document Landing S3 (`s3://s3-a3-rag-docs`, webhook-enabled) separate from KFP Artifact S3 (`s3://pipelines`, no webhook), and keep `@dsl.component` source pure-ASCII (`\uXXXX` or baked container modules) — or use external `utf8mb4` DB (`dspa.spec.database.externalDB`) — rather than hand-patching embedded `mariadb-dspa`.
+2. **Never Benchmark on Pre-Sliced Toy Pages:** Ingest full untouched PDFs, trim Docling's Markdown space bloat (`compact_md()`, `-54.6%`), force `.float()` on non-AVX-512 CPUs (`1.42×`), and size bursts from your *densest* tables (`0.296 p/s`), not text pages.
+3. **Never Index Old + New Amendments Together:** Split 2-column comparison bulletins spatially (`bbox.l < 48%` or dynamic header-cell anchor) and soft-supersede old clauses (`status="superseded"`) in `Milvus 2.5` so online queries stay audit-safe without deleting history.
+4. **Combine Unicode `ICU` Hybrid + Same-Page Companion + Confidence Gate:** Default whitespace BM25 fails continuous CJK (`40%`), whereas `ICU` Hybrid + `mMARCO` + `< 3 ms` sibling table lookup hits **`90%` Recall@3 (`0.850` MRR)** — while gating on Cross-Encoder logits (`< 2.5`) eliminates both out-of-scope hallucinations (`0` GPU tokens) and `3B` Context Poisoning!
+5. **Know Where RAG Ends & Agents Begin:** Pair `Precision top_3` with `vLLM --enable-prefix-caching` (`4.80×` TTFT) to survive `8 GB` VRAM (and cut cloud Bedrock bills ~70%), then hand multi-hop reasoning to Hybrid Cloud Burst (`120B`) and 10-digit financial division (`58.73%` vs `58.66%`) to deterministic Agentic Tool Calling (`Lab A5`).
+
+### Series Wrap-Up & What's Next
 Across **Parts 1–3 (`Lab A3`)**, we proved that a single **`$3K` bare-metal OpenShift AI `3.5.6` node (`8 GB` RTX A1000)** running a **100% Non-PRC Apache 2.0 stack** can ingest `293` full untouched Taiwan FSC & NHIA pages + `617` MOJ statutes, enforce clause-level regulatory superseding (`[SUPERSEDED]` vs. `[ACTIVE]`), and lift compliance accuracy from **`16.7%` -> `83.3%`** (`90%` Recall@3, `4.80×` prefix-cached TTFT) — all auditable in `MLflow 3.14`.
 
 And our two honest boundaries hand the baton straight into our next two Act 1 labs:
