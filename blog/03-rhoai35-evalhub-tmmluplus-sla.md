@@ -187,7 +187,7 @@ _Figure 3: Live `C = 1 -> 24` streaming concurrency sweep on `1× NVIDIA RTX A10
 | **`C = 24`** | `466.6 ms` | **`603.5 ms`** | `41.7 ms` | `22.1` | **`520.5`** | **`19.1×`** | `7,475` | `84°C` | 🔴 **Interactive SLA Breached** *(Batch OK)* |
 
 ### The Secret Sauce: Why One `50W` GPU Scaled `19.1×` (`27.2 -> 520.5 tok/s`)
-Wait — if single-user decode in Post #01 / `C = 1` runs at `~27 tok/s`, how does the **exact same `8 GB` RTX A1000** suddenly pour out **`520.5 tok/s` aggregate** at `C = 24`? Two forces working together:
+Wait — if our single-user (`C = 1`) streaming baseline runs at `27.2 tok/s`, how does the **exact same `8 GB` RTX A1000** suddenly pour out **`520.5 tok/s` aggregate** at `C = 24`? Two forces unlock that `19.1×` jump — and a third defines where you must stop:
 
 1. **The GPU Roofline Physics (Per-User vs. Aggregate Throughput):**
    * At **`C = 1`**, generating a single output token forces the GPU to stream **all `~6.4 GB`** of `Llama-3.2-3B (FP16)` weights out of GDDR6 VRAM (`~192 GB/s ÷ 6.4 GB ≈ 30 tok/s` physical ceiling). Over **95% of the Ampere Tensor Cores sit completely idle** waiting on memory reads!
