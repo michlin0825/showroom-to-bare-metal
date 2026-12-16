@@ -77,6 +77,10 @@ To stay 100% fair and accurate to cloud builders (we verified every AWS behavior
 
 **The Architect's Takeaway:** When FSC regulations, PDPA Art. 6 health data, or semiconductor trade secrets (`營業秘密`) force a workload onto sovereign OpenShift AI, **you inherit the infrastructure physics that AWS hid — AND you still must solve every Taiwan `zh-TW` document-engineering trap**.
 
+> **Enterprise Operating Model — Structuring Teams for Sovereign On-Premises AI:** In managed public cloud, the cloud provider acts as your platform engineering team behind the scenes, letting application teams focus directly on business logic. When regulated workloads move on-premises, enterprises succeed fastest by **mirroring that same separation of duties internally** across two complementary teams:
+> 1. **AI Platform Engineering Team (*Part 1 — This Post*):** Hardens OpenShift AI `3.5.6`, `externalDB` (`utf8mb4`), S3 data planes, `Milvus 2.5`, `vLLM`, `MLflow 3.14`, and Non-PRC base images once — delivering a repeatable, self-service internal AI platform.
+> 2. **AI Application & Domain Engineering Team (*Parts 2–3 — Posts #05 & #06*):** Focuses 100% on domain PDF layouts (`FSC`/`NHIA`), clause superseding, retrieval precision, and `MLflow` evaluations — without having to debug GPU drivers, SCCs, or database charsets.
+
 ---
 
 ## 3. Honesty Scorecard (`2024 -> Dec 2026`) & The 5-Layer Non-PRC Audit

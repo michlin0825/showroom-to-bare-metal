@@ -72,6 +72,10 @@ When we asked **two unanswerable trap questions** — `ABST-01` (*TSMC's 2028 2n
 - **No-RAG (`Llama-3.2-3B`) hallucinated on `ABST-02`:** Fabricated that *"starting in 2027, all benign-tumor screening including NGS is fully reimbursed under Chapter 9"* (`根據健保給付規定第9節，自116年起，對於所有良性腫瘤篩檢，包括NGS，都會被全額給付。`) — a catastrophic compliance lie!
 - **Hero Sovereign RAG (`ABST-01`):** `mMARCO` returned **`top_score = -0.71 < 2.5`** -> our Confidence Gate **short-circuited before even calling `vLLM`**, returning *"Not recorded in source documents; escalate for human review"* (`文件中未記載，請人工覆核`) with **`0` GPU tokens spent (`0.0 ms` GPU time)**! On `ABST-02`, grounded in the real Chapter 9 context, the model cleanly answered *"Not recorded in the documents"* (`文件中未記載。`) -> **`2 / 2` (`100%`)**!
 
+![C8 Live Proof showing ABST-01 mMARCO logit -0.71 short-circuiting the Confidence Gate before vLLM with 0 GPU tokens and 0.0 ms compute alongside ABST-02 comparing No-RAG fabricated benign-tumor NGS coverage vs Hero Sovereign RAG grounded refusal](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/08-c8-abstention-gate-proof.png)
+
+_Figure 3: Live `C8` Abstention & Hallucination Proof (`lab_a3_results.json`) — **Left (`ABST-01`):** `mMARCO` logit `-0.71 < 2.5` short-circuits before `vLLM` (`0` GPU tokens, `0.0 ms`). **Right (`ABST-02`):** `No-RAG` fabricates 2027 benign-tumor NGS coverage while `Hero Sovereign RAG` cleanly refuses (`621.6 ms`)._
+
 > **Why Are Cross-Encoder Scores Negative (`-0.71`, `-4.13`) or Above `10` (`10.66`)?** Unlike cosine similarity (`0.0–1.0`), Cross-Encoder rerankers like `mMARCO` output **raw unbounded logits**: negative values mean *"irrelevant"*, `> 2.5` indicates solid grounding, and `> 8.0` signals a near-exact statutory match. In production, calibrate your cutoff threshold (`2.5`) directly against your out-of-scope golden suite (`ABST-01/02`) inside `MLflow` to match your exact risk tolerance.
 
 ---
@@ -84,7 +88,7 @@ Look at our live `nvidia-smi` inside the `vLLM v0.24.0` KServe pod on bare-metal
 
 ![Live nvidia-smi output inside KServe Llama-3.2-3B pod showing NVIDIA RTX A1000 57C 50W using 7475MiB of 8188MiB VRAM with VLLM EngineCore](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-rtx-a1000-8gb-vllm-gpu.png)
 
-_Figure 3: Live `nvidia-smi` inside `llama-32-3b-instruct` (`vLLM v0.24.0`, CUDA `13.2`) — **`7,475 / 8,188 MiB`** VRAM locked at `57°C` (`50W` cap), serving `--max-model-len=2048 --enable-prefix-caching`._
+_Figure 4: Live `nvidia-smi` inside `llama-32-3b-instruct` (`vLLM v0.24.0`, CUDA `13.2`) — **`7,475 / 8,188 MiB`** VRAM locked at `57°C` (`50W` cap), serving `--max-model-len=2048 --enable-prefix-caching`._
 
 ### 1. Why `Naive RAG` Crashed `12 / 12` (`100%`) With `HTTP 400` (And the AWS Bedrock Token-Bill Callback!)
 Our `baseline_naive_pypdf` collection mimicked a classic tutorial: `PyPDF` + `700`-char chunks + `top_k=10` dense retrieval. Because Traditional Chinese tokenizes at roughly `~1.3–1.8` tokens per character in Llama 3's BPE vocabulary, dumping 10 sloppy chunks into `vLLM` blew past our `2048`-token ceiling on **all `12 / 12` (`100%`) queries**:
@@ -134,13 +138,17 @@ We fetched **8 official Taiwan Administrative Law statutes (`617` verbatim statu
 To keep our **`9.5 / 10`** claim 100% honest, we also call out the **exact two residual edges** exposed by our live run:
 
 1. **Residual `0.5` — Multi-Row 10-Digit Mental Arithmetic on a `3B` LLM:** Feeding `Llama-3.2-3B` TSMC's exact 2025 Standalone Net Revenue (`3,784,388,760 仟元`) and COGS (`1,564,313,067 仟元`), `3B` subtracted Gross Profit accurately (`2,220,075,693 仟元`) — then divided `2,220,075,693 / 3,784,388,760` as **`58.73%`** instead of deterministic Python `DataFrame`'s **`58.66%`** (**`+7 bps` audit error** — unacceptable for a CFO!). **Never trust a `3B` LLM for financial division** -> hand deterministic math to **Agentic Tool Calling (`Lab A5`)**!
-2. **Residual Unit Edge (`FSC-01`) & Printed-vs-PDF Page Offset (`FSC-06`):** On `FSC-01`, `3B` retrieved TSMC's exact `3,784,388,760` (`+31%`), but wrote `元` instead of `仟元` because `p.65`'s tiny unit caption sat outside the table chunk — underscoring why explicit unit propagation is non-negotiable in financial RAG. On `FSC-06` (`Cathay p.59`), the `1`-page offset between printed book page `58` and PDF page `59` caused the model to abstain (`未有明確數據`) rather than hallucinating fake numbers like Run 1!
+2. **Residual Unit Edge (`FSC-01`) & Printed-vs-PDF Page Offset (`FSC-06`):** On `FSC-01`, `3B` retrieved TSMC's exact `3,784,388,760` (`+31%`), but wrote NT$ (`元`) instead of NT$ thousands (`仟元`) — a `1,000×` scale slip — because `p.65`'s tiny unit caption sat outside the table chunk, proving why copying the page's currency/unit caption into every table chunk is non-negotiable in financial RAG. On `FSC-06` (`Cathay p.59`), the `1`-page offset between printed book page `58` and PDF page `59` caused the model to abstain (*"no explicit data"*, `未有明確數據`) rather than hallucinating fake numbers like Run 1!
 
-Every single iteration — **before AND after** our Same-Page Companion Expansion — is permanently audited inside Red Hat OpenShift AI `3.5.6`'s native **`MLflow 3.14`** UI:
+Here is the exact verbatim terminal output captured from [`lab_a3_results.json`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3) tying every Plane 2 proof together — followed by the permanent audit inside Red Hat OpenShift AI `3.5.6`'s native **`MLflow 3.14`** UI:
+
+![Real dark WSL2 terminal printout of lab_a3_results.json showing 4-Stage Milvus 2.5 Retrieval Breakdown 40 to 90 percent Recall@3, verbatim C8 ABST-01 0 GPU tokens and ABST-02 refusal vs No-RAG fabrication, Naive 12/12 HTTP 400 vs Hero 83.3 percent, 4.80x TTFT, and 58.66 vs 58.73 percent arithmetic](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/09-plane2-live-scorecard-terminal.png)
+
+_Figure 5: Live dark-terminal verification of `lab_a3_results.json` (`RTX A1000 8 GB`) — proving all four retrieval stages (`40% -> 90%` Recall@3, `0.850` MRR), verbatim `ABST-01` (`-0.71`, `0` GPU tok, `0.0 ms`) & `ABST-02` refusal, `4.80×` prefix-cached TTFT, and the honest `+7 bps` `3B` arithmetic boundary (`58.66%` vs `58.73%`)._
 
 ![Live Red Hat OpenShift AI 3.5.6 MLflow 3.14 Evaluation runs screen showing lab-a3-sovereign-rag-eval comparing Iteration 2 eval-hero_rag at 83.33 percent accuracy, 90 percent recall_at_3, 0.85 mrr vs eval-naive_rag 0 percent with 12 HTTP 400 overflows vs eval-no_rag 16.67 percent, plus Iteration 1 at 66.67 percent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/03-mlflow-rag-evals.png)
 
-_Figure 4: Live RHOAI `3.5.6` `MLflow 3.14` (`Experiments -> lab-a3-sovereign-rag-eval`) showing authentic iterative engineering: **Iteration 1** (bottom 3 rows: `hero_rag = 66.67%`, `Recall@3 = 80%`, `MRR = 0.683`) -> **Iteration 2** (top 3 rows after Same-Page Companion + 8 clean MOJ statutes: **`hero_rag = 83.33%`, `Recall@3 = 90%`, `MRR = 0.85`**, vs. `naive_rag = 0%` with `12` `HTTP 400`s, vs. `no_rag = 16.67%`)._
+_Figure 6: Live RHOAI `3.5.6` `MLflow 3.14` (`Experiments -> lab-a3-sovereign-rag-eval`) showing authentic iterative engineering: **Iteration 1** (bottom 3 rows: `hero_rag = 66.67%`, `Recall@3 = 80%`, `MRR = 0.683`) -> **Iteration 2** (top 3 rows after Same-Page Companion + 8 clean MOJ statutes: **`hero_rag = 83.33%`, `Recall@3 = 90%`, `MRR = 0.85`**, vs. `naive_rag = 0%` with `12` `HTTP 400`s, vs. `no_rag = 16.67%`)._
 
 ---
 

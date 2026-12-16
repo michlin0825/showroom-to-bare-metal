@@ -81,7 +81,7 @@ Taiwan financial statements combine **four distinct layout traps** on the exact 
 _Figure 2: Multi-region real 250-DPI crop of `cathay-2882-2025-annual.pdf` pp. 51 & 59 — isolating Code `41000` (`$337,809,583`), detached `單位：新台幣仟元` (Amber), detached subsidiary heading (Blue), accounting parentheses `( 2,969,734 )`, and official red corporate chop seals (`印鑑`)._
 
 ### Under-the-Hood Mechanism (Ingestion + Retrieval Pair)
-- **Plane 1 (Ingestion):** Every chunk receives a standardized `zh-TW` contextual metadata header (`[領域:FSC | 對象:2882 | 條次:GENERAL | 年度/生效日:114/12/31 | 來源:cathay-2882-2025-annual.pdf p.51]`) plus page-level unit propagation whenever `單位：新台幣仟元` appears on that page.
+- **Plane 1 (Ingestion):** Every chunk receives a standardized `zh-TW` contextual metadata header (`[領域:FSC | 對象:2882 | 條次:GENERAL | 年度/生效日:114/12/31 | 來源:cathay-2882-2025-annual.pdf p.51]`), and whenever a page prints a currency/unit caption (*Unit: NT$ Thousands*, `單位：新台幣仟元`), we copy that unit label onto every table chunk on that page so split chunks never lose their `1,000×` scale.
 - **Plane 2 (Retrieval — Same-Page Companion Expansion):** As we'll prove in Part 3, adding a 12-line `< 3 ms` Milvus sibling query on `(source_file, page_num)` automatically stitches detached unit captions and table chunks back onto heading hits — flipping `FSC-05` (`Cathay 41000`) from a Run-1 hallucination straight to verbatim **`新台幣337,809,583仟元`**!
 
 ---
