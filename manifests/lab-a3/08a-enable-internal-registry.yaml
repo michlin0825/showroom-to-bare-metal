@@ -1,0 +1,16 @@
+# Lab A3 — Bare-Metal platform:none SNO Fix: Enable OpenShift Integrated Image Registry
+# On platform:none SNO, configs.imageregistry defaults to managementState: Removed,
+# causing BuildConfig builds targeting an ImageStreamTag to fail with InvalidOutput.
+# Creates a lean 20Gi LVMS RWO PVC for the internal registry (paired with Recreate rollout).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: image-registry-storage
+  namespace: openshift-image-registry
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

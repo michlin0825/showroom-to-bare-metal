@@ -1,0 +1,91 @@
+# Lab A3 — Sovereign Enterprise RAG (`zh-TW`) on Red Hat OpenShift AI `3.5.6`
+
+Modular, declarative, zero-`sed`, zero-secret manifests and Python ingestion/evaluation pipelines adapted from Red Hat Summit 2026's **[`rhpds/intelligent-apps-python-rag-showroom`](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[`rhpds/lb1768-intelligent-apps-rag-automation`](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)**, hardened on bare-metal **OpenShift 4.20 SNO + Red Hat OpenShift AI `3.5.6` (`eus-3.5`) + `Milvus 2.5.27` + `1× NVIDIA RTX A1000 (8 GB / 50W)`**.
+
+- **Part 1 (Platform, AWS Bedrock Reality Check, 5 Bare-Metal Scars, & Burst Sizing):** [Post #04 Markdown](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
+- **Part 2 (Plane 1 Document Engineering — `C1`–`C4`, `C7` Real PDF Proofs):** [Post #05 Markdown](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)
+- **Part 3 (Plane 2 Retrieval, `8 GB` GPU Physics, `TMMLU+` Closure, & `MLflow 3.14`):** [Post #06 Markdown](../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)
+
+---
+
+## 100% Non-PRC + Commercial-Safe 5-Layer Stack
+
+| Layer | Active Component | License / Origin |
+| :--- | :--- | :--- |
+| **Generator LLM** | `Llama-3.2-3B-Instruct` (Red Hat OCI ModelCar on `vLLM v0.24.0`) | Meta (US) — exact same model as Lab A2 |
+| | | |
+| **Multilingual Embedder** | `ibm-granite/granite-embedding-278m-multilingual` (`768`-dim, `.float()`) | IBM (US), Apache 2.0 |
+| | | |
+| **Cross-Encoder Reranker** | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | HuggingFace / UKPLab, Apache 2.0 |
+| | | |
+| **Document Parser & OCR** | `Docling 2.x` (`TableFormer`) + `Tesseract 5` (`chi_tra+eng`) | IBM / Red Hat / Google, Apache 2.0 |
+| | | |
+| **Vector + Lexical Store** | `Milvus v2.5.27` standalone (`HNSW` Cosine + native Unicode `ICU` BM25 + `RRF`) | LF AI & Data, Apache 2.0 |
+
+*(Strictly excludes PRC weights and non-commercial licenses: zero `Qwen`, zero `DeepSeek`, zero `BAAI/bge-*`, zero `RapidOCR`/PaddleOCR, and zero `CC-BY-NC` rerankers.)*
+
+---
+
+## Live Verified Highlights (`293` Full Untouched Real Taiwan PDF Pages + `617` Official MOJ Statutes)
+
+- **Plane 1 Event-Driven Ingestion (`s3://s3-a3-rag-docs` -> `kfp-s3-webhook` -> `KFP v2` -> `Milvus 2.5`):**
+  - `tsmc-2330-2025-annual.pdf` (`92p`): **`289.81s` (`0.317 p/s`)** · **`641` active chunks** (`compact_md()` cut `1,412 -> 641`, **`-54.6%`** bloat; `.float()` AVX2 sped CPU embedding **`1.42×`**).
+  - `cathay-2882-2025-annual.pdf` (`82p`): **`482.4s`** · **`379` active chunks**.
+  - `cathay-2882-cpa-scanned-ocr.pdf` (`1p` 200-DPI 0-byte scan): `PyPDF` = `0` chars -> **`Tesseract 5 chi_tra+eng` = `3,379` chars (`8` chunks in `10.85s`)**.
+  - `nhia-sec9-1151123.pdf` (`109p`): **`179.73s`** · **`316` ACTIVE + `2` SUPERSEDED** (after Dec `9.67.Ponatinib` amendment `bbox.l < 48%` spatial cut dropped legacy `原給付規定` and flipped old `9.67` chunks to `[SUPERSEDED]`).
+  - Official Taiwan MOJ Statutes (`law.moj.gov.tw`, 8 statutes): **`617` articles** indexed in `134.7s`.
+- **Plane 2 Retrieval Ablation, Showdown, & `8 GB` GPU Physics (`MLflow 3.14` Tracked):**
+  - **4-Stage `Milvus 2.5` Ablation:** `std_bm25` **`40.0%` (`0.400` MRR)** -> `dense_only` **`70.0%` (`0.567`)** -> `icu_hybrid` **`80.0%` (`0.750`)** -> **`hero_rerank` (+ mMARCO + Same-Page Companion) = `90.0%` Recall@3 | `0.850` MRR (`2.25×` Recall@3)**.
+  - **12-Q Multi-Industry Compliance Showdown:** **No-RAG `16.7%` (`2/12`)** vs. **Naive RAG `0.0%` (`12/12 HTTP 400: 2048 tokens`)** vs. **Hero Sovereign RAG `83.3%` (`10/12`, `+66.6 pts`)** — `NHIA 4/4 (100%)`, `ABST 2/2 (100%, 0 GPU tok on ABST-01)`, `FSC 4/6`.
+  - **`vLLM --enable-prefix-caching` TTFT:** `383.5 ms` Cold -> **`79.9 ms` Warm (`4.80×` faster, `-79.2%`)** on `7,475 / 8,188 MiB` VRAM (`RTX A1000 8 GB / 50W`).
+  - **CPU Reranker Waterfall Tuning:** `2,606.2 ms` (`top_15×1000`) -> **`1,049.8 ms` (`top_8×550`, `-59.7%`, `2.48×` faster)**; `Milvus ICU` = **`4.3 ms`**.
+  - **Zero-Evasion `3B` Arithmetic Boundary:** Exact `DataFrame` = `2,220,075,693` (`58.66%`) vs. Raw `3B` = `2,220,075,693` (`58.73%`, `+7 bps` -> Lab A5 Agentic Tool Calling).
+
+---
+
+## Manifest & Harness Inventory (Apply in Numeric Order)
+
+| File | Purpose |
+| :--- | :--- |
+| `00-rhoai-operator.yaml` | Installs `rhods-operator` (`eus-3.5`, `3.5.6`) tuned to `25m` CPU for `8 vCPU` SNO |
+| | |
+| `01-rhoai-dsc.yaml` | Lean 4-component `DataScienceCluster v2` (`dashboard`, `kserve`, `aipipelines`, `mlflowoperator` = `Managed`; 13 others `Removed`) |
+| | |
+| `02-mlflow-and-gpu-profile.yaml` | Embedded `MLflow 3.14.0` (`25m` CPU, LVMS PVC) + `HardwareProfile/nvidia-rtx-a1000-8gb` |
+| | |
+| `03-minio-s3-and-buckets.yaml` | MinIO S3 (`quay.io/rhpds/minio`) + explicit bucket split (`s3://s3-a3-rag-docs` Document Repo with `*.pdf` webhook vs. `s3://pipelines` KFP Artifact Store) |
+| | |
+| `04-sr-a3-project-and-milvus25.yaml` | Project `sr-a3-rag-zhtw` + standalone **`Milvus v2.5.27`** (`restricted-v2` SCC safe, embedded `etcd`, local LVMS PVC) |
+| | |
+| `05-dspa-kfp-v2.yaml` | `DataSciencePipelinesApplication v1` (`cronScheduleTimezone: UTC`, `25m` CPU × 7 components, `mlflow: AUTODETECT`) |
+| | |
+| `06-llama32-vllm-prefix-cache.yaml` | `Llama-3.2-3B-Instruct` OCI ModelCar on `vLLM v0.24.0` (`--max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager --enable-prefix-caching`) |
+| | |
+| `07-kfp-s3-webhook.yaml` | `25m`-CPU Python stdlib MinIO webhook -> `DSPA :8443` (`service-ca.crt` TLS, newest-version sort, declarative `MLflow` `edit` `RoleBinding`) |
+| | |
+| `08a-enable-internal-registry.yaml` | Enables `openshift-image-registry` on `platform: none` SNO with a `20Gi` LVMS PVC (`Recreate`) |
+| | |
+| `08-rag-worker-build.yaml` | OpenShift `BuildConfig` (`fedora:40` Python 3.12 + `Tesseract 5 chi_tra/eng` + CPU PyTorch + pre-cached `Docling 2.x`, `Granite 278M`, `mMARCO`, `pymilvus 2.5`, `mlflow`) |
+| | |
+| `09-rag-runner.yaml` | `25m`-CPU in-cluster evaluation/upload runner pod wired to `VLLM_URL` (port `80`) & `MLFLOW_TRACKING_URI` (`/mlflow`) |
+| | |
+| `10-compile-kfp-pipeline.py` | 4-step pure-ASCII `\uXXXX` `KFP v2` pipeline (`sovereign-zhtw-rag-ingest`: `compact_md`, `.float()`, `bbox.l < 48%` NHIA column cut, Milvus soft-supersede) |
+| | |
+| `11-s3-upload-and-check.py` | Helper CLI for S3 corpus upload (triggers webhook), KFP v2 run status, & Milvus `ACTIVE`/`SUPERSEDED` inspection |
+| | |
+| `12-ingest-tw-admin-law.py` | Official Taiwan MOJ (`law.moj.gov.tw`) statute fetcher indexing 8 Taiwan administrative law statutes (`617` articles, ASCII `clause_id < 20` bytes) |
+| | |
+| `13-run-plane1-and-plane2-proofs.py` | Complete Plane 2 benchmark harness (Adaptive `TMMLU+`, 4-stage `Milvus ICU` ablation, Same-Page Companion Expansion, 12-Q 3-way showdown, Prefix-Cache TTFT, zero-evasion arithmetic, & `MLflow 3.14` logging) |
+| | |
+| `14-demo-c7-delta-and-c1-diff.py` | Live `C7` delta test (`9.67.Ponatinib`) + `PyPDF` vs. `Docling`/`Tesseract` diff demo |
+
+---
+
+## Reproducing the Public Taiwan Corpus (Do NOT Commit Raw PDFs to Git)
+
+All source documents are official public Taiwan filings — download them locally into `corpus-full/` (matching the S3 prefix layout `fsc/` and `nhia/`) before running `11-s3-upload-and-check.py`:
+
+1. **TSMC (`2330`) 2025 Annual Report (`zh-TW`, 92p):** Taiwan MOPS (`mops.twse.com.tw`) or TSMC Investor Relations -> save as `fsc/tsmc-2330-2025-annual.pdf`.
+2. **Cathay FHC (`2882`) 2025 Annual Report (`zh-TW`, 82p):** Taiwan MOPS (`mops.twse.com.tw`) or Cathay FHC IR -> save as `fsc/cathay-2882-2025-annual.pdf` (rasterize `p.48` at 200 DPI to generate the 0-byte scan test `fsc/cathay-2882-cpa-scanned-ocr.pdf`).
+3. **Taiwan NHIA Chapter 9 (`第9節 抗癌瘤藥物`, 109p, eff. `115/11/23`) + Dec 2026 Amendments (`9.67.Ponatinib` `健保審字第1150058724號`, `Iclusig` price table, `9.69` `健保審字第1150673256號`):** Official Taiwan NHIA Portal (`nhi.gov.tw` -> `藥品給付規定` & `最新消息/公告`) -> save under `nhia/`.
+4. **Taiwan Administrative Law Statutes (8 statutes, 617 articles):** Fetched live at runtime from Taiwan Ministry of Justice (`https://law.moj.gov.tw`) by `12-ingest-tw-admin-law.py`.

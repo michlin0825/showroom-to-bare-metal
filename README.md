@@ -16,7 +16,13 @@ This repository is the companion code & manifest bank for our multi-track techni
 | | | | | |
 | **03** | **Act 1 · Lab A2 (Pt 2)** | **Proving AI Readiness on 8 GB GPU** (`EvalHub v1`, `MLflow 3.14.0`, Taiwan `TMMLU+` `3B` vs `120B`, `C=1..24` SLA knee `520.5 tok/s` & `1->8->16 GPU` Scaling Bridge) | **✅ LIVE** | [manifests/lab-a2](manifests/lab-a2/) · [Dev.to Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) |
 | | | | | |
-| **04–06** | **Act 1 · Labs A3–A5** | **OpenShift AI 3.5:** Sovereign Enterprise RAG (`zh-TW` Docling), NeMo Guardrails & Taiwan PDPA, Production AgentOps (`MLflow` Tracing) | Planned | Track A (`RHOAI 3.5`) |
+| **04** | **Act 1 · Lab A3 (Pt 1)** | **Sovereign `zh-TW` RAG Platform on RHOAI `3.5.6`** (AWS Bedrock Reality Check, 100% Non-PRC Stack, `Milvus 2.5.27`, S3 Role Split, `mariadb` `latin1` Byte Trace, & `1,800`-Firm Burst Math) | **✅ READY** | [manifests/lab-a3](manifests/lab-a3/) · [Post #04 Markdown](blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md) |
+| | | | | |
+| **05** | **Act 1 · Lab A3 (Pt 2)** | **Taming Real Taiwan PDFs (`C1`–`C4`, `C7`)** (Zero Pre-Slicing Across 293 Pages: `Docling TableFormer`, `Tesseract 5` 0-Byte CPA OCR, & `bbox.l < 48%` NHIA Clause Superseding) | **✅ READY** | [manifests/lab-a3](manifests/lab-a3/) · [Post #05 Markdown](blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md) |
+| | | | | |
+| **06** | **Act 1 · Lab A3 (Pt 3)** | **Plane 2 Retrieval, `8 GB` GPU Physics, & `TMMLU+` Closure (`C5`–`C6`, `C8`–`C10`)** (`Milvus 2.5 ICU` `90%` Recall@3, `Naive 12/12 HTTP 400` vs `Hero 83.3%`, `4.80×` Prefix-Cache TTFT, & `MLflow 3.14`) | **✅ READY** | [manifests/lab-a3](manifests/lab-a3/) · [Post #06 Markdown](blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md) |
+| | | | | |
+| **07–08** | **Act 1 · Labs A4–A5** | **OpenShift AI 3.5:** NeMo Guardrails & Taiwan PDPA Art. 6 (`A4`), Production AgentOps & Deterministic Tool Calling (`MLflow` Tracing, `A5`) | Planned | Track A (`RHOAI 3.5`) |
 | | | | | |
 | **07–11** | **Act 2 · Labs N1–N5** | **NVIDIA Enterprise AI in Production (AWS `g7e` Blackwell):** `TensorRT-LLM` (`BF16`/`FP8`/`NVFP4`) + `NIM` + `GenAI-Perf`, `NeMo Retriever`, `NeMo Agent Toolkit`, `NeMo Guardrails` + PDPA, `Multi-LoRA NIM` Data Flywheel | Planned | Track N (`NVIDIA`) |
 | | | | | |
