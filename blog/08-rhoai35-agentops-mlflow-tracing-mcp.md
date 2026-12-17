@@ -89,7 +89,7 @@ One of the most frequent architecture questions we hear from platform teams is s
 
 Placing `NeMo Guardrails` *behind* `MaaS` is a common first instinct, and it creates two avoidable problems: blocked prompts still burn tenant token quotas at the `MaaS` gateway, and raw sensitive **PII** *(Personally Identifiable Information)* traverses shared gateway infrastructure (or external cloud burst APIs) before getting scrubbed.
 
-In the end-to-end production flow, **`NeMo Guardrails` sits directly in front of `MaaS`** on the agent's outbound inference path, while tool traffic is inspected **both before and after `MCP` execution**. This aligns directly with Red Hat's [OpenShift AI `3.5` *Enabling AI safety with guardrails* guide](https://docs.redhat.com/en/documentation/red_hat_openshift_ai/3.5/html/enabling_ai_safety_with_guardrails/index), which pairs the `NemoGuardrails` proxy pattern for model endpoints with `MCP Gateway` tool-call enforcement (`mcpGateway` / `MCPGatewayExtension`):
+In the end-to-end production flow, **`NeMo Guardrails` sits directly in front of `MaaS`** on the agent's outbound inference path, while tool traffic is inspected **both before and after `MCP` execution**. This aligns directly with Red Hat's OpenShift AI `3.5` [Enabling AI safety with guardrails](https://docs.redhat.com/en/documentation/red_hat_openshift_ai/3.5/html/enabling_ai_safety_with_guardrails/index) guide, which pairs the `NemoGuardrails` proxy pattern for model endpoints with `MCP Gateway` tool-call enforcement (`mcpGateway` / `MCPGatewayExtension`):
 
 ![10-Step End-to-End RHOAI 3.5 Agentic Flow and 4 Guardrail Checkpoints](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/00-a5-agentops-architecture.png)
 
