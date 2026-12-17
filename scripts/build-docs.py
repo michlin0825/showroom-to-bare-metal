@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Assemble MkDocs `docs/` staging directory from single-source-of-truth repo files.
-Strips Dev.to YAML frontmatter, promotes `title:` to H1, and rewrites raw GitHub
-image URLs to local relative `assets/` paths so GitHub Pages serves full Retina PNGs.
+Strips Dev.to YAML frontmatter, promotes `title:` to H1, rewrites raw GitHub image URLs
+to local relative `assets/` paths (full uncompressed Retina PNGs + glightbox zoom),
+links the Home roadmap table directly to local Retina articles alongside Dev.to,
+and keeps intra-series links inside GitHub Pages.
 """
-import os
 import re
 import shutil
 from pathlib import Path
@@ -12,14 +13,57 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 RAW_PREFIX = "https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/"
 
+# (source_blog_rel, pages_rel, devto_url, manifest_label_in_readme, manifest_pages_rel)
 POSTS = [
-    ("blog/01-rhoai35-rtx-a1000-battle-scars.md", "track-a/01-rhoai35-rtx-a1000.md"),
-    ("blog/02-rhoai35-maas-hybrid-governance.md", "track-a/02-maas-hybrid-governance.md"),
-    ("blog/03-rhoai35-evalhub-tmmluplus-sla.md", "track-a/03-evalhub-tmmluplus-sla.md"),
-    ("blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md", "track-a/04-sovereign-zhtw-rag-platform.md"),
-    ("blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md", "track-a/05-taiwan-pdf-docling-nhia-delta.md"),
-    ("blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md", "track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md"),
-    ("blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md", "track-a/07-nemo-guardrails-taiwan-pdpa.md"),
+    (
+        "blog/01-rhoai35-rtx-a1000-battle-scars.md",
+        "track-a/01-rhoai35-rtx-a1000.md",
+        "https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5",
+        "[manifests/lab-a1](manifests/lab-a1/) · [Dev.to Post #01]",
+        "manifests/lab-a1.md",
+    ),
+    (
+        "blog/02-rhoai35-maas-hybrid-governance.md",
+        "track-a/02-maas-hybrid-governance.md",
+        "https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i",
+        "[manifests/lab-a2](manifests/lab-a2/) · [Dev.to Post #02]",
+        "manifests/lab-a2.md",
+    ),
+    (
+        "blog/03-rhoai35-evalhub-tmmluplus-sla.md",
+        "track-a/03-evalhub-tmmluplus-sla.md",
+        "https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel",
+        "[manifests/lab-a2](manifests/lab-a2/) · [Dev.to Post #03]",
+        "manifests/lab-a2.md",
+    ),
+    (
+        "blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md",
+        "track-a/04-sovereign-zhtw-rag-platform.md",
+        "https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k",
+        "[manifests/lab-a3](manifests/lab-a3/) · [Dev.to Post #04]",
+        "manifests/lab-a3.md",
+    ),
+    (
+        "blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md",
+        "track-a/05-taiwan-pdf-docling-nhia-delta.md",
+        "https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402",
+        "[manifests/lab-a3](manifests/lab-a3/) · [Dev.to Post #05]",
+        "manifests/lab-a3.md",
+    ),
+    (
+        "blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md",
+        "track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md",
+        "https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4",
+        "[manifests/lab-a3](manifests/lab-a3/) · [Dev.to Post #06]",
+        "manifests/lab-a3.md",
+    ),
+    (
+        "blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md",
+        "track-a/07-nemo-guardrails-taiwan-pdpa.md",
+        "https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7",
+        "[manifests/lab-a4](manifests/lab-a4/) · [Dev.to Post #07]",
+        "manifests/lab-a4.md",
+    ),
 ]
 
 MANIFEST_READMES = [
@@ -29,8 +73,13 @@ MANIFEST_READMES = [
     ("manifests/lab-a4/README.md", "manifests/lab-a4.md"),
 ]
 
+DEVTO_TO_SIBLING = {
+    devto_url: Path(dst_rel).name
+    for _, dst_rel, devto_url, _, _ in POSTS
+}
 
-def convert_devto_post(src: Path, dst: Path) -> None:
+
+def convert_devto_post(src: Path, dst: Path, devto_url: str) -> None:
     text = src.read_text(encoding="utf-8")
     title = None
     m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.S)
@@ -46,8 +95,17 @@ def convert_devto_post(src: Path, dst: Path) -> None:
         r"../assets/\1",
         text,
     )
+    # Keep cross-post links & Prev/Next navigation inside the full Retina Pages site
+    for url, sibling_md in DEVTO_TO_SIBLING.items():
+        text = text.replace(f"({url})", f"({sibling_md})")
+    banner = (
+        f"> *Full Retina Edition — click any diagram or terminal proof to zoom · "
+        f"[Read / Discuss on Dev.to]({devto_url})*\n\n"
+    )
     if title:
-        text = f"# {title}\n\n{text}"
+        text = f"# {title}\n\n{banner}{text}"
+    else:
+        text = f"{banner}{text}"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(text, encoding="utf-8", newline="\n")
 
@@ -60,32 +118,45 @@ def main() -> None:
     # 1. Copy full uncompressed Retina assets
     shutil.copytree(ROOT / "assets", DOCS / "assets")
 
-    # 2. Landing page from README.md (link relative paths to Pages or GitHub)
+    # 2. Landing page from README.md — add local `Read (Retina)` link BEFORE `Manifests` & `Dev.to`
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    readme = readme.replace("(manifests/lab-a1/)", "(manifests/lab-a1.md)")
-    readme = readme.replace("(manifests/lab-a2/)", "(manifests/lab-a2.md)")
-    readme = readme.replace("(manifests/lab-a3/)", "(manifests/lab-a3.md)")
-    readme = readme.replace("(manifests/lab-a4/)", "(manifests/lab-a4.md)")
-    readme = readme.replace("(scripts/pre-commit-secret-guard.sh)", "(https://github.com/michlin0825/showroom-to-bare-metal/blob/main/scripts/pre-commit-secret-guard.sh)")
+    for _, dst_rel, devto_url, readme_prefix, manifest_rel in POSTS:
+        old_cell = f"{readme_prefix}({devto_url})"
+        new_cell = (
+            f"[**Read (Retina)**]({dst_rel}) · "
+            f"[Manifests]({manifest_rel}) · "
+            f"[Dev.to]({devto_url})"
+        )
+        readme = readme.replace(old_cell, new_cell)
+    readme = readme.replace(
+        "(scripts/pre-commit-secret-guard.sh)",
+        "(https://github.com/michlin0825/showroom-to-bare-metal/blob/main/scripts/pre-commit-secret-guard.sh)",
+    )
     (DOCS / "index.md").write_text(readme, encoding="utf-8", newline="\n")
 
     # 3. Convert Dev.to blog posts cleanly
-    for src_rel, dst_rel in POSTS:
-        convert_devto_post(ROOT / src_rel, DOCS / dst_rel)
+    for src_rel, dst_rel, devto_url, _, _ in POSTS:
+        convert_devto_post(ROOT / src_rel, DOCS / dst_rel, devto_url)
 
-    # 4. Copy lab manifest READMEs cleanly
+    # 4. Copy lab manifest READMEs cleanly (rewrite local YAML/script links to GitHub blobs)
+    gh_blob = "https://github.com/michlin0825/showroom-to-bare-metal/blob/main"
     for src_rel, dst_rel in MANIFEST_READMES:
         src = ROOT / src_rel
         dst = DOCS / dst_rel
+        lab_dir_rel = Path(src_rel).parent.as_posix()
         dst.parent.mkdir(parents=True, exist_ok=True)
         body = src.read_text(encoding="utf-8")
-        body = body.replace("../../blog/01-rhoai35-rtx-a1000-battle-scars.md", "../track-a/01-rhoai35-rtx-a1000.md")
-        body = body.replace("../../blog/02-rhoai35-maas-hybrid-governance.md", "../track-a/02-maas-hybrid-governance.md")
-        body = body.replace("../../blog/03-rhoai35-evalhub-tmmluplus-sla.md", "../track-a/03-evalhub-tmmluplus-sla.md")
-        body = body.replace("../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md", "../track-a/04-sovereign-zhtw-rag-platform.md")
-        body = body.replace("../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md", "../track-a/05-taiwan-pdf-docling-nhia-delta.md")
-        body = body.replace("../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md", "../track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md")
-        body = body.replace("../../blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md", "../track-a/07-nemo-guardrails-taiwan-pdpa.md")
+        for blog_rel, pages_rel, devto_url, _, _ in POSTS:
+            body = body.replace(f"../../{blog_rel}", f"../{pages_rel}")
+            body = body.replace(f"({devto_url})", f"(../{pages_rel})")
+        def _rewrite_manifest_file(match: re.Match) -> str:
+            target = match.group(1)
+            if target.startswith(("http://", "https://", "#", "../")):
+                return match.group(0)
+            if (src.parent / target).is_file():
+                return f"]({gh_blob}/{lab_dir_rel}/{target})"
+            return match.group(0)
+        body = re.sub(r"\]\(([^)]+)\)", _rewrite_manifest_file, body)
         dst.write_text(body, encoding="utf-8", newline="\n")
 
     print(f"BUILD_DOCS_OK: generated {len(POSTS)} posts + {len(MANIFEST_READMES)} manifest guides -> {DOCS}")
