@@ -4,17 +4,17 @@
   "badge": "PART 07 · TAIWAN PDPA",
   "headline": [
     "Stopping Enterprise PII & PDPA Leaks",
-    "With Zero Extra GPUs & Faster Latency"
+    "With Zero Extra GPUs & Lower Latency"
   ],
   "subtitle": "TrustyAI-managed NVIDIA NeMo Guardrails on OpenShift AI 3.5",
   "points": [
     {
       "title": "Why Simple Regex Fails Real Compliance Audits",
-      "detail": "Basic regex misses full-width Asian IDs, misses ID-less medical charts, and corrupts 66.7% of harmless product SKUs and tracking numbers."
+      "detail": "Basic regex misses full-width Asian IDs and ID-less medical charts, while triggering 66.7% false positives on benign checks (SKUs & tracking IDs)."
     },
     {
       "title": "Fast Rules First + Selective AI Judge Beats Both",
-      "detail": "Deterministic checksums block obvious threats in ~10ms (0 GPU tokens) and escalate only 5.6% gray-zone prompts — cutting median latency 37.1%."
+      "detail": "Fast deterministic rules block threats in 10–28 ms (0 GPU tokens) and escalate only 5.6% gray-zone prompts — cutting median latency 37.1%."
     },
     {
       "title": "Audit Your Guardrail Logs, Not Just API Responses",
@@ -22,7 +22,7 @@
     }
   ],
   "compare": {
-    "title": "24-Probe Live PDPA Showdown (Zero Cloud Egress)",
+    "title": "18-Probe PDPA Showdown (+6 Network & Audit Checks)",
     "left": {
       "title": "Unprotected vs. Basic Regex",
       "items": [
@@ -35,7 +35,7 @@
       "title": "NeMo Smart Cascade (0 Extra VRAM)",
       "items": [
         "94.4% overall pass · 100% attack block recall",
-        "100% PII & output checks · -37.1% median latency",
+        "100% PII & output checks · 37.1% lower median latency",
         "0 raw PII leaks across pod logs and MLflow"
       ]
     }

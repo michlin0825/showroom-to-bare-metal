@@ -6,7 +6,7 @@
     "Why RAG Fails on Real Financial",
     "and Healthcare PDFs (Not Clean Demos)"
   ],
-  "subtitle": "Surviving 293 untouched pages of real Taiwan FSC reports & NHIA amendments",
+  "subtitle": "Surviving 293 untouched pages of real Taiwan FSC filings & NHIA drug rules",
   "points": [
     {
       "title": "Standard PDF Readers Turn Wide Tables Into Soup",
@@ -42,7 +42,7 @@
   },
   "checklist_title": "4 Ingestion Safeguards for Real Enterprise PDFs",
   "checklist": [
-    "Test your pipeline on full, untouched 200+ page filings — never 2-page samples",
+    "Test your pipeline on full, untouched 100+ page filings — never 2-page samples",
     "Keep unit headers and footnotes linked to their financial tables",
     "Add automatic OCR fallback whenever a PDF page yields zero text",
     "Tag superseded policy clauses explicitly so outdated rules never win"

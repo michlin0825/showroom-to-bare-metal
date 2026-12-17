@@ -10,7 +10,7 @@
   "points": [
     {
       "title": "English Benchmarks Hide Regional Compliance Gaps",
-      "detail": "A local 3B model passed English reasoning at 80% — but dropped to 40% on Taiwan Administrative Law (TMMLU+)."
+      "detail": "A local 3B model passed English science at 80% — but dropped to 40% on Taiwan Administrative Law (TMMLU+)."
     },
     {
       "title": "40x Larger Models Help, Yet Still Miss 30%",
@@ -18,7 +18,7 @@
     },
     {
       "title": "Find Your Real Concurrency Knee Before Launch",
-      "detail": "Continuous batching scaled throughput 19.1x (up to 520.5 tok/s), while p95 response latency pinpointed 16 users as the safe <500ms limit."
+      "detail": "Continuous batching scaled throughput 19.1x (up to 520.5 tok/s), while p95 first-token latency pinpointed 16 users as the safe < 500 ms limit."
     }
   ],
   "compare": {
@@ -26,9 +26,9 @@
     "left": {
       "title": "Local 3B (8 GB Bare-Metal GPU)",
       "items": [
-        "80% English reasoning · 40% Taiwan law accuracy",
-        "520.5 tok/s peak throughput on flat 7.5 GB VRAM",
-        "100% sovereign data control at 50W power draw"
+        "80% English science · 40% Taiwan law accuracy",
+        "520.5 tok/s peak throughput on flat 7,475 MiB VRAM",
+        "100% sovereign data control at 50 W power draw"
       ]
     },
     "right": {

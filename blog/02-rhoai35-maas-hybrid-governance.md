@@ -13,9 +13,9 @@ Serving one unauthenticated model on a local GPU is a great demo, not an enterpr
 
 ## 1. From Single-Model Demo to Multi-Tenant Hybrid Governance
 
-This two-part build adapts Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`) onto our single bare-metal **Minisforum MS-01** (`OpenShift 4.20.43 SNO`, `8 vCPU` Free ESXi cap, `52 GB` RAM, `1× 8 GB NVIDIA RTX A1000 / 50 W`, `platform: none`) running supported **RHOAI 3.5.6 (`eus-3.5`)**.
+This two-part build (Part 1 covers hybrid MaaS governance here; Part 2 adds EvalHub & concurrency SLAs) adapts Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`) onto our single bare-metal **Minisforum MS-01** (`Single Node OpenShift 4.20.43`, `8 vCPU` Free ESXi cap, `52 GB` RAM, `1× 8 GB NVIDIA RTX A1000 / 50 W`, `platform: none`) running supported **RHOAI 3.5.6 (`eus-3.5`)**.
 
-To push beyond the single-model cloud workshop, we added an external **`120B` US/NVIDIA NIM cloud-burst model** behind the **exact same** bare-metal MaaS Gateway as our local `Llama-3.2-3B-Instruct` GPU. That let us prove two real-world governance tiers live:
+To push beyond the single-model cloud workshop, we added an external **`120B` US/NVIDIA NIM** *(NVIDIA Inference Microservices)* **cloud-burst model** behind the **exact same** bare-metal MaaS Gateway as our local `Llama-3.2-3B-Instruct` GPU. That let us prove two real-world governance tiers live:
 
 - **`maas-free-subscription` (`sandbox-free`):** Locked strictly to our local `3B` GPU at **`100 tokens / 1 min`**, tripping `HTTP 429` on bursts and `HTTP 403` on unauthorized cloud models.
 - **`maas-gold-subscription` (`prod-ai-gold`):** Unlocks **`20,000 tokens / 1 min`** locally **plus `10,000 tokens / 1 min`** bursting seamlessly to our external `120B` NVIDIA NIM flagship.
@@ -44,13 +44,13 @@ Each component in our lean 5-module `DataScienceCluster` plays one clear role in
 | :--- | :--- | :--- |
 | **`maas-default-gateway`** | Shared Envoy/Istio front door at `https://maas.apps.ai.lab.local`. Every tenant calls this single URL for both local GPUs and cloud-burst models. | `openshift-ingress` (`PROGRAMMED = True`) |
 | | | |
-| **`Authorino`** *(RHCL / Kuadrant)* | **The Bouncer.** Validates every Bearer API key (`sk-oai-...`), resolves the tenant's tier (`Free` vs. `Gold`), and blocks unauthorized models with **`HTTP 403`**. | `kuadrant-system` (tuned `25m` CPU) |
+| **`Authorino`** *(Red Hat Connectivity Link `RHCL` / Kuadrant)* | **The Bouncer.** Validates every Bearer API key (`sk-oai-...`), resolves the tenant's tier (`Free` vs. `Gold`), and blocks unauthorized models with **`HTTP 403`**. | `kuadrant-system` (tuned `25m` CPU) |
 | | | |
-| **`Limitador`** *(RHCL / Kuadrant)* | **The Token Meter.** Reads real prompt and completion token counts from every call and trips **`HTTP 429`** once a tenant exhausts its per-minute bucket. | `kuadrant-system` (tuned `50m` CPU) |
+| **`Limitador`** *(`RHCL` / Kuadrant)* | **The Token Meter.** Reads real prompt and completion token counts from every call and trips **`HTTP 429`** once a tenant exhausts its per-minute bucket. | `kuadrant-system` (tuned `50m` CPU) |
 | | | |
 | **`TelemetryPolicy`** | **The FinOps Meter.** Labels Prometheus metrics with `cost_center` (`sandbox-free` vs. `prod-ai-gold`), `subscription`, `model`, and `user` for chargeback. | `openshift-ingress` |
 | | | |
-| **`IPP payload-processing`** | **The Cloud-Burst Translator.** Inspects `"model"` in the JSON body, resolves `ExternalModel` targets, and injects the cluster-side NVIDIA NIM API key on egress. | `openshift-ingress` (`apikey-injection`) |
+| **`IPP` (`payload-processing`)** *(Inference Payload Processing)* | **The Cloud-Burst Translator.** Inspects `"model"` in the JSON body, resolves `ExternalModel` targets, and injects the cluster-side NVIDIA NIM API key on egress. | `openshift-ingress` (`apikey-injection`) |
 | | | |
 | **`PostgreSQL 16`** *(LVMS)* | **Shared Control-Plane DB.** One lean `5 Gi` NVMe-backed pod hosts both `maas` (API key hashes, subscriptions) and `evalhub` (Part 2 evaluation jobs). | `redhat-ods-applications` (`25m` CPU) |
 
@@ -64,7 +64,7 @@ The upstream workshop repository targets early-access **`RHOAI 3.6.0-ea.2`**, wh
 
 | Layer | Upstream Workshop (`3.6.0-ea.2`) | Live `RHOAI 3.5.6` (`eus-3.5`) Reality |
 | :--- | :--- | :--- |
-| **Enable MaaS in DSC v2** | `kserve.modelsAsService` (legacy) | **Deprecated.** CEL validation blocks enabling it; use **`spec.components.aigateway.modelsAsAService: Managed`**. |
+| **Enable MaaS in DSC v2** | `kserve.modelsAsService` (legacy) | **Deprecated.** CEL validation blocks enabling it; use **`spec.components.aigateway.modelsAsAService.managementState: Managed`**. |
 | | | |
 | **LLM Serving CRD** | `LLMInferenceService v1alpha1` | **`serving.kserve.io/v1alpha2`**; pass custom vLLM flags via env **`VLLM_ADDITIONAL_ARGS`**. |
 | | | |
@@ -98,7 +98,7 @@ R='{"spec":{"resourceRequirements":{"requests":{"cpu":"50m"}}}}'
 [ -n "$L" ] && oc patch "$L" -n "$KNS" --type merge -p "$R"
 ```
 
-Next came the bare-metal ingress hurdle. On AWS, creating `Gateway/maas-default-gateway` provisions an NLB that writes a hostname into `Service.status.loadBalancer.ingress` — which `maas-api` waits on before `MaaSTenantConfig/default-tenant` flips to `Ready`. On `platform: none`, that Service stays `<pending>` forever. Exposing the gateway via an OpenShift **`reencrypt` `Route`** (`maas.apps.ai.lab.local`) and patching that exact hostname into the Service's `status` subresource (`03-kuadrant-and-gateways.yaml`) brought `maas-default-gateway` straight to **`PROGRAMMED = True`** and `{"status":"healthy"}`:
+Next came the bare-metal ingress hurdle. On AWS, creating `Gateway/maas-default-gateway` provisions an NLB that writes a hostname into `Service.status.loadBalancer.ingress` — which `maas-api` waits on before `MaaSTenantConfig/default-tenant` flips to `Ready`. On `platform: none`, that Service stays `<pending>` forever. Exposing the gateway via an OpenShift **`reencrypt` `Route`** (`maas.apps.ai.lab.local`, defined in `03-kuadrant-and-gateways.yaml`) and patching that exact hostname into the Service's `status` subresource brought `maas-default-gateway` straight to **`PROGRAMMED = True`** and `{"status":"healthy"}`:
 
 ```bash
 INS=openshift-ingress; H=maas.apps.ai.lab.local
@@ -131,7 +131,7 @@ spec:
     - name: llama-32-3b-instruct
       namespace: sr-a2-evalhub-maas
       tokenRateLimits: [{ limit: 20000, window: 1m }]
-    - name: nvidia-llama-33-70b
+    - name: nvidia-llama-33-70b # stable alias preserved after §6 EOL swap to 120B
       namespace: sr-a2-evalhub-maas
       tokenRateLimits: [{ limit: 10000, window: 1m }]
 ```
@@ -184,7 +184,7 @@ Running our enforcement suite against `https://maas.apps.ai.lab.local/v1/chat/co
 
 ![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=2)
 
-_Figure 5: Live enforcement output — Free tier exhausts its `100 tok/1m` bucket on Call #1 (`106` tokens), trips **`HTTP 429`** on Call #2, and receives **`HTTP 403`** on the external model; one second later on the same GPU, Gold tier receives **`HTTP 200`** locally **and** bursts cleanly to `nvidia/nemotron-3.5-super-120b-a12b`._
+_Figure 5: Live enforcement output — Free tier exhausts its `100 tok/1m` bucket on Call #1 (`106` tokens), trips **`HTTP 429`** on Call #2, and receives **`HTTP 403`** on the external model; one second later on the same GPU, Gold tier receives **`HTTP 200`** locally **and** bursts cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`._
 
 | Test Case (`maas.apps.ai.lab.local`) | Key Tier | Target Model | Expected | Live Result | Enforcer |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -208,11 +208,11 @@ _Figure 5: Live enforcement output — Free tier exhausts its `100 tok/1m` bucke
 
 Our hybrid MaaS gateway now governs every token cleanly — which opens the next critical question before shipping to production: **how do we prove our models are actually accurate on local languages and fast enough under concurrent load?**
 
-In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug `EvalHub v1` and `MLflow 3.14` straight into this governed gateway, pit our local `3B` GPU against the 40× larger `120B` cloud model on Taiwan `TMMLU+` law, and push our 50 W RTX A1000 to `520.5 tok/s` to find its exact interactive SLA ceiling.
+In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug `EvalHub v1` and `MLflow 3.14` straight into this governed gateway, pit our local `3B` model (on the `8 GB` GPU) against the 40× larger `120B` cloud model on Taiwan `TMMLU+` law, and push our 50 W RTX A1000 to `520.5 tok/s` to find its exact interactive SLA ceiling.
 
 How is your team handling model-level rate limiting and cloud-provider API key rotation today — at the application layer or at an API gateway? Curious to hear what has worked well in production.
 
 **Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — EvalHub, Taiwan TMMLU+, & Concurrency SLAs ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
 
 ### Reproducible Code & Manifests
-All modular, zero-`sed`, secret-free YAML manifests (`00`–`11`) and enforcement scripts live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
+All modular, zero-`sed`, secret-free YAML manifests (`00`–`07`), EvalHub JSON payloads (`08`–`11`), and enforcement scripts live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.

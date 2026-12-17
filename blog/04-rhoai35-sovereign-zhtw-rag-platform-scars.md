@@ -15,10 +15,10 @@ Scaling an LLM 40× in parameter count (`3B` to `120B`) still left a **30% accur
 
 Every spring between **April and June**, Taiwan's Financial Supervisory Commission (**`FSC`**, `金管會`) requires roughly **1,800 listed and OTC companies** to publish audited annual reports (`股東會年報`). At around 100 pages each, that wave drops **~180,000 dense Traditional Chinese pages** packed with multi-header tables, Republic of China (`ROC`) calendar years (`民國114年`), and scanned CPA audit opinions onto financial analysts' desks.
 
-Meanwhile, Taiwan hospitals operate under the **National Health Insurance Administration (`NHIA`**, `健保署`). Hospitals dispense high-cost cancer drugs up front — often exceeding `NT$100K` per patient per month — and claim reimbursement afterward against monthly-amended **Drug Reimbursement Rules (`藥品給付規定`)**. If an AI assistant misquotes a repealed clause or blends a neighboring drug's duration cap, auditors reject the claim (**NHI Claim Clawbacks**, `健保核刪`) and the hospital eats the entire cost. Conversely, citing a repealed restriction forces an eligible cancer patient to pay out of pocket unnecessarily.
+Meanwhile, Taiwan hospitals operate under the **National Health Insurance Administration** (**`NHIA`**, `健保署`). Hospitals dispense high-cost cancer drugs up front — often exceeding `NT$100K` per patient per month — and claim reimbursement afterward against monthly-amended **Drug Reimbursement Rules (`藥品給付規定`)**. If an AI assistant misquotes a repealed clause or blends a neighboring drug's duration cap, auditors reject the claim (**NHI Claim Clawbacks**, `健保核刪`) and the hospital eats the entire cost. Conversely, citing a repealed restriction forces an eligible cancer patient to pay out of pocket unnecessarily.
 
 That leaves regulated Taiwan teams squeezed between two real walls:
-- **The Sovereignty & Supply-Chain Wall:** Unreleased corporate filings and **Taiwan `PDPA` Article 6** health data (`特種個資`) cannot simply be shipped to public cloud APIs — and regulated Taiwan procurement also enforces strict **Non-PRC AI supply-chain rules**, excluding weights and tools such as `Qwen`, `DeepSeek`, `BAAI/bge`, and `PaddleOCR`.
+- **The Sovereignty & Supply-Chain Wall:** Unreleased corporate filings and **Taiwan Personal Data Protection Act (`PDPA`) Article 6** health data (`特種個資`) cannot simply be shipped to public cloud APIs — and regulated Taiwan procurement also enforces strict **Non-PRC AI supply-chain rules**, excluding weights and tools such as `Qwen`, `DeepSeek`, `BAAI/bge`, and `PaddleOCR`.
 - **The GPU Budget Wall:** Departmental pilots and regional clinics rarely hold a half-million-dollar `8× H100` budget. They need an architecture that runs credibly on a **`$3K` single-node `8 GB` GPU cluster** today while scaling out unchanged on the exact same OpenShift manifests during peak spring bursts.
 
 ---
@@ -53,7 +53,7 @@ Verified directly against official AWS documentation, the answer splits cleanly 
 | | | |
 | **Chinese Lexical Search** | Amazon OpenSearch Serverless defaults to Lucene's `standard` analyzer (per-character CJK splits) and **prepackages `analysis-icu` (`icu_analyzer`)** while blocking custom plugins like `IK`/`HanLP`. Leaving defaults untouched degrades `zh-TW` precision silently. | **Exact architectural twin:** `Milvus 2.5` also defaults to `standard` (`40%` Recall@3) and jumps to **`80%` (`90%` with rerank + companion)** once `analyzer_params={"tokenizer": "icu"}` is enabled. |
 | | | |
-| **Partial Clause Amendments** | Bedrock KB syncs incrementally **at the file (S3 object) level**. It does not natively drop the legacy right-hand column of a 2-column NHIA amendment table or supersede a single clause (`9.67`) inside a separate 109-page PDF. | On RHOAI, we handle this deterministically with **`kfp-s3-webhook` + Docling `bbox.l < 48%` spatial cut + Milvus 2.5 clause-level `status="superseded"`**. |
+| **Partial Clause Amendments** | Bedrock KB syncs incrementally **at the file (S3 object) level**. It does not natively drop the legacy right-hand column of a 2-column NHIA amendment table or supersede a single clause (`9.67`) inside a separate 109-page PDF. | On RHOAI, we handle this deterministically with **`kfp-s3-webhook` + Docling spatial filter (left bounding-box edge `bbox.l < 48%` of page width) + Milvus 2.5 clause-level `status="superseded"`**. |
 
 When regulated workloads move on-premises, enterprises tend to succeed fastest by mirroring the cloud's separation of duties internally: an **AI Platform Engineering team** *(Part 1 — this post)* hardens OpenShift AI, databases, S3, Milvus, vLLM, and Non-PRC base images once, freeing the **AI Application & Domain team** *(Parts 2–3)* to focus entirely on financial tables, medical amendments, and retrieval quality.
 
@@ -71,7 +71,7 @@ Stepping back across the 10 real Taiwan enterprise RAG hurdles (`C1`–`C10` map
 | | | |
 | **Out-of-the-Box RHOAI `3.5` English Showroom** | **~4–5 / 10** | Strong English KFP + Docling foundation, yet trips on `zh-TW` (`mariadb` `latin1`, `Milvus 2.3`, `all-MiniLM`, borderless NHIA tables, CPU `bfloat16`). |
 | | | |
-| **Our Integrated Lab A3 Sovereign Stack (LIVE)** | **9.5 / 10** | Solves `C1`–`C9` end-to-end on `$3K` bare metal with 100% Non-PRC Apache 2.0 components; the honest `0.5` gap is 10-digit `3B` mental arithmetic (`58.73%` vs. `58.66%` -> Agentic Tool Calling in Lab A5). |
+| **Our Integrated Lab A3 Sovereign Stack (LIVE)** | **9.5 / 10** | Solves `C1`–`C9` end-to-end on `$3K` bare metal with 100% Non-PRC, commercial-safe open-source components; the honest `0.5` gap is 10-digit `3B` mental arithmetic (e.g., `58.73%` estimated vs. `58.66%` exact margin -> Agentic Tool Calling in Lab A5). |
 
 Because Red Hat's upstream English workshop ships dense-only `Milvus v2.3.10`, we upgraded to **`Milvus v2.5.27`** (`100m` CPU, `restricted-v2` SCC safe, local LVMS PVC). That single upgrade unlocked **native `BM25` keyword scoring + built-in Unicode `ICU` CJK tokenization + server-side `RRFRanker`** inside one pod.
 
@@ -96,7 +96,7 @@ In `03-minio-s3-and-buckets.yaml`, our single MinIO endpoint cleanly isolates tw
 | | | | |
 | **`s3://pipelines`** | **KFP v2 Artifact Store** (Execution Plane) | Step-to-step intermediate artifacts (`chunks_artifact`, `stats_json`, scalar `metrics`). | **NO** (wired strictly to `dspa.spec.objectStorage.externalStorage`) |
 
-To keep our `8 vCPU` node lean, `07-kfp-s3-webhook.yaml` swaps a `4+ vCPU` Kafka + Knative stack for a **`25m`-CPU Python stdlib webhook bridge**. MinIO buffers incoming webhook events in a local disk-backed queue (`QUEUE_LIMIT=1000`), so filing spikes never drop silently. For edge, SMB, and departmental clusters this bridge is ideal; once a deployment exceeds `~100+` uploads/sec or needs multi-consumer fan-out (RAG + DLP + archival), promoting to Red Hat Streams for Apache Kafka + KEDA requires zero changes to the KFP v2 pipeline itself.
+To keep our `8 vCPU` node lean, `07-kfp-s3-webhook.yaml` swaps a `4+ vCPU` Kafka + Knative stack for a **`25m`-CPU Python stdlib webhook bridge**. MinIO buffers incoming webhook events in a local disk-backed queue (`QUEUE_LIMIT=1000`), so filing spikes never drop silently. For edge, SMB, and departmental clusters this bridge is ideal; once a deployment exceeds `100+` uploads/sec or needs multi-consumer fan-out (RAG + DLP + archival), promoting to Red Hat Streams for Apache Kafka + KEDA requires zero changes to the KFP v2 pipeline itself.
 
 ---
 
@@ -137,15 +137,15 @@ Our first full 92-page TSMC ingestion stalled past 20 minutes during embedding b
 
 ### 3. `ds-pipeline-scheduledworkflow-dspa` Timezone Crash
 
-Setting `cronScheduleTimezone: Asia/Taipei` in `DSPA v1` sent `scheduledworkflow` into `CrashLoopBackOff` because RHOAI's minimal Go container omits `/usr/share/zoneinfo` (`tzdata`). Switching to `cronScheduleTimezone: UTC` (`05-dspa-kfp-v2.yaml`) brought the pod to `1/1 Running` in 20 seconds.
+Setting `cronScheduleTimezone: Asia/Taipei` in `DSPA v1` *(DataSciencePipelinesApplication)* sent `scheduledworkflow` into `CrashLoopBackOff` because RHOAI's minimal Go container omits `/usr/share/zoneinfo` (`tzdata`). Switching to `cronScheduleTimezone: UTC` (`05-dspa-kfp-v2.yaml`) brought the pod to `1/1 Running` in 20 seconds.
 
 ### 4. Bare-Metal Internal Image Registry (`Removed`) + Fedora 40 Worker Build
 
-On `platform: none` SNO, `co/image-registry` reports `Available=True` even while `managementState: Removed`, causing `BuildConfig/rag-worker` to fail with `InvalidOutput`. Provisioning a `20 Gi` LVMS PVC (`08a-enable-internal-registry.yaml`) and switching `configs.imageregistry` to `Managed` + `Recreate` resolved it cleanly, and pinning our worker image (`08-rag-worker-build.yaml`) to **`fedora:40` (Python 3.12)** + CPU-only PyTorch built `Docling 2.x`, `Tesseract 5`, `Granite 278M`, `mMARCO`, and `pymilvus 2.5` cleanly in `13m37s`.
+On `platform: none` SNO, `co/image-registry` reports `Available=True` even while `managementState: Removed`, causing `BuildConfig/rag-worker` to fail with `InvalidOutput`. Provisioning a `20 Gi` LVMS PVC (`08a-enable-internal-registry.yaml`) and switching `configs.imageregistry` to `Managed` + `Recreate` resolved it cleanly. Pinning our worker image (`08-rag-worker-build.yaml`) to **`fedora:40` (Python 3.12)** with CPU-only PyTorch then built `Docling 2.x`, `Tesseract 5`, `Granite 278M`, `mMARCO`, and `pymilvus 2.5` in `13m37s`.
 
 ### 5. `MLflow 3.14` `/mlflow` Subpath, Workspace RBAC, & `Milvus` UTF-8 Byte Width
 
-RHOAI `3.5.6` mounts embedded MLflow under **`/mlflow`** and enforces OpenShift workspace RBAC, which we wired cleanly with an `edit` `RoleBinding` for `ServiceAccount/kfp-s3-webhook`. We also caught a classic `zh-TW` Milvus detail: **`VARCHAR(64)` measures UTF-8 bytes, not characters** — a 24-character Chinese statute title consumes `74` bytes and throws `MilvusException code=1100`. Sizing CJK `VARCHAR` fields at 3× character count (or using compact ASCII keys like `clause_id = f"{pcode}-{art_no}"`) avoided every overflow.
+RHOAI `3.5.6` mounts embedded MLflow under **`/mlflow`** and enforces OpenShift workspace RBAC, which we wired cleanly with an `edit` `RoleBinding` for `ServiceAccount/kfp-s3-webhook`. We also caught a classic `zh-TW` Milvus detail: **`VARCHAR(64)` measures UTF-8 bytes, not characters** — a 24-character Chinese statute title consumes `72` bytes and throws `MilvusException code=1100`. Sizing CJK `VARCHAR` fields at 3× character count (or using compact ASCII keys like `clause_id = f"{pcode}-{art_no}"`) avoided every overflow.
 
 ---
 
@@ -159,9 +159,9 @@ _Figure 2: Live RHOAI `3.5.6` `KFP v2` run `s3-fsc-tsmc-2330-2025-annual-081415`
 
 ![Live Red Hat OpenShift AI 3.5.6 Pipelines Runs view showing all multi-industry green Complete runs across NHIA Ch.9, Cathay FHC 2882, TSMC 2330, and Cathay 0-byte scanned CPA OCR](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/02-kfp-v2-runs-multi-industry.png)
 
-_Figure 3: Multi-industry `Pipelines -> Runs` dashboard — `nhia-sec9-1151123` (`109p`, `179.73 s`, `318` chunks), `cathay-2882-2025-annual` (`82p`, `482.4 s`, `379` chunks), `tsmc-2330-2025-annual` (`92p`, `289.81 s`, `641` chunks), and `cathay-2882-cpa-scanned-ocr` (`1p` 0-byte scan, `10.85 s`, `8` chunks)._
+_Figure 3: Multi-industry `Pipelines -> Runs` dashboard — `nhia-sec9-1151123` (`109p`, `179.73 s`, `318` chunks), `cathay-2882-2025-annual` (`82p`, `482.4 s`, `379` chunks), `tsmc-2330-2025-annual` (`92p`, `289.81 s`, `641` chunks), and `cathay-2882-cpa-scanned-ocr` (`1p` 0-byte scan, `10.85 s`, `8` chunks), plus `9` pages of Dec 2026 NHIA amendment bulletins (`293` pages total)._
 
-Notice an important capacity-planning nuance in Figure 3: Cathay FHC (`82` pages, `482.4 s`) took **`1.66×` longer** than TSMC (`92` pages, `289.81 s`). Docling throughput tracks **table and visual density, not raw page count** — Cathay's report packs dense 40-row IFRS-17 insurance tables and red corporate chop seals (`印鑑`). We would always suggest sizing ingestion bursts from your densest filings (`0.296 p/s` blended across our corpus) rather than plain prose PDFs.
+Notice an important capacity-planning nuance in Figure 3: Cathay FHC (`82` pages, `482.4 s`) took **`1.66×` longer** than TSMC (`92` pages, `289.81 s`). Docling throughput tracks **table and visual density, not raw page count** — Cathay's report packs dense 40-row IFRS-17 insurance tables and red corporate chop seals (`印鑑`). We suggest sizing ingestion bursts from your densest filings (`0.296 p/s` blended across our corpus) rather than plain prose PDFs.
 
 Anchored on our measured TSMC throughput (`0.317 p/s` on 4 CPU cores), sizing Taiwan's annual **Apr–Jun `1,800`-company (`~180,000`-page)** filing burst becomes pure arithmetic:
 
@@ -175,7 +175,7 @@ _Figure 4: Measured burst sizing (`180,000` pages at live `0.317 p/s`) — **1 C
 
 ## What's Next & Join the Conversation
 
-With our event-driven sovereign ingestion plane hardened and sized, **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** opens the real 250-DPI Taiwan PDFs — showing exactly how `Docling TableFormer`, `Tesseract 5` OCR, and our `bbox.l < 48%` spatial column cut tame hostile layouts without pre-slicing a single page.
+With our event-driven sovereign ingestion plane hardened and sized, **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** opens the real Taiwan PDFs (with 250-DPI annotated proof crops) — showing exactly how `Docling TableFormer`, `Tesseract 5` OCR, and our `bbox.l < 48%` spatial column filter tame hostile layouts without pre-slicing a single page.
 
 For teams building non-English RAG on-premises, what has been your trickiest infrastructure hurdle so far — database charsets, OCR throughput, or CJK lexical search? Share your field stories in the comments.
 

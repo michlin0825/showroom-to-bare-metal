@@ -1,7 +1,7 @@
 ---
 title: "Taming Real Taiwan PDFs for Sovereign RAG: Docling TableFormer, 0-Byte CPA OCR, & NHIA Clause Superseding"
 published: true
-description: "Zero pre-slicing across 293 real Taiwan FSC & NHIA PDF pages: At-a-Glance 10-challenge cue card plus diligent 250-DPI red-box proofs for multi-header spreads, accounting parentheses, 0-byte CPA scans, nested clinical exclusions, and bbox.l<48% NHIA clause superseding."
+description: "Zero pre-slicing across 293 real Taiwan FSC & NHIA PDF pages: at-a-glance 10-challenge cue card plus annotated 250-DPI red-box proofs for multi-header spreads, accounting parentheses, 0-byte CPA scans, nested clinical exclusions, and bbox.l < 48% NHIA clause superseding."
 tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png
@@ -13,15 +13,15 @@ Most RAG tutorials look effortless because the author hand-extracts two clean pa
 
 ## 1. Zero Pre-Slicing: Mapping All 10 Taiwan RAG Challenges (`C1`–`C10`)
 
-Building directly on the 100% Non-PRC `KFP v2` + `Milvus 2.5.27` ingestion plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), we ingested four real unmodified Taiwan documents: **TSMC (`2330`, 92p)**, **Cathay FHC (`2882`, 82p + 200-DPI 0-byte CPA scan)**, and **Taiwan NHIA Chapter 9 (`第9節 抗癌瘤藥物`, 109p + Dec 2026 live amendments)**.
+Building directly on the 100% Non-PRC `KFP v2` + `Milvus 2.5.27` ingestion plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), we ingested our full 293-page Taiwan filing corpus: **TSMC (`2330`, 92p)**, **Cathay FHC (`2882`, 82p, plus a 1p 200-DPI 0-byte CPA scan)**, and **Taiwan NHIA *(National Health Insurance Administration)* Chapter 9 (`第9節 抗癌瘤藥物`, 109p, plus 9p Dec 2026 live amendment bulletins)**.
 
 Working through real filings from raw PDFs all the way to `8 GB` GPU answers revealed **10 distinct enterprise hurdles (`C1`–`C10`)**. Before zooming into **Plane 1's five document-engineering challenges (`C1`–`C4` and `C7`)** below — with **Plane 2's retrieval and GPU physics (`C5`–`C6`, `C8`–`C10`)** following in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) — this cue card maps every hurdle to its exact solution:
 
 | ID | Taiwan Enterprise RAG Challenge | Primary Plane | Exact Technique Used in Lab A3 | Where Covered |
 | :-: | :--- | :---: | :--- | :---: |
-| **C1** | **Multi-Header & Double-Page FSC Financial Spreads** | Plane 1 | `Docling 2.x TableFormer` + `compact_md()` (`-54.6%` Markdown space trim) | **Part 2 (§2)** |
+| **C1** | **Multi-Header & Double-Page FSC *(Financial Supervisory Commission)* Financial Spreads** | Plane 1 | `Docling 2.x TableFormer` + `compact_md()` (`-54.6%` Markdown space trim) | **Part 2 (§2)** |
 | | | | | |
-| **C2** | **ROC Years (`民國114年`), Accounting `(2,969,734)`, & Detached Units (`單位：新台幣仟元`)** | Plane 1 + 2 | Domain unit-lifting regex + contextual `zh-TW` header + Same-Page Companion (`< 3 ms`) | **Part 2 (§3) & Part 3** |
+| **C2** | **ROC *(Republic of China)* Years (`民國114年`), Accounting `(2,969,734)`, & Detached Units (`單位：新台幣仟元`)** | Plane 1 + 2 | Domain unit-lifting regex + contextual `zh-TW` header + Same-Page Companion (`< 3 ms`) | **Part 2 (§3) & Part 3** |
 | | | | | |
 | **C3** | **0-Byte Scanned CPA Audit Reports (`會計師查核報告`)** | Plane 1 | `download_and_triage` (`embedded_text < 40`) -> `Docling` + `Tesseract 5` (`chi_tra+eng`) | **Part 2 (§4)** |
 | | | | | |
@@ -57,18 +57,18 @@ Traditional stream-order parsers like `PyPDF` scan horizontally across the entir
 
 ## 3. `C2` — ROC Years, Accounting Parentheses, & Detached Units (`Cathay 2882`)
 
-Taiwan corporate statements stack four subtle layout traps onto the exact same page, all visible in our 250-DPI crops of **Cathay FHC (`cathay-2882-2025-annual.pdf`) Pages 51 and 59**:
+Taiwan corporate statements stack four subtle layout traps inside the same financial tables, all visible in our 250-DPI crops of **Cathay FHC (`cathay-2882-2025-annual.pdf`) Pages 51 and 59**:
 
 1. **ROC Calendar Years (`民國114年度` = 2025, `113年度` = 2024):** Real analyst queries freely mix ROC and Western years.
 2. **Wide-Spaced Accounting Parentheses:** On `p.59` (*Cathay Life Vietnam*, `越南國泰人壽`), negative costs appear as **`(   2,969,734 )`** with internal padding rather than `-2,969,734`.
 3. **Detached Unit Captions & Red Corporate Chop Seals (`印鑑`):** On `p.51`, `單位：新台幣仟元，惟每股盈餘為元` floats in the upper-right margin outside the table grid, while three official red chop seals sit below.
-4. **Detached Subsidiary Headings (Our Run-1 Bug):** On `p.59`, Docling emitted the heading `越南國泰人壽保險有限公司 簡明綜合損益表` as a short standalone chunk separate from its numeric table below — causing our first run to rank the heading #1 and miss the numbers entirely.
+4. **Detached Statement & Subsidiary Headings (Our Run-1 Bug):** On `p.51` and `p.59`, Docling emitted standalone statement headings (such as `越南國泰人壽保險有限公司 簡明綜合損益表`) separately from the numeric tables below — causing our first run to rank the heading #1 and miss the numbers entirely.
 
 ![C2 Ground Truth multi-region real 250-DPI crop of Cathay FHC 2882 p.51 showing Code 41000 337,809,583 plus red corporate chop seals and p.59 showing detached Vietnam Cathay Life heading, unit caption, and accounting parentheses (2,969,734)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c2-cathay-tables-seals.png)
 
 _Figure 2: Multi-region 250-DPI crop of `cathay-2882-2025-annual.pdf` pp. 51 & 59 — isolating Code `41000` (`$337,809,583`), detached `單位：新台幣仟元` (Orange), detached subsidiary heading (Blue), accounting parentheses `( 2,969,734 )`, and official red corporate chop seals (`印鑑`)._
 
-Solving this cleanly took a matched **Ingestion + Retrieval pair**. During ingestion (Plane 1), every chunk receives a standardized `zh-TW` contextual metadata header (`[領域:FSC | 對象:2882 | 條次:GENERAL | 年度/生效日:114/12/31 | 來源:cathay-2882-2025-annual.pdf p.51]`), and any page-level currency caption (`單位：新台幣仟元`) is copied onto every table chunk on that page so chunks never lose their `1,000×` scale. During retrieval (Plane 2, proven in Part 3), a `< 3 ms` **Same-Page Companion Lookup** automatically stitches sibling table chunks back onto heading hits — turning `FSC-05` (`Cathay 41000`) from a Run-1 miss straight into verbatim **`新台幣337,809,583仟元`**.
+Solving this cleanly took a matched **Ingestion + Retrieval pair**. During ingestion (Plane 1), every chunk receives a standardized `zh-TW` contextual metadata header (`[領域:FSC | 對象:2882 | 條次:GENERAL | 年度/生效日:114/12/31 | 來源:cathay-2882-2025-annual.pdf p.51]`), and any page-level currency caption (`單位：新台幣仟元`) is copied onto every table chunk on that page so chunks never lose their `1,000×` scale. During retrieval (Plane 2, proven in Part 3), a `< 3 ms` **Same-Page Companion Lookup** automatically stitches sibling table chunks back onto heading hits — turning our `FSC-05` evaluation query (`Cathay p.51 Code 41000`) from a Run-1 miss straight into verbatim **`新台幣337,809,583仟元`**.
 
 ---
 
@@ -98,7 +98,7 @@ Healthcare compliance (`健保給付規定`) creates a completely different haza
 
 _Figure 4: Real 250-DPI crop of `nhia-sec9-1151123.pdf` p.1 — illustrating how naive fixed-character chunking bleeds `9.1.2`'s **5-year** cap and `9.1.3`'s **4-year** cap directly into `9.1.1 Exemestane`'s **3-year** statutory rule._
 
-Without RAG, `Llama-3.2-3B` invented an entirely fabricated contraindication (*"cannot be combined with Methoxyflurane"*). With our clause-aware NHIA chunker splitting strictly on statutory boundaries (`^\s*(9\.\d+(?:\.\d+)?)\.`), tagging `clause_id` in Milvus, and keeping sub-clauses `(1)` and `(2)` atomic inside their parent drug, `Llama-3.2-3B` returned the exact verbatim law for `9.1.1 Exemestane` with zero bleed from neighboring drugs.
+Without RAG, `Llama-3.2-3B` fabricated a nonexistent contraindication (*"cannot be combined with Methoxyflurane"*). With our clause-aware NHIA chunker splitting strictly on statutory boundaries (`^(9\.\d+(?:\.\d+)?)\.`), tagging `clause_id` in Milvus, and keeping sub-clauses `(1)` and `(2)` atomic inside their parent drug, `Llama-3.2-3B` returned the exact verbatim law for `9.1.1 Exemestane` with zero bleed from neighboring drugs.
 
 ---
 
@@ -106,7 +106,7 @@ Without RAG, `Llama-3.2-3B` invented an entirely fabricated contraindication (*"
 
 This final document-engineering hurdle is the one no out-of-the-box cloud or open-source RAG pipeline handles automatically. On **December 11, 2026**, Taiwan's NHIA issued official bulletin **`健保審字第1150058724號`** updating **Clause `9.67. Ponatinib (Iclusig)`** effective **`116/01/01` (Jan 1, 2027)** — expanding reimbursement to newly diagnosed Ph+ ALL adult patients combined with chemotherapy alongside a drug-price table (`BC27269100` `15mg`: `1,674 -> 1,215`).
 
-The official amendment PDF (`nhia-amend-v2-a.pdf`) prints a **two-column side-by-side comparison table (`修訂對照表`)** — **Revised Rules (`修訂後給付規定`)** on the left and **Original Repealed Rules (`原給付規定`)** on the right. Because NHIA bulletins often insert Chinese kerning spaces (`修 訂 後`) and omit inner grid borders, even `TableFormer` sometimes sees free-floating text columns (`doc.tables == []`). If both columns enter the vector database together, doctors get contradictory rules on the exact same drug!
+The official amendment PDF (`nhia-amend-967-v2-1160101.pdf`) prints a **two-column side-by-side comparison table (`修訂對照表`)** — **Revised Rules (`修訂後給付規定`)** on the left and **Original Repealed Rules (`原給付規定`)** on the right. Because NHIA bulletins often insert Chinese kerning spaces (`修 訂 後`) and omit inner grid borders, even `TableFormer` sometimes sees free-floating text columns (`doc.tables == []`). If both columns enter the vector database together, doctors get contradictory rules on the exact same drug!
 
 ![C7 Ground Truth real 250-DPI Left-Right crop of NHIA 9.67 Ponatinib amendment showing bold crimson dashed vertical spatial cut at x=48 percent keeping Col 0 Active 116/01/01 and dropping Col 1 Legacy on the left plus Drug Price Table locking Row 1 BC27269100 15mg 1,674 to 1,215 on the right](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=2)
 
@@ -117,13 +117,13 @@ Our deterministic fix leverages a quiet superpower inside Docling: **every extra
 Finally, instead of deleting outdated regulations (which breaks medical-legal audit trails), Stage 3 performs a **clause-level soft-supersede** in Milvus 2.5 — flipping only the two outdated `9.67` chunks inside the 109-page base PDF to `status="superseded"` while leaving the other `316` chunks `[ACTIVE]`:
 
 ```python
-# Excerpt from 10-compile-kfp-pipeline.py (pure-ASCII \uXXXX in KFP source)
+# Simplified excerpt from 10-compile-kfp-pipeline.py (pure-ASCII \uXXXX in KFP source)
 is_amend = ("\u4fee\u8a02\u5f8c" in no_ws and "\u539f\u7d66\u4ed8" in no_ws)
 
 if is_amend and not kept_table_col0:
     kept_lines = []
     for item, _ in doc.iterate_items():
-        if getattr(item, "prov", None) and getattr(item, "text", "").strip():
+        if getattr(item, "prov", None) and (getattr(item, "text", "") or "").strip():
             pno = item.prov[0].page_no
             pw = doc.pages[pno].size.width
             if item.prov[0].bbox.l < pw * 0.48:  # Keep Left Col (Revised); drop Right Col (Legacy)
@@ -150,7 +150,7 @@ _Figure 6: Live bare-metal terminal proof — `Milvus 2.5` (`1,970` total chunks
 
 With Plane 1 turning 293 hostile Taiwan PDF pages into clean, version-governed UTF-8 chunks inside `Milvus 2.5`, **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** puts **Plane 2** to the test — proving `40% -> 90%` Recall@3, `Naive 12/12 HTTP 400` vs. `Hero 83.3%`, `4.80×` `vLLM` prefix caching, and our honest `TMMLU+` Context-Poisoning discovery.
 
-What is the trickiest real-world PDF layout your team has had to parse for RAG — multi-column regulatory amendments, rotated financial spreads, or scanned stamps? Drop your war stories in the comments.
+What is the trickiest real-world PDF layout your team has had to parse for RAG — multi-column regulatory amendments, multi-page landscape financial tables, or scanned stamps? Drop your war stories in the comments.
 
 **Series Navigation:** **[<- Previous: Post #04 — Sovereign zh-TW RAG Platform](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** · *Part 05 (You are here)* · **[Next: Post #06 — Milvus ICU, 8 GB GPU, & Closing TMMLU+ ->](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**
 

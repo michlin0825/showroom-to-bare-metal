@@ -1,19 +1,19 @@
 ---
 title: "Running Red Hat OpenShift AI 3.5 on an 8 GB GPU: 6 Production Battle Scars Cloud Sandboxes Hide"
 published: true
-description: "Llama-3.2-3B at 70 tok/s (117ms TTFT) with OGX Playground & llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, & RHOAI 3.5.6 fixes."
+description: "Llama-3.2-3B at 70 tok/s (117 ms TTFT) with OGX Playground & llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, & RHOAI 3.5.6 fixes."
 tags: openshift, ai, kubernetes, homelab
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=2
 ---
 
-Cloud AI workshops almost always run on roomy 24 GB GPUs, dozens of vCPUs, and automatic cloud load balancers — hiding the exact sizing and ingress traps that bite real on-premises clusters. We rebuilt Red Hat's flagship OpenShift AI 3.5 workshop on a single bare-metal **Minisforum MS-01** capped at **8 vCPUs**, **8 GB of VRAM**, and **zero cloud load balancer**. Once we respected the hardware physics and resolved six real platform surprises, `Llama-3.2-3B-Instruct` flew at **70 tokens/sec** with **117 ms Time-to-First-Token (`TTFT`)**.
+Cloud AI workshops almost always run on roomy 24 GB GPUs, dozens of vCPUs, and automatic cloud load balancers — hiding the exact sizing and ingress traps that bite real on-premises clusters. We rebuilt Red Hat's flagship OpenShift AI 3.5 workshop on a single bare-metal **Minisforum MS-01** capped at **8 vCPUs** and **8 GB of VRAM**, with **no cloud load balancer**. Once we respected the hardware physics and resolved six real platform surprises, `Llama-3.2-3B-Instruct` flew at **70 tokens/sec** with **117 ms Time-to-First-Token (`TTFT`)**.
 
 ---
 
 ## 1. Why Take a Cloud AI Workshop to Bare Metal?
 
-Our starting point was Red Hat's official OpenShift AI 3.x showcase (`rhpds/redhat-openshift-ai-3-showroom`). In Red Hat's hosted AWS sandbox (`g5.2xlarge` with a 24 GB NVIDIA A10G), that lab demonstrates three modern pillars effortlessly:
+Our starting point was Red Hat's official Red Hat OpenShift AI (`RHOAI`) 3.x showcase (`rhpds/redhat-openshift-ai-3-showroom`). In Red Hat's hosted AWS sandbox (`g5.2xlarge` with a 24 GB NVIDIA A10G), that lab demonstrates three modern pillars effortlessly:
 
 - Serving an LLM from an **OCI ModelCar** *(a container image that packages model weights directly inside an enterprise registry)* on **vLLM** *(a high-throughput GPU inference engine)* via KServe `RawDeployment`.
 - Chatting with the model inside RHOAI's **Gen AI Studio Playground**, connected to external tools over **MCP** *(Model Context Protocol, an open standard for LLM tool integration)*.
@@ -27,17 +27,17 @@ Once we worked through those constraints, a 50-watt workstation GPU delivered su
 
 _Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving `Llama-3.2-3B-Instruct` at **70 T/s**, **117 ms TTFT**, and **1.46 s total** on an 8 GB RTX A1000 — notice `Settings -> Model` exposes only `Temperature` and `Streaming`, with no `Max tokens` slider._
 
-> 💡 **Key Takeaway:** Constrained bare-metal labs do more than save cloud bills — they helped us master the exact vLLM memory math, Kubernetes scheduling budgets, and Gateway API mechanics that show up in real on-premises deployments.
+> 💡 **Key Takeaway:** Our constrained bare-metal lab did more than save cloud bills — it helped us master the exact vLLM memory math, Kubernetes scheduling budgets, and Gateway API mechanics that show up in real on-premises deployments.
 
 ---
 
 ## 2. The Hardware Gap: Cloud Sandbox vs. Single-Node Bare Metal
 
-Our testbed is a single **Minisforum MS-01** running **ESXi 8.0 U3e Free**. PCIe DirectPath passthrough hands a low-profile **NVIDIA RTX A1000 (8 GB / 50 W)** directly to an **OpenShift 4.20 Single Node OpenShift (`SNO`)** VM running Kubernetes `v1.33.13`.
+Our testbed is a single **Minisforum MS-01** running **ESXi 8.0 U3e Free**. PCIe DirectPath passthrough hands a low-profile **NVIDIA RTX A1000 (8 GB / 50 W)** directly to a **Single Node OpenShift (`SNO`) 4.20** VM running Kubernetes `v1.33.13`.
 
 ![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png)
 
-_Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both the `data-science-gateway` (OGX Playground + TrustyAI CRD + MCP) and the bare-metal `ClusterIP` `llm-d` Gateway path down to PCIe DirectPath RTX A1000._
+_Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both the `data-science-gateway` (Gen AI Playground via `OGXServer`, TrustyAI CRD, and MCP) and the bare-metal `ClusterIP` `llm-d` Gateway path down to PCIe DirectPath RTX A1000._
 
 Comparing the upstream cloud sandbox against our bare-metal node immediately explains why unmodified workshop manifests fail:
 
@@ -45,7 +45,7 @@ Comparing the upstream cloud sandbox against our bare-metal node immediately exp
 | :--- | :--- | :--- | :--- |
 | **GPU VRAM** | `24 GB` NVIDIA A10G (AWS `g5`) | **`8 GB` (`8,188 MiB`) NVIDIA RTX A1000** | Upstream `--max-model-len=20000` triggers CUDA OOM immediately (`~10.0 GiB` needed). |
 | | | | |
-| **vCPU Budget** | `16–32+` vCPUs multi-node | **`8 vCPU` hard cap** (`7,500m` allocatable) | Default 10-component DSC + idle GitOps hits `99%` CPU requests and stalls scheduling. |
+| **vCPU Budget** | `16–32+` vCPUs multi-node | **`8 vCPU` hard cap** (`7,500m` allocatable) | Default 10-component `DataScienceCluster` (`DSC`) + idle GitOps hit `99%` CPU requests and stall scheduling. |
 | | | | |
 | **Storage CSI** | Cloud EBS / gp3 | **LVMS** *(Logical Volume Manager Storage, `lvms-vg1`)* | Fast local NVMe thin-pool with zero external SAN required. |
 | | | | |
@@ -67,13 +67,13 @@ Before applying a single manifest from older RHOAI 3.0/3.3 workshop templates, w
 | | | |
 | **vLLM Container Image** | Pinned RHOAI `3.0` `v0.9.1.0` digest | Moved to **`registry.redhat.io/rhaii/vllm-cuda-rhel9`** (`v0.24.0`). |
 | | | |
-| **Guardrails Default** | FMS Guardrails Orchestrator | Legacy FMS deprecated; **`NeMo Guardrails`** (`nemoguardrails.trustyai.opendatahub.io`) is default. |
+| **Guardrails Default** | FMS Guardrails Orchestrator | Legacy FMS *(Foundation Model Stack)* deprecated; **`NeMo Guardrails`** (`nemoguardrails.trustyai.opendatahub.io`) is the default. |
 | | | |
 | **Gateway TLS Secret** | Hardcoded `default-gateway-tls` | Fresh SNO ships **`router-certs-default`** in `openshift-ingress`. |
 | | | |
 | **Dashboard UI Labels** | `Projects -> Models` (`Started`) | Renamed to **`Projects -> Deployments`** (green **`Ready`** badge). |
 
-This 5-line pre-flight check became our standard starting ritual on every lab cluster:
+This 6-line pre-flight check became our standard starting ritual on every lab cluster:
 
 ```bash
 P=rhods-operator; G="defaultChannel:|eus-"
@@ -117,7 +117,7 @@ The upstream workshop launches `Llama-3.2-3B-Instruct` in FP16 with `--max-model
 
 1. **Model weights (`3.21B × 2 bytes`):** `~6.0 GiB`
 2. **CUDA context & PyTorch overhead:** `~0.8 GiB` (`~6.8 GiB` baseline before a single token)
-3. **KV cache per token** (`28` layers, `8` KV heads, `128` head_dim, K+V, FP16):
+3. **KV cache per token** (`28` layers, `8` KV heads, `128` `head_dim`, K+V, FP16):
    ```text
    KV per token = 2 x 28 x 8 x 128 x 2 bytes = 114,688 bytes = 112 KiB/token
    ```
@@ -162,7 +162,7 @@ oc rollout status deploy/"$O" -n "$NS" --timeout=180s
 
 ### 5. Making Kubernetes Gateway API (`llm-d`) Work Without a Cloud Load Balancer
 
-After installing Leader Worker Set (`stable-v1.1`) and Red Hat Connectivity Link (`rhcl-operator`, `stable`), our Envoy pod for `Gateway/openshift-ai-inference` started cleanly — yet the `Gateway` stayed stuck at `PROGRAMMED: False` because its default `type: LoadBalancer` Service hung at `<pending>` on `platform: none`.
+After installing Leader Worker Set (`stable-v1.1`) and Red Hat Connectivity Link (`RHCL`, `rhcl-operator`, `stable`), our Envoy pod for `Gateway/openshift-ai-inference` started cleanly — yet the `Gateway` stayed stuck at `PROGRAMMED: False` because its default `type: LoadBalancer` Service hung at `<pending>` on `platform: none`.
 
 Inspecting how RHOAI `3.5.6` wires its own `data-science-gateway` showed the exact native bare-metal pattern: pass a `ConfigMap` via `spec.infrastructure.parametersRef` forcing **`spec.type: ClusterIP`**, and front it with a `termination: passthrough` OpenShift `Route` (`08-llmd-gateway.yaml`):
 
@@ -201,13 +201,13 @@ spec:
             name: router-certs-default
 ```
 
-With the matching passthrough Route pointed at port `443`, the Gateway flipped straight to **`PROGRAMMED: True`** — zero MetalLB required.
+With `ClusterIP` assigned via `parametersRef`, the Gateway flipped straight to **`PROGRAMMED: True`**, and the matching passthrough Route pointed at port `443` exposed it externally — zero MetalLB required.
 
 ### 6. Passing OpenShift's Strictest Non-Root Security (`restricted-v2` SCC)
 
 Even when serving weights strictly from a local OCI ModelCar (`/mnt/models`), vLLM's internal Hugging Face libraries attempt to create cache folders under `$HOME/.cache/huggingface`. Under OpenShift's strictest default non-root security profile (**`restricted-v2` SCC**, *Security Context Constraint*), arbitrary UIDs map `$HOME` to a read-only `/` filesystem and crash with `PermissionError`.
 
-Adding `HF_HOME: /tmp/hf_home` and `automountServiceAccountToken: false` in `05-llama-32-3b-runtime-isvc.yaml` kept vLLM 100% compliant under `restricted-v2` with zero privilege escalation. Alongside that, setting `AUTH_SERVICE_TIMEOUT: "2s"` in `07-llmd-operators.yaml` and labeling `redhat-ods-applications` with `maas-gateway-access=true` prevented slow-control-plane auth timeouts.
+Adding `HF_HOME: /tmp/hf_home` and `automountServiceAccountToken: false` in `05-llama-32-3b-runtime-isvc.yaml` kept vLLM 100% compliant under `restricted-v2` with zero privilege escalation. Alongside that, setting `AUTH_SERVICE_TIMEOUT: "2s"` in `07-llmd-operators.yaml` and labeling `redhat-ods-applications` with `maas-gateway-access=true` prevented control-plane auth timeouts under tight 8 vCPU load.
 
 > 💡 **Key Takeaway:** In our experience, baking KV-cache math, `restricted-v2` cache paths (`HF_HOME=/tmp/hf_home`), and bare-metal `ClusterIP` Gateway configs into Day-0 declarative YAML turned six fragile pitfalls into a clean, repeatable standup.
 
@@ -278,9 +278,9 @@ When GPU hardware is fixed — whether it is an `8 GB` edge card or an `8× H100
 
 | Bucket | Tuning Lever | VRAM Impact on `RTX A1000 8GB` | Trade-Off |
 | :--- | :--- | :--- | :--- |
-| **1. Model Weights** | **Weight Quantization** (`W4A16` / `AWQ` / `GPTQ` / `FP8`) | Drops `3B` weights **`6.0 GiB -> ~2.0 GiB`** (`+4.0 GiB` freed for `32K+` context) | Minimal accuracy loss (`~1–2%`) |
+| **1. Model Weights** | **Weight Quantization** (`W4A16` / `AWQ` / `GPTQ` 4-bit; or `FP8` 8-bit) | Drops `3B` weights **`6.0 GiB -> ~2.0 GiB`** (4-bit) or **`~3.0 GiB`** (`FP8`) | Minimal accuracy loss (`~1–2%`) |
 | | | | |
-| **2. KV Cache** | **KV Cache Quantization** (`--kv-cache-dtype fp8`) | Cuts KV cache RAM in **half** (`112 -> 56 KiB/token`) | Requires Ada/Hopper (`FP8`) or extra compute |
+| **2. KV Cache** | **KV Cache Quantization** (`--kv-cache-dtype fp8`) | Cuts KV cache VRAM in **half** (`112 -> 56 KiB/token`) | Requires Ada/Hopper (`FP8`) or extra compute |
 | | | | |
 | **2. KV Cache** | **Cap Context / Concurrency** (`--max-model-len`, `--max-num-seqs`) | Drops KV cache **`2.14 GiB -> 224 MiB`** (our FP16 choice) | Shorter max prompt + reply window |
 | | | | |

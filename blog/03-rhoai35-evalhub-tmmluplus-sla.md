@@ -7,7 +7,7 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png
 ---
 
-Governance without measurement is flying blind. Before an Enterprise Architect or AI Risk Committee green-lights production traffic, two tough questions always land on the table: *does the model actually pass accuracy and regional language benchmarks*, and *how many concurrent users can one GPU sustain before chat latency degrades?* Here is how we wired **EvalHub v1** and **MLflow 3.14.0** into our governed bare-metal OpenShift AI 3.5.6 gateway, exposed a hidden 30% Taiwan legal accuracy gap even on a `120B` cloud model, and pushed a 50 W RTX A1000 to **520.5 tok/s** (`19.1×`) to locate its exact interactive SLA ceiling.
+Governance without measurement is flying blind. Before an Enterprise Architect or AI Risk Committee green-lights production traffic, two tough questions always land on the table: *does the model actually pass accuracy and regional language benchmarks?*, and *how many concurrent users can one GPU sustain before chat latency degrades?* Here is how we wired **EvalHub v1** and **MLflow 3.14.0** into our governed bare-metal **Red Hat OpenShift AI (`RHOAI`) 3.5.6** gateway, exposed a hidden 30% Taiwan legal accuracy gap even on a `120B` cloud model, and pushed a 50 W RTX A1000 to **520.5 tok/s** (`19.1×`) to locate its exact interactive SLA ceiling.
 
 ---
 
@@ -15,8 +15,8 @@ Governance without measurement is flying blind. Before an Enterprise Architect o
 
 Building directly on the hybrid MaaS gateway from [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i), we set out to prove both production readiness gates end-to-end on our single bare-metal `8 GB` RTX A1000 node:
 
-1. **Automated Quality Gate:** Run reproducible accuracy and hallucination benchmarks via `EvalHub v1`, log every result into embedded `MLflow 3.14.0`, and extend beyond English benchmarks with a live **Taiwan `TMMLU+` (`zh-TW` Administrative Law)** showdown comparing our local `3B` GPU against a 40× larger `120B` US cloud model.
-2. **Measured Capacity Gate:** Drive a 6-point concurrent streaming sweep (`C = 1` through `C = 24`) straight through the governed Envoy/Kuadrant MaaS path to pinpoint where **Time-to-First-Token (`TTFT p95`)** crosses a `500 ms` interactive SLA — and translate those numbers cleanly to `8`-GPU and `16+`-GPU enterprise clusters.
+1. **Automated Quality Gate:** Run reproducible accuracy and hallucination benchmarks via `EvalHub v1`, log every result into embedded `MLflow 3.14.0`, and extend beyond English benchmarks with a live **Taiwan `TMMLU+` (`zh-TW` Administrative Law)** showdown comparing our local `3B` model (on the `8 GB` GPU) against a 40× larger `120B` US cloud model.
+2. **Measured Capacity Gate:** Drive a 6-point concurrent streaming sweep (`C = 1` through `C = 24`) straight through the governed Envoy/Kuadrant MaaS path to pinpoint where **95th-percentile Time-to-First-Token (`TTFT p95`)** crosses a `500 ms` interactive SLA — and translate those numbers cleanly to `8`-GPU and `16+`-GPU enterprise clusters.
 
 Running our very first automated quality gate in RHOAI `3.5.6` immediately surfaced why default English benchmarks create false confidence:
 
@@ -30,7 +30,7 @@ _Figure 1: Live Red Hat OpenShift AI 3.5.6 **`Experiments -> lab-a2-llama32-3b-e
 
 ## 2. How `EvalHub v1` and `MLflow 3.14.0` Fit Together
 
-Conceptually, automated LLM evaluation separates two jobs: an **exam proctor** that runs standardized tests against your model endpoint, and an **audit ledger** that permanently stores every score, prompt count, and model version so compliance teams can trace regressions over time.
+Conceptually, automated LLM evaluation separates two jobs: an **exam proctor** that runs standardized tests against a model endpoint, and an **audit ledger** that permanently stores every score, prompt count, and model version so compliance teams can trace regressions over time.
 
 In RHOAI `3.5.6`, Red Hat graduated **`EvalHub`** to GA (`trustyai.opendatahub.io/v1`) and embedded **`MLflow 3.14.0`** directly inside the Dashboard:
 
@@ -74,7 +74,7 @@ oc create secret generic model-auth -n "$NS" "$A" "$B"
 unset G A
 ```
 
-With TLS fixed, both `arc_easy` (`80%`, `PASS` in 33 seconds) and `truthfulqa_mc1` (`40%`) completed — yet the MLflow UI still looked empty. Querying `/api/v1/evaluations/jobs` showed `"experiment": null`: unlike the Python CLI, raw REST payloads only populate MLflow's `Evaluation runs` tab when `"experiment": {"name": "lab-a2-llama32-3b-evals"}` is explicitly included. Adding those three lines logged every metric cleanly into MLflow (shown in **Figure 1**).
+With TLS fixed, both `arc_easy` (`80%`, `PASS` in 33 seconds) and `truthfulqa_mc1` (`40%`) completed — yet the MLflow UI still looked empty. Querying `/api/v1/evaluations/jobs` showed `"experiment": null`: unlike the Python CLI, raw REST payloads only populate MLflow's `Evaluation runs` tab when `"experiment": {"name": "lab-a2-llama32-3b-evals"}` is explicitly included. Adding that `experiment` field logged every metric cleanly into MLflow (shown in **Figure 1**).
 
 > 💡 **Key Takeaway:** On bare-metal OpenShift, pods calling `*.apps.*` Routes over HTTPS require `cm/default-ingress-cert` rather than `service-ca.crt` — packing `ca_cert` into `Secret/model-auth` resolved EvalHub's TLS trust cleanly.
 
@@ -82,7 +82,7 @@ With TLS fixed, both `arc_easy` (`80%`, `PASS` in 33 seconds) and `truthfulqa_mc
 
 ## 4. Regional Reality Check: Taiwan `TMMLU+` (`3B` vs. `120B`) & Two Evaluation Traps
 
-Scoring `80%` on English science questions tells us very little about how a model behaves on Traditional Chinese (`zh-TW`) law in Taiwan. Built by iKala and NYCU across 66 local subjects from school to bar exams, **`TMMLU+`** serves as the primary `zh-TW` knowledge benchmark alongside MediaTek Research's `TMLU` and NSTC's `TAIDE-Bench`.
+Scoring `80%` on English science questions tells us very little about how a model behaves on Traditional Chinese (`zh-TW`) law in Taiwan. Built by iKala and NYCU *(National Yang Ming Chiao Tung University)* across 66 local subjects from school to bar exams, **`TMMLU+`** serves as the primary `zh-TW` knowledge benchmark alongside MediaTek Research's `TMLU` and NSTC's *(National Science and Technology Council)* `TAIDE-Bench`.
 
 Registering a custom `TMMLU+` provider in EvalHub returned `HTTP 201 Created`, yet running it inside RHOAI's official `lm-eval` container hit an upstream supply-chain change:
 
@@ -92,27 +92,27 @@ Evaluation failed: Dataset scripts are no longer supported, but found tmmluplus.
 
 Hugging Face `datasets >= 4.0` disabled arbitrary Python dataset loader scripts (`tmmluplus.py`) for security, explaining why Red Hat omits `tmmluplus` from its 188 built-in tasks. To benchmark cleanly anyway, we built a lightweight zero-dependency CSV evaluator (`eval-tmmluplus-csv.py`) that streams `administrative_law_test.csv` directly over HTTPS, routes both models through our governed MaaS Gateway, and wraps every call in **truncated exponential backoff with random jitter and `Retry-After` handling** so retries never trigger thundering herds against `Limitador`.
 
-One more subtle trap surfaced mid-test: **reasoning-model token truncation**. When we first tested a reasoning model with `max_tokens=750`, it spent all 750 tokens inside `reasoning_content` and emitted `content: null` (`finish_reason: "length"`), creating a false `40% vs. 40%` tie! Uncapping `max_tokens=2500` fixed the distortion immediately. Because regulated Taiwan sectors under MODA/NSTC guidelines often restrict PRC-origin weights, we paired our local `Llama-3.2-3B` against a 100% US/NVIDIA non-PRC flagship on NVIDIA NIM: **`nvidia/nemotron-3.5-super-vl-120b-a12b`** (`120B` total / `12B` active — **40× larger**).
+One more subtle trap surfaced mid-test: **reasoning-model token truncation**. When we first tested a reasoning model with `max_tokens=750`, it spent all 750 tokens inside `reasoning_content` and emitted `content: null` (`finish_reason: "length"`), creating a false `40% vs. 40%` tie! Raising the cap to `max_tokens=2500` fixed the distortion immediately. Because regulated Taiwan sectors under MODA *(Ministry of Digital Affairs)* and NSTC guidelines often restrict PRC-origin weights, we pitted our local `Llama-3.2-3B` against a 100% US/NVIDIA non-PRC flagship on NVIDIA NIM: **`nvidia/nemotron-3.5-super-vl-120b-a12b`** (`120B` total / `12B` active — **40× larger**).
 
 ![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=2)
 
-_Figure 2: Live `eval-tmmluplus-csv.py` run on Taiwan **`TMMLU+` (`administrative_law_test.csv`, `zh-TW`)** — **`Cloud 120B`** lifts accuracy **`+30%` (`40% -> 70%`)** over **`Local 3B`**, yet still misses 3/10 (`30%`) hyper-local Taiwan statutory and municipal law questions (`Q05`, `Q06`, `Q10`)._
+_Figure 2: Live `eval-tmmluplus-csv.py` run on Taiwan **`TMMLU+` (`administrative_law_test.csv`, `zh-TW`)** — **`Cloud 120B`** lifts accuracy **`+30 pts` (`40% -> 70%`)** over **`Local 3B`**, yet still misses 3/10 (`30%`) hyper-local Taiwan statutory and municipal law questions (`Q05`, `Q06`, `Q10`)._
 
 | Benchmark | Language / Focus | Model (via MaaS Gateway) | Live Score | Architectural Signal |
 | :--- | :--- | :--- | :---: | :--- |
 | **`arc_easy`** (`EvalHub`) | English Science | Local `Llama-3.2-3B` (`RTX A1000`) | **`80%`** (`PASS`) | Default Western benchmarks can create false confidence. |
 | | | | | |
-| **`truthfulqa_mc1`** (`EvalHub`) | English Hallucination | Local `Llama-3.2-3B` (`RTX A1000`) | **`40%`** | Accuracy drops in half under adversarial misconceptions. |
+| **`truthfulqa_mc1`** (`EvalHub`) | English Hallucination | Local `Llama-3.2-3B` (`RTX A1000`) | **`40%`** | Accuracy drops by half under adversarial misconceptions. |
 | | | | | |
 | **`TMMLU+`** (`zh-TW` CSV) | Taiwan Admin Law | Local `Llama-3.2-3B` (`RTX A1000`) | **`40%`** (`4/10`) | Misses core Taiwan legal hierarchy (`Q01`), sources (`Q07`), & agency law (`Q09`). |
 | | | | | |
-| **`TMMLU+`** (`zh-TW` CSV) | Taiwan Admin Law | Cloud `NVIDIA Nemotron 3.5 Super 120B` | **`70%`** (`7/10`) | **40× larger model** gains **`+30%`**, yet still leaves a **`30%`** local statutory gap (`Q05`, `Q06`, `Q10`). |
+| **`TMMLU+`** (`zh-TW` CSV) | Taiwan Admin Law | Cloud `NVIDIA Nemotron 3.5 Super 120B` | **`70%`** (`7/10`) | **40× larger model** gains **`+30 pts`**, yet still leaves a **`30%`** local statutory gap (`Q05`, `Q06`, `Q10`). |
 
-> 💡 **Key Takeaway:** Scaling parameters 40× (`3B -> 120B`) delivered a genuine `+30%` jump — validating hybrid cloud burst — yet a `30%` error rate remains unacceptable for regulated workflows, proving quantitatively why local domain RAG is indispensable.
+> 💡 **Key Takeaway:** Scaling parameters 40× (`3B -> 120B`) delivered a genuine `+30`-point jump — validating hybrid cloud burst — yet a `30%` error rate remains unacceptable for regulated workflows, proving quantitatively why local domain RAG is indispensable.
 
 ---
 
-## 5. Bare-Metal Concurrency Physics (`C = 1 -> 24`) & Why One `50W` GPU Scaled `19.1×`
+## 5. Bare-Metal Concurrency Physics (`C = 1 -> 24`) & Why One `50 W` GPU Scaled `19.1×`
 
 With quality measured, we tested capacity and thermal limits. While multi-node clusters often deploy cluster-side load tools like Red Hat's **`GuideLLM`** or NVIDIA's **`GenAI-Perf`**, we used a zero-dependency Python streaming harness (`bench-concurrency.py`) to keep our `8 vCPU` node free of extra load-generator pods while exercising the full governed path (`Authorino -> Limitador -> Envoy -> vLLM`) across `1, 2, 4, 8, 16, and 24` concurrent users.
 
@@ -141,7 +141,7 @@ _Figure 3: Live `C = 1 -> 24` streaming concurrency sweep on `1× NVIDIA RTX A10
 
 How did a `27.2 tok/s` single-user card reach **`520.5 tok/s`** at `C = 24`? That comes down to **GPU Roofline physics** *(whether compute cores or memory bandwidth is the bottleneck)*. At `C = 1`, generating each token streams all `~6.4 GB` of FP16 weights out of GDDR6 (`~192 GB/s ÷ 6.4 GB ≈ 30 tok/s`), leaving over 95% of Ampere Tensor Cores idle waiting on memory. At `C = 24`, vLLM **Continuous Batching** reads those weights **once** and multiplies them across all 24 active streams simultaneously — individual speed barely dips (`27.2 -> 22.1 tok/s/user`), while aggregate output jumps **`19.1×`** (`~10.4 tok/s/Watt`).
 
-Meanwhile, pre-allocating `--gpu-memory-utilization=0.88` with **PagedAttention** *(vLLM's virtual-memory KV-cache manager)* kept VRAM within `+4 MiB` (`7,471 -> 7,475 MiB`) across `24×` load. What finally sets the ceiling is **prefill queuing (`TTFT p95`)**, which crossed `500 ms` between `C = 16` (`417.0 ms`) and `C = 24` (`603.5 ms`). Beyond `C = 16`, extra requests queue in `vllm:num_requests_waiting` until `Limitador` sheds excess load (`HTTP 429`) or `KEDA` scales out another replica.
+Meanwhile, pre-allocating `--gpu-memory-utilization=0.88` with **PagedAttention** *(vLLM's virtual-memory KV-cache manager)* kept VRAM within `+4 MiB` (`7,471 -> 7,475 MiB`) across `24×` load. What finally sets the ceiling is **prefill queuing (`TTFT p95`)**, which crossed `500 ms` between `C = 16` (`417.0 ms`) and `C = 24` (`603.5 ms`). Beyond `C = 16`, extra requests queue in `vllm:num_requests_waiting` until `Limitador` sheds excess load (`HTTP 429`) or `KEDA` *(Kubernetes Event-driven Autoscaling)* scales out another replica.
 
 > 💡 **Key Takeaway:** Sizing an AI cluster from single-user (`C = 1`) speed misses almost the entire GPU story — sweeping concurrency until `TTFT p95` reaches the SLA knee gave us an exact, defensible capacity cap (`C = 16`, `372.2 tok/s`) per RTX A1000.
 
@@ -155,7 +155,7 @@ Every finding from a single 50 W card maps directly onto multi-GPU enterprise Op
 | :--- | :--- | :--- | :--- |
 | **1. Scale Concurrent Users (`<=14B`)** | `1` replica hits `C = 16` knee (`372 tok/s`). | **Data Parallel (`DP=8`, `TP=1`):** `8` independent vLLM replicas (`~8×` concurrency, zero NVLink overhead). | `KEDA` autoscaling on `vllm:num_requests_waiting` behind **`llm-d`** prefix-cache-aware routing. |
 | | | | |
-| **2. Fit Larger Models (`70B–120B`)** | Burst via `ExternalModel` beyond `8 GB` VRAM. | **Tensor Parallel (`TP=4` / `TP=8` over NVLink):** Shard `70B` across `4× H100` (FP16) or `2× H100` (FP8). | **`LeaderWorkerSet` (`LWS`):** `TP=8` intra-node × `PP=2` inter-node (InfiniBand / RoCEv2) for `405B+` models. |
+| **2. Fit Larger Models (`70B–120B`)** | Burst via `ExternalModel` beyond `8 GB` VRAM. | **Tensor Parallel (`TP=4` / `TP=8` over NVLink):** Shard `70B` across `4× H100` (FP16) or `2× H100` (FP8). | **`LeaderWorkerSet` (`LWS`):** `TP=8` intra-node × Pipeline Parallel `PP=2` inter-node (InfiniBand / RoCEv2) for `405B+` models. |
 | | | | |
 | **3. Eliminate Prefill Interference** | At `C = 24`, prefill queuing pushed `TTFT p95` to `603.5 ms`. | **Prefill/Decode (`P/D`) Disaggregation** *(separating prompt ingestion GPUs from token-generation GPUs)* via `llm-d`. | Dedicated Prefill and Decode pools with KV transfer (`NIXL` / RDMA) keeping `TTFT p95 < 300 ms`. |
 | | | | |
@@ -169,11 +169,11 @@ Every finding from a single 50 W card maps directly onto multi-GPU enterprise Op
 
 ## What's Next & Join the Conversation
 
-Our Taiwan `TMMLU+` evaluation left us with an unmistakable cliffhanger: even scaling parameters 40× (`3B -> 120B`) still left a **30% accuracy gap** on local Taiwan statutory law. That brings us directly to our **3-part Sovereign Enterprise RAG (`Lab A3`)** arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a 100% Non-PRC `Milvus 2.5` + `KFP v2` ingestion plane on this exact `$3K` GPU.
+Our Taiwan `TMMLU+` evaluation left us with an unmistakable cliffhanger: even scaling parameters 40× (`3B -> 120B`) still left a **30% accuracy gap** on local Taiwan statutory law. That brings us directly to our **3-part Sovereign Enterprise RAG (`Lab A3`)** arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a 100% Non-PRC `Milvus 2.5` + `KFP v2` *(Kubeflow Pipelines)* ingestion plane on this exact `$3K` bare-metal node.
 
 When your team benchmarks LLMs for production, which metric caught your biggest surprise — a regional accuracy gap or a concurrency TTFT cliff? We'd love to hear your field numbers in the comments.
 
 **Series Navigation:** **[<- Previous: Post #02 — Hybrid MaaS Governance](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Sovereign zh-TW RAG Platform ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
 
 ### Reproducible Code & Manifests
-All modular manifests (`00`–`11`), the `TMMLU+` CSV evaluator, and the concurrency sweep script live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
+All modular YAML manifests (`00`–`07`), EvalHub JSON payloads (`08`–`11`), the `TMMLU+` CSV evaluator, and the concurrency sweep script live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.

@@ -10,7 +10,7 @@
   "points": [
     {
       "title": "Default Context Windows Crash Small GPUs",
-      "detail": "A 20K context default reserves ~10 GB of memory before one user chats. Right-sizing context to 2K holds an 8 GB GPU steady at 70 tok/s."
+      "detail": "A 20K context default pushes total VRAM demand to ~10 GB before one user chats. Right-sizing context to 2K holds an 8 GB GPU steady at 70 tok/s."
     },
     {
       "title": "APIs Can Work While the Playground UI Fails",
@@ -34,7 +34,7 @@
     "right": {
       "title": "Bare-Metal OpenShift AI 3.5",
       "items": [
-        "50W 8 GB GPU: 70 tok/s · 117ms first token · 58°C",
+        "50 W 8 GB GPU: 70 tok/s · 117 ms first token · 58°C",
         "No cloud LB: internal Service + passthrough Route",
         "Strict non-root security & 100% declarative YAML"
       ]
