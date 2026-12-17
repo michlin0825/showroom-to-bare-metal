@@ -65,7 +65,9 @@ nav:
       - "Post #04 · Lab A3 (Pt 1): Sovereign zh-TW RAG Platform": track-a/04-sovereign-zhtw-rag-platform.md
       - "Post #05 · Lab A3 (Pt 2): Taming Real Taiwan PDFs (C1-C4, C7)": track-a/05-taiwan-pdf-docling-nhia-delta.md
       - "Post #06 · Lab A3 (Pt 3): Milvus ICU, 8 GB GPU, & TMMLU+": track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md
+      - "Post #07 · Lab A4: NeMo Guardrails & Taiwan PDPA": track-a/07-nemo-guardrails-taiwan-pdpa.md
   - "Lab Manifests":
       - "Lab A1 Manifests": manifests/lab-a1.md
       - "Lab A2 Manifests": manifests/lab-a2.md
       - "Lab A3 Manifests": manifests/lab-a3.md
+      - "Lab A4 Manifests": manifests/lab-a4.md

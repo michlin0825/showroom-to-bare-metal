@@ -12,7 +12,7 @@ _In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-
 
 ## 1. The 5-Second Gameplan & Architecture Proof
 
-**What you build in Part 1:** A complete, event-driven **Sovereign RAG Ingestion Pipeline & Infrastructure Stack** on bare-metal Red Hat OpenShift AI `3.5.6` (`MinIO S3` -> `25m`-CPU Webhook -> `KFP v2` -> `Milvus 2.5.27` + `MLflow 3.14`) — hardened for `zh-TW`, audited 100% Non-PRC, and open-sourced in [`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3).
+**What you build in Part 1:** A complete, event-driven **Sovereign RAG Ingestion Pipeline & Infrastructure Stack** on bare-metal Red Hat OpenShift AI `3.5.6` (`MinIO S3` -> `25m`-CPU Webhook -> **`KFP v2`** *[Kubeflow Pipelines: Kubernetes batch workflow orchestrator for parallel PDF/OCR jobs]* -> `Milvus 2.5.27` + **`MLflow 3.14`** *[our AI flight recorder & experiment audit notebook]*) — hardened for `zh-TW`, audited 100% Non-PRC, and open-sourced in `manifests/lab-a3/` (linked at the end of this post).
 
 **What you walk away with in 10 minutes:**
 - **The Cloud-to-Sovereign Reality Map:** Exactly which RAG bugs **AWS Bedrock + Claude** quietly absorb for you — and the **4 Taiwan `zh-TW` traps that still break on AWS anyway**.

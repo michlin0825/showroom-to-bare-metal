@@ -22,15 +22,17 @@ This repository is the companion code & manifest bank for our multi-track techni
 | | | | | |
 | **06** | **Act 1 · Lab A3 (Pt 3)** | **Plane 2 Retrieval, `8 GB` GPU Physics, & `TMMLU+` Closure (`C5`–`C6`, `C8`–`C10`)** (`Milvus 2.5 ICU` `90%` Recall@3, `Naive 12/12 HTTP 400` vs `Hero 83.3%`, `4.80×` Prefix-Cache TTFT, & `MLflow 3.14`) | **✅ LIVE** | [manifests/lab-a3](manifests/lab-a3/) · [Dev.to Post #06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) |
 | | | | | |
-| **07–08** | **Act 1 · Labs A4–A5** | **OpenShift AI 3.5:** NeMo Guardrails & Taiwan PDPA Art. 6 (`A4`), Production AgentOps & Deterministic Tool Calling (`MLflow` Tracing, `A5`) | Planned | Track A (`RHOAI 3.5`) |
+| **07** | **Act 1 · Lab A4** | **Sovereign `NVIDIA NeMo Guardrails` & Taiwan PDPA Art. 6** (`TrustyAI` Operator, `G1`–`G8` 24-probe showdown `16.7% -> 94.4%`, `100%` attack recall, `-37.1%` `p50`, Battle Scars #1 `mountPath` & #2 `verbose=True` `19 -> 0` leaks, `0 MiB` extra GPU) | **✅ LIVE** | [manifests/lab-a4](manifests/lab-a4/) · [Post #07 (GitHub Pages)](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/) |
 | | | | | |
-| **07–11** | **Act 2 · Labs N1–N5** | **NVIDIA Enterprise AI in Production (AWS `g7e` Blackwell):** `TensorRT-LLM` (`BF16`/`FP8`/`NVFP4`) + `NIM` + `GenAI-Perf`, `NeMo Retriever`, `NeMo Agent Toolkit`, `NeMo Guardrails` + PDPA, `Multi-LoRA NIM` Data Flywheel | Planned | Track N (`NVIDIA`) |
+| **08** | **Act 1 · Lab A5** | **Production AgentOps ("CSI: Agent Trace"):** `LangGraph` + bounded `MCP` tools (`FSC-06`, `58.66%` Python math, `TMMLU+ Q05`), `HITL`, & `MLflow 3.14` Span Tracing (GA) | Planned | Track A (`RHOAI 3.5`) |
 | | | | | |
-| **12–16** | **Act 3 · Labs C1 & R1–R4** | **Enterprise OpenShift at Scale:** Single-Pass Air-Gapped OpenShift + RHOAI (`C1`), AWS `ROSA HCP` (`Terraform`, Zero-Egress/Shared VPC, Multi-Region DR) & Azure `ARO HCP` Contrast (`RHOAI`/Virt readiness) | Planned | Track C & D (`Air-Gap` + `HCP`) |
+| **09–13** | **Act 2 · Labs N1–N5** | **NVIDIA Enterprise AI in Production (AWS `g7e` Blackwell):** `TensorRT-LLM` (`BF16`/`FP8`/`NVFP4`) + `NIM` + `GenAI-Perf`, `NeMo Retriever`, `NeMo Agent Toolkit`, `NeMo Guardrails` + `Nemotron Safety 8B`, `Multi-LoRA NIM` Data Flywheel | Planned | Track N (`NVIDIA`) |
 | | | | | |
-| **17–22** | **Act 4 · Labs B1–B6** | **OpenShift Virtualization & Bare-Metal Networking:** MTV Migration Factory, **`SMB` L2 vs. `ENT` BGP/BFD + CUDN**, OADP DR, Break-Fix, & **Legacy SQL Server FCI (`SCSI-3 PR`) vs. AAG Capstone** | Planned | Track B (`Virt & Stateful DB`) |
+| **14–18** | **Act 3 · Labs C1 & R1–R4** | **Enterprise OpenShift at Scale:** Single-Pass Air-Gapped OpenShift + RHOAI (`C1`), AWS `ROSA HCP` (`Terraform`, Zero-Egress/Shared VPC, Multi-Region DR) & Azure `ARO HCP` Contrast (`RHOAI`/Virt readiness) | Planned | Track C & D (`Air-Gap` + `HCP`) |
 | | | | | |
-| **23–26** | **Act 5 · Labs E1–E4** | **Enterprise Automation (`AAP 2.6`):** Signed EE/PAH/OPA, Zero-Trust DMZ Mesh + EDA, **Spine/Leaf BGP EVPN + MTV Warm Cutover**, & Unified Linux/Windows Day-2 Capstone | Planned | Track E (`Automation & EVPN`) |
+| **19–24** | **Act 4 · Labs B1–B6** | **OpenShift Virtualization & Bare-Metal Networking:** MTV Migration Factory, **`SMB` L2 vs. `ENT` BGP/BFD + CUDN**, OADP DR, Break-Fix, & **Legacy SQL Server FCI (`SCSI-3 PR`) vs. AAG Capstone** | Planned | Track B (`Virt & Stateful DB`) |
+| | | | | |
+| **25–28** | **Act 5 · Labs E1–E4** | **Enterprise Automation (`AAP 2.6`):** Signed EE/PAH/OPA, Zero-Trust DMZ Mesh + EDA, **Spine/Leaf BGP EVPN + MTV Warm Cutover**, & Unified Linux/Windows Day-2 Capstone | Planned | Track E (`Automation & EVPN`) |
 
 ---
 

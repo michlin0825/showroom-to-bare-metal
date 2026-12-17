@@ -1,0 +1,56 @@
+# Lab A4 — Embedded MLflow 3.14 Tracking Server & RTX A1000 8 GB HardwareProfile
+# Verified against live RHOAI 3.5.6 CRDs (mlflow.opendatahub.io/v1 & infrastructure.opendatahub.io/v1)
+---
+apiVersion: mlflow.opendatahub.io/v1
+kind: MLflow
+metadata:
+  name: mlflow
+spec:
+  artifactsDestination: file:///mlflow/artifacts
+  backendStoreUri: sqlite:////mlflow/mlflow.db
+  replicas: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  serveArtifacts: true
+  serviceAccountName: mlflow-sa
+  storage:
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 10Gi
+  workers: 1
+---
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: nvidia-rtx-a1000-8gb
+  namespace: redhat-ods-applications
+  annotations:
+    opendatahub.io/display-name: "NVIDIA RTX A1000 8GB"
+    opendatahub.io/description: "Bare-metal MS-01 RTX A1000 8GB (50m CPU req for 8 vCPU SNO)"
+spec:
+  identifiers:
+    - displayName: CPU
+      identifier: cpu
+      minCount: "50m"
+      maxCount: 4
+      defaultCount: "50m"
+      resourceType: CPU
+    - displayName: Memory
+      identifier: memory
+      minCount: 2Gi
+      maxCount: 8Gi
+      defaultCount: 4Gi
+      resourceType: Memory
+    - displayName: NVIDIA GPU
+      identifier: nvidia.com/gpu
+      minCount: 1
+      maxCount: 1
+      defaultCount: 1
+      resourceType: Accelerator

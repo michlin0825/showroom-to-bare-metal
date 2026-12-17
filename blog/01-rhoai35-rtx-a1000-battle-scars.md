@@ -319,6 +319,8 @@ manifests/lab-a1/
 └── 08-llmd-gateway.yaml             # Bare-metal ClusterIP parametersRef Gateway + passthrough Route
 ```
 
+**Why Plain Numbered YAML Instead of Helm?** Upstream Red Hat Showroom workshops wrap these same CRDs inside Helm charts to stamp out 10–25 student namespaces (`user1..user25`). For this series, I deliberately chose **plain, self-contained YAML files (`00`–`08`)** so every exact CRD field, annotation, and resource request is visible line-for-line with zero Go-template indirection (`{{ .Values... }}`) — dramatically easier to learn, audit, and debug, and ready to promote into Kustomize overlays or Argo CD GitOps when scaling across `dev`/`prod` clusters.
+
 **Security & Git Hygiene Note:** Notice there are **zero hardcoded secrets** anywhere in `00`–`08`. Even `04-my-first-model-ns-conn.yaml` points strictly to the public Quay.io ModelCar URI, and any future lab requiring real credentials (vCenter passwords, GitHub PATs, AWS/Azure IDs) injects them strictly from git-ignored `secrets.env` files backed by a pre-commit secret guard hook.
 
 > 💡 **Key Takeaway:** Treat even a 1-node homelab with GitOps-grade declarative hygiene — numbered, self-contained manifests with zero `sed` hacks mean you can rebuild from a fresh snapshot in minutes without drift.

@@ -19,12 +19,14 @@ POSTS = [
     ("blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md", "track-a/04-sovereign-zhtw-rag-platform.md"),
     ("blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md", "track-a/05-taiwan-pdf-docling-nhia-delta.md"),
     ("blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md", "track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md"),
+    ("blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md", "track-a/07-nemo-guardrails-taiwan-pdpa.md"),
 ]
 
 MANIFEST_READMES = [
     ("manifests/lab-a1/README.md", "manifests/lab-a1.md"),
     ("manifests/lab-a2/README.md", "manifests/lab-a2.md"),
     ("manifests/lab-a3/README.md", "manifests/lab-a3.md"),
+    ("manifests/lab-a4/README.md", "manifests/lab-a4.md"),
 ]
 
 
@@ -63,6 +65,7 @@ def main() -> None:
     readme = readme.replace("(manifests/lab-a1/)", "(manifests/lab-a1.md)")
     readme = readme.replace("(manifests/lab-a2/)", "(manifests/lab-a2.md)")
     readme = readme.replace("(manifests/lab-a3/)", "(manifests/lab-a3.md)")
+    readme = readme.replace("(manifests/lab-a4/)", "(manifests/lab-a4.md)")
     readme = readme.replace("(scripts/pre-commit-secret-guard.sh)", "(https://github.com/michlin0825/showroom-to-bare-metal/blob/main/scripts/pre-commit-secret-guard.sh)")
     (DOCS / "index.md").write_text(readme, encoding="utf-8", newline="\n")
 
@@ -82,6 +85,7 @@ def main() -> None:
         body = body.replace("../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md", "../track-a/04-sovereign-zhtw-rag-platform.md")
         body = body.replace("../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md", "../track-a/05-taiwan-pdf-docling-nhia-delta.md")
         body = body.replace("../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md", "../track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md")
+        body = body.replace("../../blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md", "../track-a/07-nemo-guardrails-taiwan-pdpa.md")
         dst.write_text(body, encoding="utf-8", newline="\n")
 
     print(f"BUILD_DOCS_OK: generated {len(POSTS)} posts + {len(MANIFEST_READMES)} manifest guides -> {DOCS}")

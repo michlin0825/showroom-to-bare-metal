@@ -1,0 +1,39 @@
+# Lab A4 — G1 Sovereign Zero-Egress NetworkPolicy (PDPA Art. 8/21 + FSC/MOHW Perimeter)
+# Blocks ALL outbound public internet egress from sr-a4-pdpa-guard pods while allowing:
+#   1. OpenShift CoreDNS (openshift-dns UDP/TCP 53 & 5353)
+#   2. Intra-namespace pod traffic (NemoGuardrails <-> Llama-3.2-3B vLLM <-> Bench Runner)
+#   3. In-cluster MLflow 3.14 Tracking Server (redhat-ods-applications TCP 8443)
+# Apply AFTER all pods in sr-a4-pdpa-guard are Running (so initial image pulls complete).
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pdpa-zero-egress
+  namespace: sr-a4-pdpa-guard
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+      ports:
+        - protocol: UDP
+          port: 5353
+        - protocol: TCP
+          port: 5353
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redhat-ods-applications
+      ports:
+        - protocol: TCP
+          port: 8443

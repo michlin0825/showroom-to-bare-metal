@@ -18,7 +18,7 @@ On an **`8 GB` VRAM GPU** (`7,475 / 8,188 MiB` occupied by `Llama-3.2-3B-Instruc
 
 _Figure 1: Plane 2 Online RAG & Inference Architecture on RHOAI `3.5.6` (`RTX A1000 8 GB / 50W`) — pairing `4.3 ms` `Milvus 2.5 ICU Hybrid` + `< 3 ms` Same-Page Companion Expansion + tuned `mMARCO` CPU reranking + `C8` zero-GPU-token abstention + `vLLM --enable-prefix-caching`._
 
-Here are all four empirical Plane 2 proofs from [`lab_a3_results.json`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3) in one executive snapshot before we unpack each boss (`C5`, `C6`, `C8`, `C9`, `C10`) and our `TMMLU+` closure:
+Here are all four empirical Plane 2 proofs from `lab_a3_results.json` (open-sourced at the bottom of this post) in one executive snapshot before we unpack each boss (`C5`, `C6`, `C8`, `C9`, `C10`) and our `TMMLU+` closure:
 
 ![Plane 2 Empirical Proofs 2x2 chart showing 4-Stage Milvus 2.5 Retrieval Breakdown 40 to 90 percent Recall@3, 12-Q Showdown No-RAG 16.7 percent vs Naive 0 percent 12/12 HTTP 400 vs Hero 83.3 percent, vLLM Prefix Caching 383.5 ms to 79.9 ms 4.80x TTFT, and CPU Rerank Waterfall cut -59.7 percent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07-plane2-ablation-latency-gpu.png?v=3)
 

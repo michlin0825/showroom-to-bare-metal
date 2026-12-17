@@ -187,3 +187,5 @@ We just proved **Plane 1** turns raw, hostile Taiwan PDFs into clean, version-go
 - The **4-stage `Milvus 2.5 ICU` retrieval breakdown (`40% -> 90%` Recall@3 | `0.850` MRR)**,
 - Why **`Naive RAG` crashes `12/12` (`100%`) with `HTTP 400`** on an `8 GB` GPU while `Hero RAG` hits **`83.3%`** (`NHIA 4/4`, `ABST 2/2`),
 - **`4.80×` `vLLM` prefix caching**, a **`-59.7%` CPU reranker waterfall fix**, **closing Lab A2's `TMMLU+` cliffhanger** (including our Context-Poisoning discovery!), and the live **`MLflow 3.14`** experiment comparison!
+
+*All declarative manifests, KFP v2 Docling/Tesseract ingestion pipelines, and `bbox.l < 48%` delta scripts for this 3-part lab live on GitHub: **[`showroom-to-bare-metal/manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.*
