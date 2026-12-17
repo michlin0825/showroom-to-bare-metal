@@ -11,7 +11,7 @@ What we unpacked inside:
 
 When evaluating RAG architectures for regulated enterprises, what drives your platform choice most — data residency, predictable burst TCO, or full parser control?
 
-Full walkthrough (Dev.to): https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k
+Full walkthrough: https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
 
 #RedHat #OpenShiftAI #RHOAI #EnterpriseRAG #SovereignAI #Kubernetes #Milvus #Docling #AWS

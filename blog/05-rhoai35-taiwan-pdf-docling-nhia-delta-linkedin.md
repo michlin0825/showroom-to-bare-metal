@@ -11,7 +11,7 @@ In Part 05 of our "Showroom to Bare Metal" series (Part 2 of our Sovereign RAG d
 
 What is the nastiest real-world PDF layout your RAG ingestion pipeline has had to survive — scanned sign-off pages, multi-page financial tables, or side-by-side policy amendments?
 
-Full walkthrough (Dev.to): https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402
+Full walkthrough: https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
 
 #RedHat #OpenShiftAI #RAG #Docling #Milvus #OCR #Tesseract #SovereignAI #DataEngineering

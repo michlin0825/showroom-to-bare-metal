@@ -10,7 +10,7 @@ What the live numbers showed:
 
 Which metric has surprised your team most when moving an LLM from pilot to production — local-language accuracy drops or p95 TTFT under real concurrency?
 
-Full walkthrough (Dev.to): https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel
+Full walkthrough: https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2
 
 #RedHat #OpenShiftAI #EvalHub #MLflow #NVIDIA #vLLM #SovereignAI #TMMLU #EnterpriseAI #MLOps

@@ -15,7 +15,7 @@ Live proof on one 50W bare-metal GPU:
 
 For teams deploying OpenShift AI on edge or on-prem hardware, which hidden assumption bit you first — GPU KV-cache sizing, Gateway API without a cloud LB, or operator CPU requests?
 
-Full walkthrough (Dev.to): https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5
+Full walkthrough: https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a1
 
 #RedHat #OpenShiftAI #RHOAI #vLLM #Kubernetes #EnterpriseAI #NVIDIA #MLOps #BareMetal

@@ -12,11 +12,11 @@ In Part 07 of our "Showroom to Bare Metal" series, we deployed Red Hat's TrustyA
 
 Two bare-metal RHOAI 3.5.6 surprises we solved declaratively:
 1. TrustyAI Operator mountPath collision: Mounting 2+ ConfigMaps into one nemoConfigs profile fails silently — fixed by bundling 1 self-contained ConfigMap per profile.
-2. The "Audit-Log Irony": Even with content capture off, RHOAI 3.5.6's NeMo server hardcodes verbose=True, leaking 19 raw PII strings to pod stdout — fixed declaratively in actions.py (19 -> 0 raw leaks while keeping 117 SHA-256 audit events and 0 leaks in MLflow 3.14).
+2. The "Audit-Log Irony": Even with content capture off, RHOAI 3.5.6's NeMo server hardcodes verbose=True, leaking 19 raw PII strings to pod stdout — fixed declaratively in our custom guardrail action (19 -> 0 raw leaks while keeping 117 SHA-256 audit events and 0 leaks in MLflow 3.14).
 
 How are your teams separating deterministic compliance rules (PII checksums, hard-blocks) from probabilistic AI judges in production?
 
-Full walkthrough (Dev.to): https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7
+Full walkthrough: https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a4
 
 #RedHat #OpenShiftAI #RHOAI #NVIDIANeMo #Guardrails #AIGovernance #TaiwanPDPA #Kubernetes #EnterpriseAI

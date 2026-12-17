@@ -9,7 +9,7 @@ In Part 06 of our "Showroom to Bare Metal" series (the finale of our 3-part Sove
 
 Have you seen RAG retrieval actually hurt a smaller model's accuracy before adding a confidence gate or reranker?
 
-Full walkthrough (Dev.to): https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4
+Full walkthrough: https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
 
 #RedHat #OpenShiftAI #RAG #Milvus #vLLM #MLflow #SovereignAI #EnterpriseAI #BareMetal
