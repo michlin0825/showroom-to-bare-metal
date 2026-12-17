@@ -1,7 +1,7 @@
 Every Grafana chart glows green. Every API gateway returns HTTP 200 OK.
 Yet six out of seven executive AI agent queries silently failed — passing the wrong company ticker to a tool, dropping a 1,000x currency unit, or guessing a Taiwan court precedent from stale weights.
 
-In Part 08 (Act 1 Finale) of our "Showroom to Bare Metal" series, we built a Production AgentOps stack on Red Hat OpenShift AI 3.5.6 (single 8 GB NVIDIA RTX A1000, 0 MiB extra GPU VRAM, strict restricted-v2 SCC, zero-egress NetworkPolicy) pairing GA MLflow 3.14 Span Tracing, LangGraph HITL checkpoints, and a bounded JSON-RPC 2.0 MCP server — and benchmarked v1-buggy-agent against v2-hardened-agent across 7 live enterprise scenarios:
+In Part 08 (Bare-Metal Finale) of our "Showroom to Bare Metal" series, we built a Production AgentOps stack on Red Hat OpenShift AI 3.5.6 (single 8 GB NVIDIA RTX A1000, 0 MiB extra GPU VRAM, strict restricted-v2 SCC, zero-egress NetworkPolicy) pairing GA MLflow 3.14 Span Tracing, LangGraph HITL checkpoints, and a bounded JSON-RPC 2.0 MCP server — and benchmarked v1-buggy-agent against v2-hardened-agent across 7 live enterprise scenarios:
 
 • Accuracy & Silent Failures: 14.3% (6 silent HTTP 200 failures) -> 100.0% (0 silent failures)
 • Millisecond Latency Attribution (CSI-02, 5,300.6 ms): MLflow 3.14 span tracing isolated a 1,854.5 ms MCP tool stall (35.0%, 530x slower than healthy) vs. 3,428.9 ms across two vLLM GPU calls (64.7%) and 17.2 ms for LangGraph + 4 guardrail checks (0.3%) — stopping false blame on the 8 GB GPU
@@ -16,6 +16,6 @@ Architectural takeaways we unpack end-to-end in the post:
 What was the trickiest "silent HTTP 200" failure your team caught inside a multi-step AI agent — a bad tool argument, a hidden downstream latency stall, or an LLM quietly overriding an exact tool calculation?
 
 Full walkthrough: https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp
-Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5
+Declarative Manifests (no external API keys): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5
 
 #RedHat #OpenShiftAI #MLflow #LangGraph #MCP #AgentOps #EnterpriseAI

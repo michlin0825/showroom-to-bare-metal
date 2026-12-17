@@ -1,6 +1,6 @@
 {
   "theme": "redhat-slate",
-  "eyebrow": "Showroom to Bare Metal · Act 1 Finale",
+  "eyebrow": "Showroom to Bare Metal · Bare-Metal Finale",
   "badge": "PART 08 · AGENTOPS",
   "headline": [
     "Debugging Silent HTTP 200 Failures",
@@ -43,7 +43,7 @@
   "checklist_title": "4 Controls for Production Enterprise AgentOps",
   "checklist": [
     "Trace every LLM, MCP tool, & guardrail hop with MLflow 3.14 + W3C traceparent",
-    "Lock MCP servers read-only with NetworkPolicy egress: [] and max_hops = 2",
+    "Lock MCP servers read-only with zero-egress NetworkPolicies and max_hops = 2",
     "Separate short-term checkpointer state from version-governed RAG memory",
     "Promote SME-reviewed HITL traces into EvalHub v1 regression suites"
   ],
