@@ -2,7 +2,7 @@
 
 Modular, declarative, zero-`sed`, zero-secret manifests, a real read-only JSON-RPC `2.0` `MCP` tool server, and the 7-case `v1-buggy-agent` vs. `v2-hardened-agent` forensic suite for **Act 1 Finale · Lab A5** (*"Showroom to Bare Metal"* — **Post #08**).
 
-- **Deep Dive Article:** [Post #08 — Debugging Silent HTTP 200 Failures in Enterprise AI Agents: MLflow 3.14 Tracing, LangGraph, & MCP on OpenShift AI 3.5](../../blog/08-rhoai35-agentops-mlflow-tracing-mcp.md)
+- **Deep Dive Article:** [Dev.to Post #08 — Debugging Silent HTTP 200 Failures in Enterprise AI Agents: MLflow 3.14 Tracing, LangGraph, & MCP on OpenShift AI 3.5](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)
 - **Hardware Target:** Single bare-metal MS-01 SNO (`lab-a5-agentops`, VMID `7`, `192.168.1.210`, `ai.lab.local`, `8 vCPU` Free ESXi 8 cap, `52 GB` RAM, `1× NVIDIA RTX A1000 8 GB / 50 W`)
 - **Stack (100% GA RHOAI `3.5.6` Observability/Eval & Non-PRC):** `MLflow 3.14.0` (GA Span Tracing + Workspaces), `EvalHub v1` (GA, backed by PostgreSQL 16), `Llama-3.2-3B-Instruct` (`vLLM v0.24.0`, `7,475 / 8,188 MiB` total — `0 MiB` extra GPU VRAM for AgentOps), `LangGraph 1.0.10` (`StateGraph` + `MemorySaver` + `interrupt()`/`Command(resume=...)`), `mcp-enterprise-tools` (pure UBI9 Python 3.12 JSON-RPC `2.0` Streamable HTTP), and strict `restricted-v2` + zero-egress `NetworkPolicy` isolation.
 

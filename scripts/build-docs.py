@@ -67,7 +67,7 @@ POSTS = [
     (
         "blog/08-rhoai35-agentops-mlflow-tracing-mcp.md",
         "track-a/08-agentops-mlflow-tracing-mcp.md",
-        "",
+        "https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp",
         "[manifests/lab-a5](manifests/lab-a5/) · [Dev.to Post #08]",
         "manifests/lab-a5.md",
     ),

@@ -289,7 +289,7 @@ In **Post #08 (Lab A5 — *"Debugging Silent HTTP 200 Failures in Enterprise AI 
 
 If your team has deployed AI guardrails on OpenShift AI or Kubernetes, have you ever caught default container logs recording the exact PII your filter just scrubbed? We'd love to hear how your team audits container `stdout` and observability logs in the comments.
 
-**Series Navigation:** **[<- Previous: Post #06 — Milvus ICU, 8 GB GPU, & Closing TMMLU+](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** · *Part 07 (You are here)* · *Next: Post #08 — Debugging Silent HTTP 200 Failures in Enterprise AI Agents (Coming Soon)*
+**Series Navigation:** **[<- Previous: Post #06 — Milvus ICU, 8 GB GPU, & Closing TMMLU+](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** · *Part 07 (You are here)* · **[Next: Post #08 — Debugging Silent HTTP 200 Failures in Enterprise AI Agents ->](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)**
 
 ### Reproducible Code & Manifests
 All single-pass, zero-`sed`, zero-secret YAML manifests (`00`–`06`), the 4-way 24-probe Python benchmark harness (`07`), and the full bare-metal SOP live in **[`manifests/lab-a4/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a4)**.

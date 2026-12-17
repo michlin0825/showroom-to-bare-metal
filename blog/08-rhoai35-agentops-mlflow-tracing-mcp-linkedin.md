@@ -15,7 +15,7 @@ Architectural takeaways we unpack end-to-end in the post:
 
 What was the trickiest "silent HTTP 200" failure your team caught inside a multi-step AI agent — a bad tool argument, a hidden downstream latency stall, or an LLM quietly overriding an exact tool calculation?
 
-Full walkthrough: https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/
+Full walkthrough: https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp
 Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5
 
 #RedHat #OpenShiftAI #MLflow #LangGraph #MCP #AgentOps #EnterpriseAI
