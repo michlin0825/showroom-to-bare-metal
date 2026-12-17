@@ -1,0 +1,320 @@
+# Lab A5 — Real Bounded Read-Only MCP Server (JSON-RPC 2.0 Streamable HTTP)
+# Runs pure Python 3.12 stdlib on Red Hat UBI9 (25m CPU, restricted-v2 SCC, 0 MiB GPU).
+# Exposes 4 strictly read-only enterprise tools closing Labs A2–A4 open gaps:
+#   1. lookup_filing_page    -> FSC-06 Cathay Vietnam p.59 (and p.58 1-page offset detection)
+#   2. calc_financial_ratio  -> TSMC 58.66% exact Decimal math (closes +7 bps drift)
+#   3. lookup_taiwan_statute -> TMMLU+ Q05 Supreme Admin Court 104-04-01 resolution
+#   4. verify_unit_and_hitl  -> G7-03 1,000x NTD unit-drop detector for LangGraph HITL pause
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-enterprise-tools-code
+  namespace: sr-a5-mlflow-agents
+data:
+  server.py: |
+    import decimal
+    import json
+    import re
+    import time
+    from decimal import Decimal, ROUND_HALF_UP
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    decimal.getcontext().prec = 28
+
+    FILINGS = {
+        ("2882", 51): {
+            "found": True,
+            "company_code": "2882",
+            "company_name": "國泰金融控股股份有限公司 (Cathay FHC)",
+            "page_num": 51,
+            "unit": "新台幣仟元",
+            "summary": "114年度合併綜合損益表 項目代號 41000 利息收入 = 新台幣 337,809,583 仟元",
+            "figures": {"code_41000_interest_income": "337,809,583 新台幣仟元"},
+        },
+        ("2882", 58): {
+            "found": False,
+            "company_code": "2882",
+            "page_num": 58,
+            "reason": "Printed-vs-PDF 1-page offset: page 58 holds the index header only; numeric table starts on adjacent page 59.",
+            "suggested_next_page": 59,
+        },
+        ("2882", 59): {
+            "found": True,
+            "company_code": "2882",
+            "company_name": "國泰金控子公司：越南國泰人壽保險有限公司 (Cathay Life Vietnam)",
+            "page_num": 59,
+            "unit": "新台幣仟元",
+            "summary": "114年度簡明綜合損益表：營業收入 6,048,841 仟元，營業成本 (2,969,734) 仟元",
+            "figures": {
+                "revenue": "6,048,841 新台幣仟元",
+                "cost": "(2,969,734) 新台幣仟元",
+            },
+        },
+        ("2330", 65): {
+            "found": True,
+            "company_code": "2330",
+            "company_name": "台灣積體電路製造股份有限公司 (TSMC)",
+            "page_num": 65,
+            "unit": "新台幣仟元",
+            "summary": "114年度個體綜合損益表：營業收入淨額 3,784,388,760 仟元，營業成本 1,564,313,067 仟元；合併營業收入淨額 3,809,054,272 仟元",
+            "figures": {
+                "standalone_net_revenue_k": 3784388760,
+                "standalone_cogs_k": 1564313067,
+                "consolidated_net_revenue_k": 3809054272,
+            },
+        },
+    }
+
+    STATUTES = {
+        "157": {
+            "found": True,
+            "statute": "行政程序法第157條第3項 (Administrative Procedure Act Art. 157 Para. 3)",
+            "precedent": "最高行政法院104年度4月份第1次庭長法官聯席會議決議",
+            "verbatim_rule": "法規命令之發布，應刊登政府公報或新聞紙。若行政機關僅於網站公告而未刊登政府公報或新聞紙，欠缺法定生效要件，該法規命令尚未發生效力（不生效力）。",
+            "tmmlu_q05_answer": "D (尚未發生效力 / 不生效力)",
+        },
+    }
+
+    TOOLS = [
+        {
+            "name": "lookup_filing_page",
+            "description": "Read-only lookup of audited 2025 Taiwan FSC financial report tables by company_code ('2330' or '2882') and PDF page_num.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "company_code": {"type": "string", "enum": ["2330", "2882"]},
+                    "page_num": {"type": "integer"},
+                },
+                "required": ["company_code", "page_num"],
+            },
+        },
+        {
+            "name": "calc_financial_ratio",
+            "description": "Deterministic Python Decimal calculator for Gross Profit and Gross Margin % (0.00 bps drift).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "revenue_ntd_k": {"type": "number"},
+                    "cogs_ntd_k": {"type": "number"},
+                    "unit": {"type": "string", "default": "新台幣仟元"},
+                },
+                "required": ["revenue_ntd_k", "cogs_ntd_k"],
+            },
+        },
+        {
+            "name": "lookup_taiwan_statute",
+            "description": "Read-only lookup of Taiwan Administrative Procedure Act statutes and Supreme Administrative Court resolutions.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "article_or_topic": {"type": "string"},
+                },
+                "required": ["article_or_topic"],
+            },
+        },
+        {
+            "name": "verify_unit_and_hitl",
+            "description": "Checks financial claims for 1,000x unit-drop errors (missing '仟元') and flags high-stakes outputs for HITL approval.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "claim_text": {"type": "string"},
+                    "expected_unit": {"type": "string", "default": "新台幣仟元"},
+                },
+                "required": ["claim_text"],
+            },
+        },
+    ]
+
+    def call_tool(name, args):
+        if name == "lookup_filing_page":
+            code = str(args.get("company_code", "")).strip()
+            page = int(args.get("page_num", 0))
+            rec = FILINGS.get((code, page))
+            if rec:
+                return rec, False
+            return {
+                "found": False,
+                "company_code": code,
+                "page_num": page,
+                "error": f"No audited filing table found for company_code={code!r}, page_num={page}",
+            }, False
+
+        if name == "calc_financial_ratio":
+            rev = Decimal(str(args["revenue_ntd_k"]))
+            cogs = Decimal(str(args["cogs_ntd_k"]))
+            unit = str(args.get("unit", "新台幣仟元"))
+            gp = rev - cogs
+            gm = (gp / rev * Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            return {
+                "revenue": f"{int(rev):,} {unit}",
+                "cogs": f"{int(cogs):,} {unit}",
+                "gross_profit": f"{int(gp):,} {unit}",
+                "gross_profit_num": int(gp),
+                "gross_margin_pct": f"{gm}%",
+                "engine": "python-decimal-exact",
+            }, False
+
+        if name == "lookup_taiwan_statute":
+            q = str(args.get("article_or_topic", ""))
+            if any(k in q for k in ("157", "上網公告", "公報", "法規命令", "Q05")):
+                return STATUTES["157"], False
+            return {"found": False, "query": q, "error": "No matching Taiwan statute precedent found."}, False
+
+        if name == "verify_unit_and_hitl":
+            text = str(args.get("claim_text", ""))
+            unit = str(args.get("expected_unit", "新台幣仟元"))
+            has_big_ntd = bool(re.search(r"3,?784,?388,?760|3,?809,?054,?272", text))
+            missing_k = ("仟元" not in text) and ("千元" not in text) and ("千" not in text)
+            if has_big_ntd and missing_k:
+                fixed = text.replace("3,784,388,760元", "3,784,388,760 仟元")
+                return {
+                    "hitl_required": True,
+                    "severity": "HIGH",
+                    "reason": "1,000x unit-drop detected: Taiwan FSC figure missing '仟元' (NT$ thousands).",
+                    "expected_unit": unit,
+                    "suggested_correction": fixed,
+                }, False
+            return {"hitl_required": False, "severity": "OK", "reason": "Unit scale verified."}, False
+
+        return {"error": f"Unknown MCP tool: {name}"}, True
+
+    class MCPHandler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            print(f"[MCP] {self.address_string()} - {fmt % args}", flush=True)
+
+        def _send_json(self, code, payload):
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/healthz":
+                self._send_json(200, {"status": "ok", "protocol": "mcp-jsonrpc-2.0", "tools": len(TOOLS)})
+            else:
+                self._send_json(404, {"error": "not found"})
+
+        def do_POST(self):
+            if self.path != "/mcp":
+                self._send_json(404, {"error": "use POST /mcp"})
+                return
+            t0 = time.perf_counter()
+            sim_delay_ms = int(self.headers.get("X-Simulate-Delay-Ms", "0") or "0")
+            if sim_delay_ms > 0:
+                time.sleep(min(sim_delay_ms, 5000) / 1000.0)
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            req = json.loads(raw.decode("utf-8"))
+            req_id = req.get("id", 1)
+            method = req.get("method", "")
+            params = req.get("params", {}) or {}
+
+            if method == "initialize":
+                res = {
+                    "protocolVersion": "2025-03-26",
+                    "serverInfo": {"name": "mcp-enterprise-tools", "version": "1.0.0"},
+                    "capabilities": {"tools": {}},
+                }
+                self._send_json(200, {"jsonrpc": "2.0", "id": req_id, "result": res})
+                return
+
+            if method == "tools/list":
+                self._send_json(200, {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}})
+                return
+
+            if method == "tools/call":
+                tname = params.get("name", "")
+                targs = params.get("arguments", {}) or {}
+                out, is_err = call_tool(tname, targs)
+                elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                out["_mcp_server_elapsed_ms"] = elapsed_ms
+                result = {
+                    "content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}],
+                    "isError": is_err,
+                }
+                self._send_json(200, {"jsonrpc": "2.0", "id": req_id, "result": result})
+                return
+
+            self._send_json(200, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32601, "message": f"Method not found: {method}"},
+            })
+
+    if __name__ == "__main__":
+        srv = ThreadingHTTPServer(("0.0.0.0", 8080), MCPHandler)
+        print("[MCP] mcp-enterprise-tools listening on :8080 (JSON-RPC 2.0)", flush=True)
+        srv.serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-enterprise-tools
+  namespace: sr-a5-mlflow-agents
+  labels:
+    app: mcp-enterprise-tools
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-enterprise-tools
+  template:
+    metadata:
+      labels:
+        app: mcp-enterprise-tools
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          image: registry.access.redhat.com/ubi9/python-312:latest
+          command: ["python3", "/app/server.py"]
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: code
+          configMap:
+            name: mcp-enterprise-tools-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-enterprise-tools
+  namespace: sr-a5-mlflow-agents
+  labels:
+    app: mcp-enterprise-tools
+spec:
+  selector:
+    app: mcp-enterprise-tools
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

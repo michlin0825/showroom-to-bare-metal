@@ -1,0 +1,52 @@
+{
+  "theme": "redhat-slate",
+  "eyebrow": "Showroom to Bare Metal · Act 1 Finale",
+  "badge": "PART 08 · AGENTOPS",
+  "headline": [
+    "Debugging Silent HTTP 200 Failures",
+    "In Enterprise AI Agents on OpenShift AI"
+  ],
+  "subtitle": "MLflow 3.14 Span Tracing (GA), LangGraph HITL, & Bounded MCP on 8 GB GPU",
+  "points": [
+    {
+      "title": "Why Green Dashboards Miss Multi-Step Agent Bugs",
+      "detail": "An agent can return HTTP 200 while passing the wrong tool argument, ignoring a verified tool result, or hiding a 530× downstream stall."
+    },
+    {
+      "title": "4 Guardrail Checkpoints + NeMo Before MaaS",
+      "detail": "Place NeMo Guardrails ahead of MaaS (0 wasted quota) and inspect BOTH sides of every MCP call to stop indirect prompt injection."
+    },
+    {
+      "title": "5-Rung Evidence Ladder Closes the Ops Flywheel",
+      "detail": "Escalate cleanly: deterministic tools → authoritative context → grounded scale → evidence-backed HITL → multi-SME EvalHub suites."
+    }
+  ],
+  "compare": {
+    "title": "7-Scenario Live AgentOps Showdown (All Returned HTTP 200)",
+    "left": {
+      "title": "v1-buggy-agent (Ungoverned)",
+      "items": [
+        "14.3% pass (6 of 7 silent HTTP 200 failures)",
+        "0% HITL pause on 1,000× NTD currency unit drop",
+        "5,331.0 ms p50 latency (ungrounded rambling)"
+      ]
+    },
+    "right": {
+      "title": "v2-hardened-agent (0 MiB Extra VRAM)",
+      "items": [
+        "100.0% pass (0 silent HTTP 200 failures)",
+        "100% HITL · 23.5% lower p50 (4,078.6 ms)",
+        "64.7% GPU vs. 35.0% MCP stall in MLflow 3.14"
+      ]
+    }
+  },
+  "checklist_title": "4 Controls for Production Enterprise AgentOps",
+  "checklist": [
+    "Trace every LLM, MCP tool, & guardrail hop with MLflow 3.14 + W3C traceparent",
+    "Lock MCP servers read-only with NetworkPolicy egress: [] and max_hops = 2",
+    "Separate short-term checkpointer state from version-governed RAG memory",
+    "Promote SME-reviewed HITL traces into EvalHub v1 regression suites"
+  ],
+  "footer_left": "OpenShift AI 3.5.6 · MLflow 3.14 GA · EvalHub v1 GA · LangGraph + MCP",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

@@ -64,6 +64,13 @@ POSTS = [
         "[manifests/lab-a4](manifests/lab-a4/) · [Dev.to Post #07]",
         "manifests/lab-a4.md",
     ),
+    (
+        "blog/08-rhoai35-agentops-mlflow-tracing-mcp.md",
+        "track-a/08-agentops-mlflow-tracing-mcp.md",
+        "",
+        "[manifests/lab-a5](manifests/lab-a5/) · [Dev.to Post #08]",
+        "manifests/lab-a5.md",
+    ),
 ]
 
 MANIFEST_READMES = [
@@ -71,11 +78,13 @@ MANIFEST_READMES = [
     ("manifests/lab-a2/README.md", "manifests/lab-a2.md"),
     ("manifests/lab-a3/README.md", "manifests/lab-a3.md"),
     ("manifests/lab-a4/README.md", "manifests/lab-a4.md"),
+    ("manifests/lab-a5/README.md", "manifests/lab-a5.md"),
 ]
 
 DEVTO_TO_SIBLING = {
     devto_url: Path(dst_rel).name
     for _, dst_rel, devto_url, _, _ in POSTS
+    if devto_url
 }
 
 
@@ -98,10 +107,16 @@ def convert_devto_post(src: Path, dst: Path, devto_url: str) -> None:
     # Keep cross-post links & Prev/Next navigation inside the full Retina Pages site
     for url, sibling_md in DEVTO_TO_SIBLING.items():
         text = text.replace(f"({url})", f"({sibling_md})")
-    banner = (
-        f"> *Full Retina Edition — click any diagram or terminal proof to zoom · "
-        f"[Read / Discuss on Dev.to]({devto_url})*\n\n"
-    )
+    if devto_url:
+        banner = (
+            f"> *Full Retina Edition — click any diagram or terminal proof to zoom · "
+            f"[Read / Discuss on Dev.to]({devto_url})*\n\n"
+        )
+    else:
+        banner = (
+            "> *Full Retina Edition — click any diagram or terminal proof to zoom · "
+            "[Follow the Series on Dev.to](https://dev.to/michlin0825)*\n\n"
+        )
     if title:
         text = f"# {title}\n\n{banner}{text}"
     else:
@@ -146,7 +161,8 @@ def main() -> None:
         body = src.read_text(encoding="utf-8")
         for blog_rel, pages_rel, devto_url, _, _ in POSTS:
             body = body.replace(f"../../{blog_rel}", f"../{pages_rel}")
-            body = body.replace(f"({devto_url})", f"(../{pages_rel})")
+            if devto_url:
+                body = body.replace(f"({devto_url})", f"(../{pages_rel})")
         def _rewrite_manifest_file(match: re.Match) -> str:
             target = match.group(1)
             if target.startswith(("http://", "https://", "#", "../")):

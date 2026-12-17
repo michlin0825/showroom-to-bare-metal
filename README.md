@@ -24,7 +24,7 @@ This repository is the companion code & manifest bank for **"Showroom to Bare Me
 | | | | | | |
 | **07** | **Act 1 · Lab A4** | **Sovereign `NVIDIA NeMo Guardrails` & Taiwan PDPA Art. 6** (`TrustyAI` Operator, `G1`–`G8` 24-probe showdown `16.7% -> 94.4%`, `100%` attack recall, `37.1%` lower `p50`, Battle Scars #1 `mountPath` & #2 `verbose=True` `19 -> 0` leaks, `0 MiB` extra GPU) | **✅ LIVE** | [Post #07](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/) | [lab-a4](manifests/lab-a4/) |
 | | | | | | |
-| **08** | **Act 1 · Lab A5** | **Debugging Silent HTTP 200 Failures in Enterprise AI Agents:** `MLflow 3.14` Span Tracing (GA), `LangGraph` `HITL`, bounded `MCP` tools (`FSC-06`, `58.66%` Python math, `TMMLU+ Q05`), & `EvalHub` | Planned | — | Track A (`RHOAI 3.5`) |
+| **08** | **Act 1 · Lab A5** | **Debugging Silent HTTP 200 Failures in Enterprise AI Agents** (`MLflow 3.14` GA Tracing, `LangGraph` `HITL`, bounded `MCP`, `14.3% -> 100.0%`, `23.5%` lower `p50`, `0 MiB` extra GPU) | **✅ LIVE** | [Post #08](https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/) | [lab-a5](manifests/lab-a5/) |
 | | | | | | |
 | **09–13** | **Act 2 · Labs N1–N5** | **NVIDIA Enterprise AI in Production (AWS `g7e` Blackwell):** `TensorRT-LLM` (`BF16`/`FP8`/`NVFP4`) + `NIM` + `GenAI-Perf`, `NeMo Retriever`, `NeMo Agent Toolkit`, `NeMo Guardrails` + `Nemotron Safety 8B`, `Multi-LoRA NIM` Data Flywheel | Planned | — | Track N (`NVIDIA`) |
 | | | | | | |
