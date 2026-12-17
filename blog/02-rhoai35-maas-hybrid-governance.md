@@ -7,18 +7,18 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png
 ---
 
-Serving one unauthenticated model on a local GPU is a great demo, not an enterprise AI platform. The moment multiple teams share that cluster, platform engineers hit four urgent governance problems: stopping noisy-neighbor GPU saturation, enforcing per-tier token budgets, bursting heavy queries to cloud flagships without handing out provider API keys, and surviving upstream cloud model retirements with zero downtime. Here is how we built a multi-tenant, hybrid **Model-as-a-Service (`MaaS`)** gateway on bare-metal **Red Hat OpenShift AI (`RHOAI`) 3.5.6** — unifying a local `8 GB` GPU and an external `120B` cloud model behind one endpoint.
+Serving one unauthenticated model on a local GPU is a great demo, not an enterprise AI platform. The moment multiple teams share that cluster, platform engineers hit four urgent governance problems: stopping noisy-neighbor GPU saturation, enforcing per-tier token budgets, bursting heavy queries to cloud flagships without handing out provider API keys, and surviving upstream cloud model retirements with zero downtime. Here is how we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)** gateway on bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** — unifying a local 8 GB GPU and an external 120B cloud model behind one endpoint.
 
 ---
 
 ## 1. From Single-Model Demo to Multi-Tenant Hybrid Governance
 
-This two-part build (Part 1 covers hybrid MaaS governance here; Part 2 adds EvalHub & concurrency SLAs) adapts Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`) onto our single bare-metal **Minisforum MS-01** (`Single Node OpenShift 4.20.43`, `8 vCPU` Free ESXi cap, `52 GB` RAM, `1× 8 GB NVIDIA RTX A1000 / 50 W`, `platform: none`) running supported **RHOAI 3.5.6 (`eus-3.5`)**.
+This two-part build (Part 1 covers hybrid MaaS governance here; Part 2 adds EvalHub & concurrency SLAs) adapts Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`) onto our single bare-metal **Minisforum MS-01** (Single Node OpenShift 4.20.43, 8 vCPU Free ESXi cap, 52 GB RAM, `1× 8 GB NVIDIA RTX A1000 / 50 W`, `platform: none`) running supported **RHOAI 3.5.6 (`eus-3.5`)**.
 
-To push beyond the single-model cloud workshop, we added an external **`120B` US/NVIDIA NIM** *(NVIDIA Inference Microservices)* **cloud-burst model** behind the **exact same** bare-metal MaaS Gateway as our local `Llama-3.2-3B-Instruct` GPU. That let us prove two real-world governance tiers live:
+To push beyond the single-model cloud workshop, we added an external **120B US/NVIDIA NIM** *(NVIDIA Inference Microservices)* **cloud-burst model** behind the **exact same** bare-metal MaaS Gateway as our local Llama-3.2-3B-Instruct GPU. That let us prove two real-world governance tiers live:
 
-- **`maas-free-subscription` (`sandbox-free`):** Locked strictly to our local `3B` GPU at **`100 tokens / 1 min`**, tripping `HTTP 429` on bursts and `HTTP 403` on unauthorized cloud models.
-- **`maas-gold-subscription` (`prod-ai-gold`):** Unlocks **`20,000 tokens / 1 min`** locally **plus `10,000 tokens / 1 min`** bursting seamlessly to our external `120B` NVIDIA NIM flagship.
+- **`maas-free-subscription` (`sandbox-free`):** Locked strictly to our local 3B GPU at **`100 tokens / 1 min`**, tripping HTTP 429 on bursts and HTTP 403 on unauthorized cloud models.
+- **`maas-gold-subscription` (`prod-ai-gold`):** Unlocks **`20,000 tokens / 1 min`** locally **plus `10,000 tokens / 1 min`** bursting seamlessly to our external 120B NVIDIA NIM flagship.
 
 ![Red Hat OpenShift AI 3.5.6 MaaS Subscriptions view showing Free tier limited to 100 tokens per minute on local llama-32-3b-instruct and Gold tier with 20,000 tokens per minute local plus 10,000 tokens per minute external cloud burst](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01-maas-governance-hero.png)
 
@@ -32,11 +32,11 @@ _Figure 1: Live Red Hat OpenShift AI 3.5.6 **`Subscriptions`** view — isolatin
 
 Classic OpenShift **`Route`** objects are fantastic for TLS termination and simple host/path forwarding. AI governance, however, needs to inspect JSON request bodies (`{"model": "..."}`), count **streaming LLM tokens** inside response payloads, and inject cluster-side cloud API keys mid-flight — tasks classic Routes were never built to do.
 
-That is why RHOAI `3.5` adopts the Kubernetes **Gateway API** (`Gateway` + `HTTPRoute`) powered by Envoy and Istio. Platform admins own one shared `Gateway` in `openshift-ingress`, while individual models attach via `HTTPRoute`s. On bare-metal `platform: none` (no AWS NLB or MetalLB), a standard OpenShift **`reencrypt` `Route`** *(which decrypts TLS at the router and re-encrypts traffic to the backend Service)* simply serves as the cluster front door into Envoy.
+That is why RHOAI 3.5 adopts the Kubernetes **Gateway API** (`Gateway` + `HTTPRoute`) powered by Envoy and Istio. Platform admins own one shared `Gateway` in `openshift-ingress`, while individual models attach via `HTTPRoute`s. On bare-metal `platform: none` (no AWS NLB or MetalLB), a standard OpenShift **`reencrypt` `Route`** *(which decrypts TLS at the router and re-encrypts traffic to the backend Service)* simply serves as the cluster front door into Envoy.
 
 ![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=4)
 
-_Figure 2: End-to-end Lab A2 hybrid architecture on bare-metal OpenShift 4.20.43 SNO — one governed `maas-default-gateway` fronted by an OpenShift `reencrypt` Route enforces `Authorino`, `Limitador`, and `IPP` policies across both local `RTX A1000` (`3B`) and external NVIDIA NIM (`120B`)._
+_Figure 2: End-to-end Lab A2 hybrid architecture on bare-metal OpenShift 4.20.43 SNO — one governed `maas-default-gateway` fronted by an OpenShift `reencrypt` Route enforces Authorino, Limitador, and IPP policies across both local RTX A1000 (3B) and external NVIDIA NIM (120B)._
 
 Each component in our lean 5-module `DataScienceCluster` plays one clear role in a request's journey:
 
@@ -44,35 +44,35 @@ Each component in our lean 5-module `DataScienceCluster` plays one clear role in
 | :--- | :--- | :--- |
 | **`maas-default-gateway`** | Shared Envoy/Istio front door at `https://maas.apps.ai.lab.local`. Every tenant calls this single URL for both local GPUs and cloud-burst models. | `openshift-ingress` (`PROGRAMMED = True`) |
 | | | |
-| **`Authorino`** *(Red Hat Connectivity Link `RHCL` / Kuadrant)* | **The Bouncer.** Validates every Bearer API key (`sk-oai-...`), resolves the tenant's tier (`Free` vs. `Gold`), and blocks unauthorized models with **`HTTP 403`**. | `kuadrant-system` (tuned `25m` CPU) |
+| **Authorino** *(Red Hat Connectivity Link RHCL / Kuadrant)* | **The Bouncer.** Validates every Bearer API key (`sk-oai-...`), resolves the tenant's tier (Free vs. Gold), and blocks unauthorized models with **HTTP 403**. | `kuadrant-system` (tuned 25m CPU) |
 | | | |
-| **`Limitador`** *(`RHCL` / Kuadrant)* | **The Token Meter.** Reads real prompt and completion token counts from every call and trips **`HTTP 429`** once a tenant exhausts its per-minute bucket. | `kuadrant-system` (tuned `50m` CPU) |
+| **Limitador** *(RHCL / Kuadrant)* | **The Token Meter.** Reads real prompt and completion token counts from every call and trips **HTTP 429** once a tenant exhausts its per-minute bucket. | `kuadrant-system` (tuned 50m CPU) |
 | | | |
 | **`TelemetryPolicy`** | **The FinOps Meter.** Labels Prometheus metrics with `cost_center` (`sandbox-free` vs. `prod-ai-gold`), `subscription`, `model`, and `user` for chargeback. | `openshift-ingress` |
 | | | |
-| **`IPP` (`payload-processing`)** *(Inference Payload Processing)* | **The Cloud-Burst Translator.** Inspects `"model"` in the JSON body, resolves `ExternalModel` targets, and injects the cluster-side NVIDIA NIM API key on egress. | `openshift-ingress` (`apikey-injection`) |
+| **IPP (`payload-processing`)** *(Inference Payload Processing)* | **The Cloud-Burst Translator.** Inspects `"model"` in the JSON body, resolves `ExternalModel` targets, and injects the cluster-side NVIDIA NIM API key on egress. | `openshift-ingress` (`apikey-injection`) |
 | | | |
-| **`PostgreSQL 16`** *(LVMS)* | **Shared Control-Plane DB.** One lean `5 Gi` NVMe-backed pod hosts both `maas` (API key hashes, subscriptions) and `evalhub` (Part 2 evaluation jobs). | `redhat-ods-applications` (`25m` CPU) |
+| **PostgreSQL 16** *(LVMS)* | **Shared Control-Plane DB.** One lean 5 Gi NVMe-backed pod hosts both `maas` (API key hashes, subscriptions) and `evalhub` (Part 2 evaluation jobs). | `redhat-ods-applications` (25m CPU) |
 
-> 💡 **Key Takeaway:** We found it easiest to picture the request flow as a straight pipeline: **Route (front door) -> Gateway (Envoy) -> Authorino (`403` check) -> Limitador (`429` token meter) -> IPP (cloud key injection) -> Local vLLM or External Cloud API**.
+> 💡 **Key Takeaway:** We found it easiest to picture the request flow as a straight pipeline: **Route (front door) -> Gateway (Envoy) -> Authorino (403 check) -> Limitador (429 token meter) -> IPP (cloud key injection) -> Local vLLM or External Cloud API**.
 
 ---
 
-## 3. Inspecting Live APIs First: Catching `3.6-ea` vs. `3.5.6` Schema Drift
+## 3. Inspecting Live APIs First: Catching `3.6-ea` vs. 3.5.6 Schema Drift
 
-The upstream workshop repository targets early-access **`RHOAI 3.6.0-ea.2`**, whereas our cluster runs production-supported **`RHOAI 3.5.6 (eus-3.5)`**. Checking `oc explain` against the live cluster before applying manifests caught five critical API differences immediately:
+The upstream workshop repository targets early-access **RHOAI 3.6.0-ea.2**, whereas our cluster runs production-supported **RHOAI 3.5.6 (eus-3.5)**. Checking `oc explain` against the live cluster before applying manifests caught five critical API differences immediately:
 
-| Layer | Upstream Workshop (`3.6.0-ea.2`) | Live `RHOAI 3.5.6` (`eus-3.5`) Reality |
+| Layer | Upstream Workshop (`3.6.0-ea.2`) | Live RHOAI 3.5.6 (`eus-3.5`) Reality |
 | :--- | :--- | :--- |
 | **Enable MaaS in DSC v2** | `kserve.modelsAsService` (legacy) | **Deprecated.** CEL validation blocks enabling it; use **`spec.components.aigateway.modelsAsAService.managementState: Managed`**. |
 | | | |
-| **LLM Serving CRD** | `LLMInferenceService v1alpha1` | **`serving.kserve.io/v1alpha2`**; pass custom vLLM flags via env **`VLLM_ADDITIONAL_ARGS`**. |
+| **LLM Serving CRD** | LLMInferenceService v1alpha1 | **`serving.kserve.io/v1alpha2`**; pass custom vLLM flags via env **`VLLM_ADDITIONAL_ARGS`**. |
 | | | |
 | **ExternalModel API** | `maas.opendatahub.io/v1alpha1` | Accepted and auto-reconciled into **`inference.opendatahub.io/v1alpha1`** (`ExternalModel` + `ExternalProvider`) read by `payload-processing`. |
 | | | |
 | **MaaSModelRef Targets** | Local KServe only in basic labs | `spec.modelRef.kind` accepts **`LLMInferenceService`** and **`ExternalModel`** natively. |
 | | | |
-| **API Key Expiry UI** | Docs mention `1–365 days` | Live RHOAI `3.5.6` UI enforces **`1–90 days`** (we issued `30`-day keys). |
+| **API Key Expiry UI** | Docs mention 1–365 days | Live RHOAI 3.5.6 UI enforces **1–90 days** (we issued 30-day keys). |
 
 ```bash
 oc explain datasciencecluster.spec.components.aigateway | head -n 18
@@ -84,12 +84,12 @@ oc api-resources | grep -iE "maas|externalmodel|llminfer"
 
 ---
 
-## 4. Surviving Bare-Metal Physics: `8 vCPU` Budgets & `platform: none` Gateways
+## 4. Surviving Bare-Metal Physics: 8 vCPU Budgets & `platform: none` Gateways
 
-Enabling OpenShift AI, Kuadrant, MaaS, EvalHub, and MLflow on an `8 vCPU` Free ESXi SNO host (`7,500m` allocatable) immediately pushed CPU requests past `95%` and stalled new pods. Staying 100% declarative, we reclaimed over **`1.1 vCPU`** cleanly:
-- Kept our `DataScienceCluster v2` (`01-rhoai-dsc.yaml`) lean with only 5 active modules (`aigateway.modelsAsAService`, `dashboard`, `kserve`, `mlflowoperator`, and `trustyai`).
-- Tuned idle operator controllers in `00-operators.yaml` (`Subscription.spec.config.resources`) to `25m–50m` (`+725m` reclaimed).
-- Patched `Limitador` to `50m` (`+200m`), dropped a redundant second Gateway (`+100m`), and set PostgreSQL and MLflow to `25m` (`+100m`).
+Enabling OpenShift AI, Kuadrant, MaaS, EvalHub, and MLflow on an 8 vCPU Free ESXi SNO host (7,500m allocatable) immediately pushed CPU requests past 95% and stalled new pods. Staying 100% declarative, we reclaimed over **1.1 vCPU** cleanly:
+- Kept our DataScienceCluster v2 (`01-rhoai-dsc.yaml`) lean with only 5 active modules (`aigateway.modelsAsAService`, `dashboard`, `kserve`, `mlflowoperator`, and `trustyai`).
+- Tuned idle operator controllers in `00-operators.yaml` (`Subscription.spec.config.resources`) to `25m–50m` (+725m reclaimed).
+- Patched Limitador to 50m (+200m), dropped a redundant second Gateway (+100m), and set PostgreSQL and MLflow to 25m (+100m).
 
 ```bash
 KNS=kuadrant-system
@@ -113,7 +113,7 @@ curl -sk https://maas.apps.ai.lab.local/maas-api/health; echo
 
 ## 5. Wiring Hybrid Subscriptions & Scoped Tenant API Keys
 
-With the gateway healthy, we deployed both backends in `sr-a2-evalhub-maas` — our local `Llama-3.2-3B-Instruct` (`v1alpha2` with `8 GB` vLLM args and `HF_HOME=/tmp/hf_home` for `restricted-v2` SCC) plus our external NVIDIA NIM target — and defined two declarative `MaaSSubscription` CRs in `models-as-a-service`:
+With the gateway healthy, we deployed both backends in `sr-a2-evalhub-maas` — our local Llama-3.2-3B-Instruct (`v1alpha2` with 8 GB vLLM args and `HF_HOME=/tmp/hf_home` for `restricted-v2` SCC) plus our external NVIDIA NIM target — and defined two declarative `MaaSSubscription` CRs in `models-as-a-service`:
 
 ```yaml
 apiVersion: maas.opendatahub.io/v1alpha1
@@ -138,7 +138,7 @@ spec:
 
 ![Red Hat OpenShift AI 3.5.6 MaaS Governance admin dashboard showing maas-free-subscription Ready at priority 0 with 1 model and maas-gold-subscription Ready at priority 10 with 2 models](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01b-maas-governance-admin.png)
 
-_Figure 3: Admin **`MaaS governance`** console confirming both `MaaSSubscription` CRs reconciled (`Ready`), with `maas-free-subscription` at priority `0` (`1` model) and `maas-gold-subscription` at priority `10` (`2` models)._
+_Figure 3: Admin **MaaS governance** console confirming both `MaaSSubscription` CRs reconciled (`Ready`), with `maas-free-subscription` at priority 0 (1 model) and `maas-gold-subscription` at priority 10 (2 models)._
 
 We then generated two 30-day scoped API keys in **Gen AI studio -> API keys** (stored outside Git with `chmod 600` and never echoed to terminal logs):
 
@@ -152,7 +152,7 @@ _Figure 4: **`Gen AI studio -> API keys`** listing both active tenant keys (`ten
 
 ## 6. Two Real-World Cloud-Burst Surprises (Secret Filtering & Live Model Retirement)
 
-When we sent our first Gold-tier request toward the external NVIDIA NIM backend, `Authorino` passed it, `Limitador` passed it, and `ExternalProvider` reported `Ready` — yet the call failed with:
+When we sent our first Gold-tier request toward the external NVIDIA NIM backend, Authorino passed it, Limitador passed it, and `ExternalProvider` reported `Ready` — yet the call failed with:
 
 ```text
 inference error: Internal - authType 'apikey' credentials not found
@@ -172,33 +172,33 @@ The instant that label landed, `payload-processing` picked up the credential wit
 {"status":410,"title":"Gone","detail":"The model 'meta/llama-3.3-70b-instruct' has reached its end of life on 2026-08-26T09:00:00Z and is no longer available."}
 ```
 
-If 30 internal apps had hardcoded NVIDIA's URL and model ID directly, every one of them would have stayed broken until 30 teams redeployed. Because our clients talked solely to `maas.apps.ai.lab.local`, we queried NVIDIA NIM's live catalog for a **US/non-PRC flagship** (`nvidia/nemotron-3.5-super-vl-120b-a12b` — `120B` total / `12B` active), updated **one single line** (`spec.targetModel`) in `07-external-nim-and-maas-tiers.yaml`, and ran `oc apply`. Four seconds later, traffic returned **`HTTP 200 OK`** with zero client changes.
+If 30 internal apps had hardcoded NVIDIA's URL and model ID directly, every one of them would have stayed broken until 30 teams redeployed. Because our clients talked solely to `maas.apps.ai.lab.local`, we queried NVIDIA NIM's live catalog for a **US/non-PRC flagship** (`nvidia/nemotron-3.5-super-vl-120b-a12b` — 120B total / 12B active), updated **one single line** (`spec.targetModel`) in `07-external-nim-and-maas-tiers.yaml`, and ran `oc apply`. Four seconds later, traffic returned **HTTP 200 OK** with zero client changes.
 
-> 💡 **Key Takeaway:** Decoupling internal client model aliases (`ExternalModel/metadata.name`) from upstream provider IDs (`spec.targetModel`) turned an unexpected cloud End-of-Life (`HTTP 410`) into a 5-second declarative fix.
+> 💡 **Key Takeaway:** Decoupling internal client model aliases (`ExternalModel/metadata.name`) from upstream provider IDs (`spec.targetModel`) turned an unexpected cloud End-of-Life (HTTP 410) into a 5-second declarative fix.
 
 ---
 
-## 7. Live Enforcement Proof: `429` Containment, `403` Isolation, & Hybrid `200` Continuity
+## 7. Live Enforcement Proof: 429 Containment, 403 Isolation, & Hybrid 200 Continuity
 
-Running our enforcement suite against `https://maas.apps.ai.lab.local/v1/chat/completions` proved noisy-neighbor containment and uninterrupted Gold-tier hybrid failover side-by-side on the exact same `8 GB` node:
+Running our enforcement suite against `https://maas.apps.ai.lab.local/v1/chat/completions` proved noisy-neighbor containment and uninterrupted Gold-tier hybrid failover side-by-side on the exact same 8 GB node:
 
 ![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=2)
 
-_Figure 5: Live enforcement output — Free tier exhausts its `100 tok/1m` bucket on Call #1 (`106` tokens), trips **`HTTP 429`** on Call #2, and receives **`HTTP 403`** on the external model; one second later on the same GPU, Gold tier receives **`HTTP 200`** locally **and** bursts cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`._
+_Figure 5: Live enforcement output — Free tier exhausts its 100 tok/1m bucket on Call #1 (106 tokens), trips **HTTP 429** on Call #2, and receives **HTTP 403** on the external model; one second later on the same GPU, Gold tier receives **HTTP 200** locally **and** bursts cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`._
 
 | Test Case (`maas.apps.ai.lab.local`) | Key Tier | Target Model | Expected | Live Result | Enforcer |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **1. Free Call #1 (within quota)** | `FREE` | Local `3B` (`RTX A1000`) | `200` | **`HTTP 200`** (`106` tok) | `Authorino` + `vLLM` |
+| **1. Free Call #1 (within quota)** | FREE | Local 3B (RTX A1000) | 200 | **HTTP 200** (106 tok) | Authorino + vLLM |
 | | | | | | |
-| **2. Free Call #2 (`+1s`, over `100 tok/1m`)** | `FREE` | Local `3B` (`RTX A1000`) | `429` | **`HTTP 429`** (`Too Many Requests`) | **`Limitador`** |
+| **2. Free Call #2 (+1s, over 100 tok/1m)** | FREE | Local 3B (RTX A1000) | 429 | **HTTP 429** (Too Many Requests) | **Limitador** |
 | | | | | | |
-| **3. Free -> Unauthorized Cloud Model** | `FREE` | External `120B` (NIM) | `403` | **`HTTP 403`** (model not in sub) | **`Authorino`** |
+| **3. Free -> Unauthorized Cloud Model** | FREE | External 120B (NIM) | 403 | **HTTP 403** (model not in sub) | **Authorino** |
 | | | | | | |
-| **4. Forged / Invalid Key** | `BAD` | Any Model | `403` | **`HTTP 403`** | **`Authorino`** |
+| **4. Forged / Invalid Key** | `BAD` | Any Model | 403 | **HTTP 403** | **Authorino** |
 | | | | | | |
-| **5. Gold -> Local `3B` (`+1s` after Free `429`)** | `GOLD` | Local `3B` (`RTX A1000`) | `200` | **`HTTP 200`** (`106` tok, uninterrupted) | Isolated `20k/1m` bucket |
+| **5. Gold -> Local 3B (+1s after Free 429)** | GOLD | Local 3B (RTX A1000) | 200 | **HTTP 200** (106 tok, uninterrupted) | Isolated `20k/1m` bucket |
 | | | | | | |
-| **6. Gold -> External Cloud Burst (`120B`)** | `GOLD` | External `120B` (NIM) | `200` | **`HTTP 200`** (post-`410` hot-swap) | **`IPP apikey-injection`** |
+| **6. Gold -> External Cloud Burst (120B)** | GOLD | External 120B (NIM) | 200 | **HTTP 200** (post-410 hot-swap) | **IPP apikey-injection** |
 
 > 💡 **Key Takeaway:** Enforcing quotas and model catalogs at the Envoy edge stopped noisy-neighbor saturation and unauthorized cloud spend before a single extra GPU cycle or cloud cent was burned.
 
@@ -208,11 +208,11 @@ _Figure 5: Live enforcement output — Free tier exhausts its `100 tok/1m` bucke
 
 Our hybrid MaaS gateway now governs every token cleanly — which opens the next critical question before shipping to production: **how do we prove our models are actually accurate on local languages and fast enough under concurrent load?**
 
-In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug `EvalHub v1` and `MLflow 3.14` straight into this governed gateway, pit our local `3B` model (on the `8 GB` GPU) against the 40× larger `120B` cloud model on Taiwan `TMMLU+` law, and push our 50 W RTX A1000 to `520.5 tok/s` to find its exact interactive SLA ceiling.
+In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug EvalHub v1 and MLflow 3.14 straight into this governed gateway, pit our local 3B model (on the 8 GB GPU) against the 40× larger 120B cloud model on Taiwan TMMLU+ law, and push our 50 W RTX A1000 to 520.5 tok/s to find its exact interactive SLA ceiling.
 
 How is your team handling model-level rate limiting and cloud-provider API key rotation today — at the application layer or at an API gateway? Curious to hear what has worked well in production.
 
 **Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — EvalHub, Taiwan TMMLU+, & Concurrency SLAs ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
 
 ### Reproducible Code & Manifests
-All modular, zero-`sed`, secret-free YAML manifests (`00`–`07`), EvalHub JSON payloads (`08`–`11`), and enforcement scripts live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
+All modular, zero-`sed`, secret-free YAML manifests (00–07), EvalHub JSON payloads (08–11), and enforcement scripts live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
