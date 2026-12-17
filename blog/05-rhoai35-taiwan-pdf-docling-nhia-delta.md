@@ -15,7 +15,9 @@ Most RAG tutorials look effortless because the author hand-extracts two clean pa
 
 Building directly on the 100% Non-PRC `KFP v2` + `Milvus 2.5.27` ingestion plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), we ingested our full 293-page Taiwan filing corpus: **TSMC (`2330`, 92p)**, **Cathay FHC (`2882`, 82p, plus a 1p 200-DPI 0-byte CPA scan)**, and **Taiwan NHIA *(National Health Insurance Administration)* Chapter 9 (`第9節 抗癌瘤藥物`, 109p, plus 9p Dec 2026 live amendment bulletins)**.
 
-Working through real filings from raw PDFs all the way to `8 GB` GPU answers revealed **10 distinct enterprise hurdles (`C1`–`C10`)**. Before zooming into **Plane 1's five document-engineering challenges (`C1`–`C4` and `C7`)** below — with **Plane 2's retrieval and GPU physics (`C5`–`C6`, `C8`–`C10`)** following in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) — this cue card maps every hurdle to its exact solution:
+Working through real filings from raw PDFs all the way to `8 GB` GPU answers revealed **10 distinct enterprise hurdles (`C1`–`C10`)** spanning two architectural planes: **Plane 1 (Offline Ingestion)**, which parses, chunks, and indexes raw PDFs, and **Plane 2 (Online Retrieval & Inference)**, which searches and answers live user queries under tight latency and VRAM budgets.
+
+Before zooming into our **five ingestion-led document-engineering challenges (`C1`–`C4` and `C7`, with `C2`'s companion lookup completed in Plane 2)** below — with **Plane 2's retrieval and GPU physics (`C5`–`C6`, `C8`–`C10`)** following in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) — this cue card maps every hurdle to its exact solution:
 
 | ID | Taiwan Enterprise RAG Challenge | Primary Plane | Exact Technique Used in Lab A3 | Where Covered |
 | :-: | :--- | :---: | :--- | :---: |
@@ -25,7 +27,7 @@ Working through real filings from raw PDFs all the way to `8 GB` GPU answers rev
 | | | | | |
 | **C3** | **0-Byte Scanned CPA Audit Reports (`會計師查核報告`)** | Plane 1 | `download_and_triage` (`embedded_text < 40`) -> `Docling` + `Tesseract 5` (`chi_tra+eng`) | **Part 2 (§4)** |
 | | | | | |
-| **C4** | **Deeply Nested NHIA Clinical Rules & Adjacent-Drug Bleed** | Plane 1 + 2 | Clause-aware NHIA regex chunking (`^\d+\.\d+(?:\.\d+)?\.`) + contextual `clause_id` header | **Part 2 (§5)** |
+| **C4** | **Deeply Nested NHIA Clinical Rules & Adjacent-Drug Bleed** | Plane 1 | Clause-aware NHIA regex chunking (`^\d+\.\d+(?:\.\d+)?\.`) + contextual `clause_id` header | **Part 2 (§5)** |
 | | | | | |
 | **C5** | **CJK Word Segmentation & Exact Codes (`41000`, `BC27269100`, `9.67`)** | Plane 2 | `Milvus 2.5` native Unicode `ICU` BM25 + `IBM Granite 278M` Dense + `RRFRanker` | **Part 3 (Post #06)** |
 | | | | | |
@@ -37,7 +39,7 @@ Working through real filings from raw PDFs all the way to `8 GB` GPU answers rev
 | | | | | |
 | **C9** | **`8 GB` VRAM `2048`-Token Crash & Latency Waterfall** | Plane 2 | `Precision top_3` (`1,411.5` avg tok) + `vLLM --enable-prefix-caching` (`4.80×` TTFT) + CPU rerank cut (`-59.7%`) | **Part 3 (Post #06)** |
 | | | | | |
-| **C10** | **10-Digit Multi-Row Financial Arithmetic (`3B` Boundary)** | Plane 2 / Lab A5 | Honest boundary (`3B` `58.73%` vs. exact `58.66%`, `+7 bps`) -> Agentic Tool Calling in Lab A5 | **Part 3 (Post #06)** |
+| **C10** | **10-Digit Multi-Row Financial Arithmetic (`3B` Boundary)** | Plane 2 (→ Agentic Tool) | Honest boundary (`3B` `58.73%` vs. exact `58.66%`, `+7 bps`) -> deterministic `MCP` tool in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp) | **Part 3 (Post #06)** |
 
 ---
 

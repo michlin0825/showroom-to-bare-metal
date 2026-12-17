@@ -25,7 +25,7 @@ That leaves regulated Taiwan teams squeezed between two real walls:
 
 ## 2. The Sovereign Ingestion Blueprint (`Plane 1`)
 
-Conceptually, enterprise RAG separates into two distinct planes: **Plane 1 (Ingestion)** turns messy raw PDFs into clean, versioned searchable chunks whenever a new filing lands, while **Plane 2 (Retrieval & Inference)** answers live user questions with strict latency and VRAM budgets.
+Conceptually, enterprise RAG separates into two distinct planes: **Plane 1 (Offline Ingestion)** turns messy raw PDFs into clean, versioned searchable chunks whenever a new filing lands, while **Plane 2 (Online Retrieval & Inference)** answers live user questions with strict latency and VRAM budgets.
 
 Here in **Part 1**, we build the complete **Plane 1** platform — adapting Red Hat Summit 2026's English RAG workshop (`rhpds/intelligent-apps-python-rag-showroom` + `lb1768-intelligent-apps-rag-automation`) into a 100% Non-PRC `zh-TW` stack on bare-metal OpenShift `4.20` + RHOAI `3.5.6`. Two core OpenShift AI engines anchor this plane:
 - **`KFP v2`** *(Kubeflow Pipelines / Data Science Pipelines)*: OpenShift AI's Kubernetes-native batch orchestrator that runs multi-step PDF parsing, OCR, and embedding jobs in isolated ephemeral pods.

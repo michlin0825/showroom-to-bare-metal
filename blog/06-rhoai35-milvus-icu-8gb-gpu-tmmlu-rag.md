@@ -13,7 +13,7 @@ Can disciplined data engineering on a tiny `$3K` **8 GB GPU (`3B` model)** outpe
 
 ## 1. Plane 2 Architecture: Zero Margin for Sloppy Retrieval on `8 GB` VRAM
 
-Across [Part 1](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) and [Part 2](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402), we turned **293 untouched real Taiwan PDF pages + 617 official Ministry of Justice (`MOJ`) statutory articles** into clean, versioned UTF-8 chunks inside `Milvus 2.5.27`.
+Across **Plane 1 (Offline Ingestion)** in [Part 1](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) and [Part 2](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402), we turned **293 untouched real Taiwan PDF pages + 617 official Ministry of Justice (`MOJ`) statutory articles** into clean, versioned UTF-8 chunks inside `Milvus 2.5.27`.
 
 Now in **Plane 2 (Online Retrieval & Inference)**, we collide with `8 GB` GPU physics. Because `Llama-3.2-3B-Instruct` and its KV cache (`--max-model-len=2048`) already occupy `7,475 / 8,188 MiB`, every single prompt token and CPU millisecond has to earn its keep:
 
