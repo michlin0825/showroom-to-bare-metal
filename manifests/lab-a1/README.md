@@ -2,7 +2,7 @@
 
 Modular, declarative, zero-`sed` manifests deploying **RHOAI 3.5.6 (`eus-3.5`)**, **Llama-3.2-3B-Instruct** (OCI ModelCar + `vLLM v0.24.0`), **Gen AI Playground (`OGX` + `pgvector 0.8.7`)**, **MCP Server Registry**, and an **`llm-d` / RHCL Gateway API** (`ClusterIP` + passthrough `Route` for `platform: none` bare metal).
 
-- **Full Deep-Dive Article (Live on Dev.to):** [Running Red Hat OpenShift AI 3.5 on an 8 GB GPU & Free ESXi 8: 6 Production Battle Scars Cloud Sandboxes Hide](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) ([Markdown source](../../blog/01-rhoai35-rtx-a1000-battle-scars.md))
+- **Full Deep-Dive Article (Live on Dev.to):** [Running Red Hat OpenShift AI 3.5 on an 8 GB GPU: 6 Production Battle Scars Cloud Sandboxes Hide](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) ([Markdown source](../../blog/01-rhoai35-rtx-a1000-battle-scars.md))
 - **Live Verified Telemetry (`NVIDIA RTX A1000 8GB`, OCP `4.20` SNO):**
   - Playground throughput: **`70 tok/s`** · **`TTFT: 117ms`** (`102` tokens in `1.46s`; `50–70 tok/s` across runs)
   - VRAM & thermals: **`7471 / 8188 MiB`** (`91.2%`) · **`58°C`** (`30%` fan)

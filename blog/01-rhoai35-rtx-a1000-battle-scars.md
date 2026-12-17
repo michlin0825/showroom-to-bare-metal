@@ -1,10 +1,10 @@
 ---
-title: "Running Red Hat OpenShift AI 3.5 on an 8 GB GPU & Free ESXi 8: 6 Production Battle Scars Cloud Sandboxes Hide"
+title: "Running Red Hat OpenShift AI 3.5 on an 8 GB GPU: 6 Production Battle Scars Cloud Sandboxes Hide"
 published: true
 description: "Llama-3.2-3B at 70 tok/s (117ms TTFT) with OGX Playground & llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, & RHOAI 3.5.6 fixes."
 tags: openshift, ai, kubernetes, homelab
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=2
 ---
 
 Cloud AI workshops almost always run on roomy 24 GB GPUs, dozens of vCPUs, and automatic cloud load balancers — hiding the exact sizing and ingress traps that bite real on-premises clusters. We rebuilt Red Hat's flagship OpenShift AI 3.5 workshop on a single bare-metal **Minisforum MS-01** capped at **8 vCPUs**, **8 GB of VRAM**, and **zero cloud load balancer**. Once we respected the hardware physics and resolved six real platform surprises, `Llama-3.2-3B-Instruct` flew at **70 tokens/sec** with **117 ms Time-to-First-Token (`TTFT`)**.
