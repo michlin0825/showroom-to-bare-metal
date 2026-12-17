@@ -4,67 +4,62 @@ published: true
 description: "Llama-3.2-3B at 70 tok/s (117ms TTFT) with OGX Playground & llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, & RHOAI 3.5.6 fixes."
 tags: openshift, ai, kubernetes, homelab
 series: "Showroom to Bare Metal"
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png
 ---
 
-_How I got Llama-3.2-3B hitting **70 tok/s (117ms TTFT)** with RHOAI 3.5.6 Gen AI Playground, MCP server discovery, and a bare-metal `llm-d` Gateway on a Minisforum MS-01 — including exact KV-cache math, `8 vCPU` OLM survival tuning, and undocumented RHOAI 3.5.6 pitfalls._
+Cloud AI workshops almost always run on roomy 24 GB GPUs, dozens of vCPUs, and automatic cloud load balancers — hiding the exact sizing and ingress traps that bite real on-premises clusters. We rebuilt Red Hat's flagship OpenShift AI 3.5 workshop on a single bare-metal **Minisforum MS-01** capped at **8 vCPUs**, **8 GB of VRAM**, and **zero cloud load balancer**. Once we respected the hardware physics and resolved six real platform surprises, `Llama-3.2-3B-Instruct` flew at **70 tokens/sec** with **117 ms Time-to-First-Token (`TTFT`)**.
 
 ---
 
-## 1. The Hook & 30-Second Proof
+## 1. Why Take a Cloud AI Workshop to Bare Metal?
 
-### The Base Lab & Why Take It to Bare Metal
-This post is built directly on Red Hat's official flagship RHOAI 3.x workshop, **[`rhpds/redhat-openshift-ai-3-showroom`](https://github.com/rhpds/redhat-openshift-ai-3-showroom)**. The original Showroom lab is designed to showcase Red Hat OpenShift AI 3.x's end-to-end Gen AI story in one flow:
-* Serving an LLM (`Llama-3.2-3B-Instruct`) from an **OCI ModelCar** on **vLLM** using `HardwareProfile`s and KServe `RawDeployment`,
-* Interacting with it inside the new **Gen AI Studio Playground** wired to **Model Context Protocol (MCP)** tool servers, and
-* Building the Kubernetes **Gateway API** inference layer (`llm-d` + Red Hat Connectivity Link) for shared Model-as-a-Service.
+Our starting point was Red Hat's official OpenShift AI 3.x showcase (`rhpds/redhat-openshift-ai-3-showroom`). In Red Hat's hosted AWS sandbox (`g5.2xlarge` with a 24 GB NVIDIA A10G), that lab demonstrates three modern pillars effortlessly:
 
-In Red Hat's hosted cloud sandbox, that workshop runs on an AWS `g5.2xlarge` with a 24 GB NVIDIA A10G, plenty of vCPUs, and automatic cloud LoadBalancers — so everything looks effortless. **Why rebuild it on bare metal?** Because real enterprise edge, factory-floor, and regulated on-prem OpenShift clusters rarely look like a clean cloud sandbox. Stripping away the cloud safety net — running that **exact same RHOAI 3.5.6 stack** on an **8 GB NVIDIA RTX A1000**, an **8 vCPU Free ESXi 8 cap**, and **`platform: none`** with no cloud LoadBalancer — immediately surfaces every hidden sizing, CRD, and ingress assumption before a customer production rollout does.
+- Serving an LLM from an **OCI ModelCar** *(a container image that packages model weights directly inside an enterprise registry)* on **vLLM** *(a high-throughput GPU inference engine)* via KServe `RawDeployment`.
+- Chatting with the model inside RHOAI's **Gen AI Studio Playground**, connected to external tools over **MCP** *(Model Context Protocol, an open standard for LLM tool integration)*.
+- Exposing models through the Kubernetes **Gateway API** (`llm-d` + Red Hat Connectivity Link) to prepare for multi-tenant Model-as-a-Service.
 
-And once you respect the physics, an 8 GB edge GPU flies:
+Real enterprise edge, factory-floor, and regulated on-premises OpenShift clusters rarely resemble a generous cloud sandbox. Stripping away the cloud safety net — moving that exact **RHOAI 3.5.6** stack onto an **8 GB NVIDIA RTX A1000**, an **8 vCPU Free ESXi 8 cap**, and **`platform: none`** *(bare-metal OpenShift with no cloud load-balancer controller)* — immediately surfaced every hidden memory, scheduling, and routing assumption before it could hit a customer rollout.
+
+Once we worked through those constraints, a 50-watt workstation GPU delivered surprisingly snappy interactive chat:
 
 ![RHOAI 3.5.6 Gen AI Playground running Llama-3.2-3B-Instruct at 70 tokens per second and 117ms TTFT on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/01-playground-50tps-hero.png)
 
-_Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving `Llama-3.2-3B-Instruct` at **70 T/s**, **117ms TTFT**, and **1.46s total** on an 8 GB RTX A1000 — notice `Settings -> Model` exposes only `Temperature` and `Streaming` (no `Max tokens` slider, which causes Battle Scar #4 below)._
+_Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving `Llama-3.2-3B-Instruct` at **70 T/s**, **117 ms TTFT**, and **1.46 s total** on an 8 GB RTX A1000 — notice `Settings -> Model` exposes only `Temperature` and `Streaming`, with no `Max tokens` slider._
 
-### What You'll Learn in 8 Minutes
-* **Exact GQA KV-cache math (`112 KiB/token`)** so you can size `--max-model-len` on any GPU without guessing or hitting CUDA OOM.
-* **The `8 vCPU` OLM survival blueprint** to reclaim **`+3.6 vCPU`** on Single Node OpenShift (SNO) without hacking operator deployments.
-* **Two undocumented RHOAI 3.5.6 traps:** why the Playground UI throws `HTTP 500` without `TrustyAI` CRDs (even when direct API calls work), and how to patch `OGXServer` `VLLM_MAX_TOKENS_1` when the UI lacks a slider.
-* **The bare-metal `platform: none` Gateway API fix:** turning a stuck `LoadBalancer <pending>` `llm-d` Gateway into `PROGRAMMED = True` using `spec.infrastructure.parametersRef` (`ClusterIP`) + a passthrough OpenShift `Route`.
-
-> 💡 **Key Takeaway:** Constrained bare-metal homelabs don't just save cloud bills — they force you to master the exact vLLM memory math, Kubernetes scheduling budgets, and Gateway API mechanics that break in real on-prem enterprise deployments.
+> 💡 **Key Takeaway:** Constrained bare-metal labs do more than save cloud bills — they helped us master the exact vLLM memory math, Kubernetes scheduling budgets, and Gateway API mechanics that show up in real on-premises deployments.
 
 ---
 
-## 2. The Setup: Cloud Sandbox vs. Constrained Bare Metal
+## 2. The Hardware Gap: Cloud Sandbox vs. Single-Node Bare Metal
 
-My testbed is a single **Minisforum MS-01** running **ESXi 8.0 U3e Free** with PCIe DirectPath passthrough handing a low-profile **NVIDIA RTX A1000 (8 GB / 50W)** directly to an **OpenShift 4.20 Single Node OpenShift (`v1.33.13`)** VM.
+Our testbed is a single **Minisforum MS-01** running **ESXi 8.0 U3e Free**. PCIe DirectPath passthrough hands a low-profile **NVIDIA RTX A1000 (8 GB / 50 W)** directly to an **OpenShift 4.20 Single Node OpenShift (`SNO`)** VM running Kubernetes `v1.33.13`.
 
 ![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png)
 
 _Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both the `data-science-gateway` (OGX Playground + TrustyAI CRD + MCP) and the bare-metal `ClusterIP` `llm-d` Gateway path down to PCIe DirectPath RTX A1000._
 
-Here is the exact hardware gap between Red Hat's upstream `redhat-openshift-ai-3-showroom` sandbox and my bare-metal SNO box:
+Comparing the upstream cloud sandbox against our bare-metal node immediately explains why unmodified workshop manifests fail:
 
-| Constraint | Upstream Cloud Showroom | My Bare-Metal MS-01 SNO | Engineering Impact |
+| Constraint | Upstream Cloud Showroom | Our Bare-Metal MS-01 SNO | Engineering Impact |
 | :--- | :--- | :--- | :--- |
-| **GPU VRAM** | `24 GB` NVIDIA A10G (AWS `g5`) | **`8 GB` (`8188 MiB`) NVIDIA RTX A1000** | Upstream `--max-model-len=20000` OOMs immediately (`~10.0 GiB` needed). |
+| **GPU VRAM** | `24 GB` NVIDIA A10G (AWS `g5`) | **`8 GB` (`8,188 MiB`) NVIDIA RTX A1000** | Upstream `--max-model-len=20000` triggers CUDA OOM immediately (`~10.0 GiB` needed). |
 | | | | |
-| **vCPU Budget** | `16–32+` vCPUs multi-node | **`8 vCPU` hard cap** (ESXi 8 Free license; `7500m` allocatable) | Default 10-component DSC + GitOps hits `99%` CPU requests and stalls scheduling. |
+| **vCPU Budget** | `16–32+` vCPUs multi-node | **`8 vCPU` hard cap** (`7,500m` allocatable) | Default 10-component DSC + idle GitOps hits `99%` CPU requests and stalls scheduling. |
 | | | | |
-| **Storage CSI** | Cloud EBS / gp3 | **LVMS (`lvms-vg1` default SC)** | Fast local NVMe thin-pool; zero external SAN required. |
+| **Storage CSI** | Cloud EBS / gp3 | **LVMS** *(Logical Volume Manager Storage, `lvms-vg1`)* | Fast local NVMe thin-pool with zero external SAN required. |
 | | | | |
-| **Ingress / LB** | AWS ELB / NLB (`LoadBalancer`) | **`platform: none`** (no cloud LB controller) | Default Istio/Gateway API Service hangs at `LoadBalancer <pending>`. |
+| **Ingress / LB** | AWS ELB / NLB (`LoadBalancer`) | **`platform: none`** (no cloud LB controller) | Default Istio/Gateway API Service hangs indefinitely at `LoadBalancer <pending>`. |
 
-> 💡 **Key Takeaway:** Every single constraint on a bare-metal SNO box (`8 GB` VRAM, tight vCPU quotas, `platform: none` ingress) maps 1:1 to real telco, factory-floor, and regulated on-prem OpenShift AI environments.
+> 💡 **Key Takeaway:** Every constraint on a bare-metal SNO box (`8 GB` VRAM, tight vCPU quotas, and `platform: none` ingress) mirrors real telco, edge, and regulated on-premises OpenShift AI environments.
 
 ---
 
-## 3. Shift-Left Before You Apply: Catching Upstream Drift
+## 3. Inspecting Live Schemas First: Catching RHOAI 3.5.6 Drift
 
-Before applying a single manifest from [`rhpds/redhat-openshift-ai-3-showroom`](https://github.com/rhpds/redhat-openshift-ai-3-showroom), I interrogated my live **RHOAI 3.5.6 (`eus-3.5`)** API server. That 10-second check caught **six breaking schema and runtime shifts** between RHOAI 3.0/3.3 workshop templates and live RHOAI 3.5.6:
+Before applying a single manifest from older RHOAI 3.0/3.3 workshop templates, we ran a 10-second check against our live **RHOAI 3.5.6 (`eus-3.5`)** API server. That quick habit caught **six breaking schema and runtime shifts** upfront:
 
-| Layer | Upstream Showroom Repo (`3.0` / `3.3`) | Live RHOAI `3.5.6` (`eus-3.5`) Reality |
+| Layer | Older Workshop Repo (`3.0` / `3.3`) | Live RHOAI `3.5.6` (`eus-3.5`) Reality |
 | :--- | :--- | :--- |
 | **Playground Operator** | `llamastackoperator: Managed` | Replaced by **`ogx: Managed`** (`OGXServer` CR + `pgvector 0.8.7`). |
 | | | |
@@ -72,16 +67,15 @@ Before applying a single manifest from [`rhpds/redhat-openshift-ai-3-showroom`](
 | | | |
 | **vLLM Container Image** | Pinned RHOAI `3.0` `v0.9.1.0` digest | Moved to **`registry.redhat.io/rhaii/vllm-cuda-rhel9`** (`v0.24.0`). |
 | | | |
-| **Guardrails Default** | FMS Guardrails Orchestrator | FMS deprecated; **`NeMo Guardrails`** (`nemoguardrails.trustyai.opendatahub.io`) is default. |
+| **Guardrails Default** | FMS Guardrails Orchestrator | Legacy FMS deprecated; **`NeMo Guardrails`** (`nemoguardrails.trustyai.opendatahub.io`) is default. |
 | | | |
 | **Gateway TLS Secret** | Hardcoded `default-gateway-tls` | Fresh SNO ships **`router-certs-default`** in `openshift-ingress`. |
 | | | |
 | **Dashboard UI Labels** | `Projects -> Models` (`Started`) | Renamed to **`Projects -> Deployments`** (green **`Ready`** badge). |
 
-Run this quick 5-line shift-left gate against any live cluster *before* writing or applying a single YAML:
+This 5-line pre-flight check became our standard starting ritual on every lab cluster:
 
 ```bash
-# Interrogate live RHOAI channels, API versions, & TLS secrets first:
 P=rhods-operator; G="defaultChannel:|eus-"
 oc get packagemanifest "$P" -o yaml | grep -E "$G"
 oc explain hardwareprofile.spec | grep -E "^ +[a-zA-Z]+[[:space:]]+<"
@@ -90,64 +84,46 @@ oc get template "$T" -n "$NS" -o yaml | grep -E "image:|runtime-version"
 oc get secret -n openshift-ingress | grep -E "tls|cert"
 ```
 
-> 💡 **Key Takeaway:** Never apply version-sensitive AI operator manifests from memory or older workshop branches — 10 seconds of `oc explain` and `oc get template` against your live API server eliminates hours of schema debugging.
+> 💡 **Key Takeaway:** Spending 10 seconds with `oc explain` and `oc get template` against the live API server saved us hours of debugging version drift from older workshop branches.
 
 ---
 
-## 4. The 6 Production Battle Scars
+## 4. Six Bare-Metal Surprises (And How We Solved Each Declaratively)
 
-### Battle Scar #1: The `8 vCPU` Free ESXi Wall (`Insufficient cpu` & `RollingUpdate` Deadlock)
+Once we started deploying the stack piece by piece on our 8 vCPU / 8 GB GPU node, six real platform realities surfaced in quick succession.
 
-**1. The Symptom**
-Right after applying a standard `DataScienceCluster`, `default-dsc` stayed `READY: False` forever and 16 RHOAI pods piled up in `Pending`:
+### 1. The `8 vCPU` Scheduling Wall & `RollingUpdate` Deadlock
+
+Right after applying a standard `DataScienceCluster`, `default-dsc` stayed `READY: False` while 16 RHOAI pods piled up in `Pending`:
 
 ```text
 Warning  FailedScheduling  default-scheduler  0/1 nodes are available: 1 Insufficient cpu.
 preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.
 ```
 
-Checking node allocation showed **`cpu: 7494m (99%)`** — even though **`33 GiB` of RAM was completely free** and real CPU usage was under 15%!
+Node CPU requests sat at **`7,494m` (`99%`)**, even though **33 GiB of RAM sat free** and actual CPU utilization hovered below 15%. Kubernetes schedules strictly on declared CPU requests, not live load — and on an 8 vCPU VM (`7,500m` allocatable), idle OpenShift GitOps (`~2,375m`), 3 replicas of `rhods-operator` (`1,500m`), and 10 default DSC modules (`~3,000m+`) consumed the entire budget before a single model pod could start. Later, during an `OGXServer` rollout (`maxSurge: 1`), Revision 1 and Revision 2 even deadlocked each other fighting for the final `250m`.
 
-**2. The Root Cause**
-Kubernetes schedules strictly on **CPU requests**, not real utilization. On an `8 vCPU` Free ESXi VM (`7500m` allocatable after kube-reserved):
-* Default OpenShift GitOps (`openshift-gitops`) alone requests **`~2,375m`** across 8 pods even when idle.
-* `rhods-operator` defaults to **`3 replicas × 500m = 1,500m`**.
-* Enabling all 10 `DataScienceCluster` components (`workbenches`, `aipipelines`, `modelregistry`, `ray`, `kueue`, etc.) requests another `~3,000m+`.
-* Worse, later when `OGXServer` rolled out a new pod revision (`RollingUpdate` with `maxSurge: 1`), Revision 1 (`ContainerCreating`) and Revision 2 (`Pending`) **deadlocked each other** for the last `250m` of CPU!
+Rather than editing live Deployments that OLM *(Operator Lifecycle Manager)* immediately reverts, we used official OLM `Subscription.spec.config` tuning plus a lean 4-component `DataScienceCluster` — cleanly reclaiming **`+3.6 vCPU`**:
+- Disabled idle default Argo CD (`00-lean-sno-gitops.yaml`) and pinned `rhods-operator` to `eus-3.5` with `100m` CPU request (`01-rhoai-operator.yaml`).
+- Kept only **`dashboard`, `kserve`, `ogx`, and `trustyai`** as `Managed` in `02-rhoai-dsc.yaml`, setting unused modules like `workbenches` (`+1,000m`) to `Removed`.
+- Set our GPU inference pod to `requests.cpu: 50m` and `limits.cpu: "4"` (`05-llama-32-3b-runtime-isvc.yaml`), since model compute runs on the GPU rather than host cores.
+- For tight SNO rollout deadlocks, scaling the stale ReplicaSet to `0` (`oc scale rs <old-rs> --replicas=0`) immediately unblocked the replacement pod.
 
-**3. The Clean Declarative Fix**
-Instead of hacking live Deployments, use official OLM `Subscription.spec.config` + a lean 4-component `DataScienceCluster` (reclaiming **`+3.6 vCPU`** cleanly):
-* **`00-lean-sno-gitops.yaml`:** Set `DISABLE_DEFAULT_ARGOCD_INSTANCE=true` (or uninstall unused GitOps on pure-AI clones).
-* **`01-rhoai-operator.yaml`:** Pin `channel: eus-3.5` and set `spec.config.resources.requests.cpu: 100m`.
-* **`02-rhoai-dsc.yaml`:** Set ONLY **`dashboard`, `kserve`, `ogx`, and `trustyai`** to `Managed`, and every unused module (including `workbenches`, freeing `+1,000m`!) to `Removed`.
-* **`05-llama-32-3b-runtime-isvc.yaml`:** Give the GPU inference pod `requests.cpu: 50m` and `limits.cpu: "4"` (inference compute runs on the GPU, not the host CPU!).
-* **Escape hatch for tight SNO `RollingUpdate` deadlocks:** Scale the stale ReplicaSet to `0` (`oc scale rs <old-rs> --replicas=0 -n my-first-model`) so the new pod schedules immediately.
+### 2. The Exact KV-Cache Math That Saved Our `8 GB` GPU from CUDA OOM
 
-> 💡 **Key Takeaway:** On constrained SNO clusters, `Insufficient cpu` is almost always a **request-inflation problem**, not a real CPU bottleneck — tune OLM `Subscription.spec.config` and disable unused `DataScienceCluster` modules declaratively before touching hardware.
+Conceptually, fitting an LLM onto a small GPU comes down to four memory buckets: the model weights, PyTorch's CUDA runtime overhead, the **KV cache** *(working memory that stores conversation tokens during generation)*, and optional CUDA Graph capture buffers.
 
----
+The upstream workshop launches `Llama-3.2-3B-Instruct` in FP16 with `--max-model-len=20000` and `--gpu-memory-utilization=0.95`. On our `8,188 MiB` RTX A1000, vLLM crashed immediately with CUDA OOM. Working out the exact Grouped-Query Attention (`GQA`) memory budget showed why:
 
-### Battle Scar #2: The Exact KV-Cache Math That Saves an `8 GB` GPU from CUDA OOM
-
-**1. The Symptom**
-Upstream Showroom launches `Llama-3.2-3B-Instruct` (FP16) with `--max-model-len=20000` and `--gpu-memory-utilization=0.95`. On an `8 GB` (`8188 MiB`) RTX A1000, vLLM crashes on startup with CUDA OOM before serving a single token.
-
-**2. The Root Cause (Do the Math Before Booting!)**
-For `Llama-3.2-3B-Instruct` in FP16 (`2 bytes/param`), the exact VRAM budget breaks down into four pieces:
-1. **Model weights:** `3.21B × 2 bytes ≈ 6.0 GiB`
-2. **CUDA context + PyTorch runtime overhead:** `~0.8 GiB` _(Baseline before 1 token of KV cache = **`~6.8 GiB`**)_
-3. **Grouped-Query Attention (GQA) KV Cache per token** (`28` layers, `8` KV heads, `128` head_dim, `2` for K+V, `2` bytes FP16):
+1. **Model weights (`3.21B × 2 bytes`):** `~6.0 GiB`
+2. **CUDA context & PyTorch overhead:** `~0.8 GiB` (`~6.8 GiB` baseline before a single token)
+3. **KV cache per token** (`28` layers, `8` KV heads, `128` head_dim, K+V, FP16):
    ```text
    KV per token = 2 x 28 x 8 x 128 x 2 bytes = 114,688 bytes = 112 KiB/token
    ```
-4. **CUDA Graph capture buffers:** `~0.8–1.0 GiB` (unless `--enforce-eager` is enabled).
+4. **CUDA Graph buffers:** `~0.8–1.0 GiB` unless disabled with `--enforce-eager`
 
-Now compare upstream vs. tuned math:
-* **Upstream (`--max-model-len=20000`, CUDA graphs ON):** `6.8 GiB` baseline + `2.14 GiB` KV (`20,000 × 112 KiB`) + `~1.0 GiB` CUDA graphs = **`~10.0 GiB` -> instant OOM on `8188 MiB`!**
-* **MS-01 Tuned (`--max-model-len=2048 --enforce-eager --gpu-memory-utilization=0.88`):** `6.8 GiB` baseline + **`224 MiB`** KV (`2,048 × 112 KiB`) + `0` CUDA graphs = **`~7.0–7.5 GiB` -> rock-solid `7471 / 8188 MiB` (`91.2%`)!**
-
-**3. The Clean Declarative Fix**
-Pin the live RHOAI 3.5.6 `v0.24.0` image and tuned args in `05-llama-32-3b-runtime-isvc.yaml` (keeping `--chat-template` so MCP tool calling still works!):
+At `--max-model-len=20000`, the upstream flags demanded `6.8 + 2.14 + 1.0 ≈ 10.0 GiB` — guaranteed OOM. Setting `--max-model-len=2048`, `--enforce-eager`, and `--gpu-memory-utilization=0.88` shrank the KV budget to **`224 MiB`** and dropped CUDA Graph overhead to zero, landing right at **`7,471 / 8,188 MiB` (`91.2%`)** while keeping `--chat-template` intact for MCP tool calling:
 
 ```yaml
       args:
@@ -160,59 +136,21 @@ Pin the live RHOAI 3.5.6 `v0.24.0` image and tuned args in `05-llama-32-3b-runti
         - --chat-template=/opt/app-root/template/tool_chat_template_llama3.2_json.jinja
 ```
 
-> 💡 **Key Takeaway:** Always calculate `Weights + CUDA overhead + (max_model_len × KV_per_token)` before booting vLLM — on an 8 GB FP16 card, `--enforce-eager` and `--max-model-len=2048` turn a guaranteed crash into a rock-solid 70 tok/s server.
+### 3. The Hidden Playground `HTTP 500` (`TrustyAI` CRD Dependency)
 
----
+Direct `/v1/chat/completions` `curl` calls returned `HTTP 200` cleanly. Yet the moment we opened **Gen AI studio -> Playground** and sent a prompt, the UI threw `[http_500] HTTP error! status: 500`.
 
-### Battle Scar #3: The Hidden RHOAI 3.5.6 Playground `HTTP 500` (`TrustyAI` / `NemoGuardrails` CRD)
+Checking `gen-ai-ui` logs in `redhat-ods-applications` revealed a subtle architectural split. Direct API calls speak straight to vLLM, requiring zero guardrails CRDs. The RHOAI `3.5.6` Playground backend (`gen-ai-ui`), however, unconditionally queries `nemoguardrails.trustyai.opendatahub.io` on chat requests — and because we had trimmed `trustyai: Removed` to save CPU, that CRD did not exist. Setting `trustyai: Managed` in `02-rhoai-dsc.yaml` installed the CRD within 20 seconds and resolved the `HTTP 500` immediately.
 
-**1. The Symptom**
-Direct `/v1/chat/completions` `curl` calls to vLLM returned `HTTP 200` cleanly. Yet the moment I opened **Gen AI studio -> Playground** and sent a message, the UI popped a cryptic banner:
+### 4. Missing `Max tokens` Slider in Playground (`max_tokens=4096`)
 
-```text
-[http_500] HTTP error! status: 500
-```
-
-**2. The Root Cause**
-Inspecting the `gen-ai-ui` pod logs in `redhat-ods-applications` revealed a subtle architectural split that nobody mentions in quickstarts:
-* **Direct OpenAI SDK / `curl` calls** talk straight to vLLM (`:8080`) — zero TrustyAI or guardrails required.
-* **The RHOAI 3.5.6 Playground BFF (`gen-ai-ui`)**, however, unconditionally queries the `nemoguardrails.trustyai.opendatahub.io` CRD on chat requests (because Red Hat replaced deprecated FMS with NVIDIA **NeMo Guardrails** as the default guardrails integration inside TrustyAI!). Because I had trimmed `trustyai: Removed` to save CPU, the CRD didn't exist — causing `gen-ai-ui` to throw `HTTP 500`.
-
-**3. The Clean Declarative Fix**
-Set `trustyai: Managed` in `02-rhoai-dsc.yaml` and re-apply. Within 20 seconds, `nemoguardrails.trustyai.opendatahub.io` installs cleanly and the `HTTP 500` disappears immediately:
-
-```bash
-oc apply -f manifests/lab-a1/02-rhoai-dsc.yaml
-oc get crd | grep -iE "nemo|trustyai"
-```
-
-> 💡 **Key Takeaway:** In RHOAI 3.5.6, headless API inference works without `TrustyAI`, **but** the Gen AI Studio Playground UI depends on `trustyai: Managed` (`nemoguardrails.trustyai.opendatahub.io`) — never set `trustyai: Removed` if you use Playground.
-
----
-
-### Battle Scar #4: No `Max tokens` Slider in Playground (`[invalid_prompt] max_tokens=4096`)
-
-**1. The Symptom**
-Right after fixing `HTTP 500`, sending my first Playground prompt threw a new error:
+One second after clearing the `HTTP 500`, our next Playground prompt returned:
 
 ```text
 [invalid_prompt] max_tokens=4096 cannot be greater than max_model_len=max_total_tokens=2048.
-Please request fewer output tokens. (parameter=max_tokens, value=4096)
 ```
 
-I clicked **`Settings -> Model`** on the right pane (see **Figure 1** above!) to lower `Max tokens` — **and there is no `Max tokens` slider in RHOAI 3.5.6 Playground!** Only `Model`, `Temperature: 0 - 2`, and `Streaming`.
-
-**2. The Root Cause**
-Inspecting `ConfigMap/llama-stack-config` and `OGXServer/lsd-genai-playground` revealed that RHOAI's OGX Playground hard-wires `VLLM_MAX_TOKENS_1: "4096"` in the `OGXServer` CR env list. Because vLLM enforces the **Golden Token Budget Rule**:
-
-```text
-input_tokens + max_tokens <= max_model_len (2048)
-```
-
-requesting `max_tokens=4096` violates the `2048` ceiling immediately.
-
-**3. The Clean Declarative Fix**
-Patch `VLLM_MAX_TOKENS_1` to **`"1024"`** (giving a balanced `1024` input + `1024` output ceiling inside `2048`) directly on `OGXServer/lsd-genai-playground` so the operator reconciles cleanly:
+Looking at **Figure 1**'s right pane, RHOAI `3.5.6` Playground exposes only `Temperature` and `Streaming` — no `Max tokens` slider. Under the hood, `OGXServer/lsd-genai-playground` defaults to `VLLM_MAX_TOKENS_1: "4096"`, violating vLLM's core rule that `input_tokens + max_tokens <= max_model_len (2048)`. Patching `VLLM_MAX_TOKENS_1` to **`"1024"`** directly on the `OGXServer` CR gave us a clean `1024` input + `1024` output balance and let the operator reconcile cleanly:
 
 ```bash
 NS=my-first-model; O=lsd-genai-playground
@@ -222,26 +160,11 @@ oc get ogxserver "$O" -n "$NS" -o json | jq "$F" | oc replace -f -
 oc rollout status deploy/"$O" -n "$NS" --timeout=180s
 ```
 
-> 💡 **Key Takeaway:** Whenever you lower vLLM's `--max-model-len` for a smaller GPU, always align downstream client defaults (`OGXServer` `VLLM_MAX_TOKENS_1`) so `input_tokens + max_tokens <= max_model_len`.
+### 5. Making Kubernetes Gateway API (`llm-d`) Work Without a Cloud Load Balancer
 
----
+After installing Leader Worker Set (`stable-v1.1`) and Red Hat Connectivity Link (`rhcl-operator`, `stable`), our Envoy pod for `Gateway/openshift-ai-inference` started cleanly — yet the `Gateway` stayed stuck at `PROGRAMMED: False` because its default `type: LoadBalancer` Service hung at `<pending>` on `platform: none`.
 
-### Battle Scar #5: Bare-Metal `platform: none` Breaks Default `llm-d` Gateway API (`LoadBalancer <pending>`)
-
-**1. The Symptom**
-After installing **Leader Worker Set (`stable-v1.1`)** and **Red Hat Connectivity Link (`rhcl-operator`, `stable`)** and creating `Gateway/openshift-ai-inference`, the Envoy gateway pod started running — yet the `Gateway` stayed stuck at `PROGRAMMED: False` and its backing Service hung forever:
-
-```text
-service/openshift-ai-inference-openshift-ai-inference   LoadBalancer   172.30.73.233   <pending>
-```
-
-**2. The Root Cause**
-By default, OpenShift's Istio-backed Gateway controller provisions a `type: LoadBalancer` Service. On AWS/Azure/GCP, a cloud controller assigns an external ELB/NLB IP within seconds. On bare-metal **`platform: none`** without MetalLB, nothing ever fulfills `LoadBalancer`, so the Gateway controller never marks the Gateway `Programmed`.
-
-Look at how RHOAI 3.5.6 itself solved this for its own `data-science-gateway`: it passes a **`ConfigMap`** via `spec.infrastructure.parametersRef` forcing **`spec.type: ClusterIP`**, and fronts it with a standard OpenShift **`Route`**!
-
-**3. The Clean Declarative Fix**
-Adopt RHOAI's exact native bare-metal pattern in `08-llmd-gateway.yaml` (`ConfigMap` -> `Gateway.spec.infrastructure.parametersRef` -> `passthrough` `Route`):
+Inspecting how RHOAI `3.5.6` wires its own `data-science-gateway` showed the exact native bare-metal pattern: pass a `ConfigMap` via `spec.infrastructure.parametersRef` forcing **`spec.type: ClusterIP`**, and front it with a `termination: passthrough` OpenShift `Route` (`08-llmd-gateway.yaml`):
 
 ```yaml
 apiVersion: v1
@@ -278,33 +201,21 @@ spec:
             name: router-certs-default
 ```
 
-Pair it with a `termination: passthrough` OpenShift `Route` pointing to `openshift-ai-inference-openshift-ai-inference:443`, and the Gateway flips straight to **`PROGRAMMED: True`**!
+With the matching passthrough Route pointed at port `443`, the Gateway flipped straight to **`PROGRAMMED: True`** — zero MetalLB required.
 
-> 💡 **Key Takeaway:** On bare-metal OpenShift (`platform: none`), you don't need MetalLB just to run Kubernetes Gateway API / `llm-d` — reuse RHOAI's own `parametersRef` (`ClusterIP`) + passthrough `Route` pattern.
+### 6. Passing OpenShift's Strictest Non-Root Security (`restricted-v2` SCC)
 
----
+Even when serving weights strictly from a local OCI ModelCar (`/mnt/models`), vLLM's internal Hugging Face libraries attempt to create cache folders under `$HOME/.cache/huggingface`. Under OpenShift's strictest default non-root security profile (**`restricted-v2` SCC**, *Security Context Constraint*), arbitrary UIDs map `$HOME` to a read-only `/` filesystem and crash with `PermissionError`.
 
-### Battle Scar #6: Zero-Root Security & Upstream `AUTH_SERVICE_TIMEOUT` Hygiene
+Adding `HF_HOME: /tmp/hf_home` and `automountServiceAccountToken: false` in `05-llama-32-3b-runtime-isvc.yaml` kept vLLM 100% compliant under `restricted-v2` with zero privilege escalation. Alongside that, setting `AUTH_SERVICE_TIMEOUT: "2s"` in `07-llmd-operators.yaml` and labeling `redhat-ods-applications` with `maas-gateway-access=true` prevented slow-control-plane auth timeouts.
 
-**1. The Symptom**
-Copying community vLLM manifests often breaks under OpenShift's strict `restricted-v2` SCC (`PermissionError: '/.cache/huggingface'`), while default RHCL/Authorino gateways can time out under slow auth handshakes (`RHOAIENG-80360`).
-
-**2. The Root Cause**
-Even when you serve weights strictly from a local **OCI ModelCar** (`/mnt/models`) with zero Hugging Face Hub downloads, vLLM still uses Hugging Face's Python `transformers` and `huggingface_hub` libraries internally to parse `config.json`, `tokenizer.json`, and model metadata. Those libraries default to creating cache directories under `$HOME/.cache/huggingface` — which fails under OpenShift's `restricted-v2` SCC because arbitrary non-root UIDs (e.g., `1000860000`) map `$HOME` to a read-only `/` root filesystem. Separately, RHCL's default Authorino timeout is aggressive on constrained control planes.
-
-**3. The Clean Declarative Fix**
-Bake all three hardening lines directly into your base manifests from Day 1:
-* `HF_HOME: /tmp/hf_home` in `05-llama-32-3b-runtime-isvc.yaml` (writable under `restricted-v2` with zero `anyuid` SCC escalation!).
-* `automountServiceAccountToken: false` on the predictor pod spec.
-* `AUTH_SERVICE_TIMEOUT: "2s"` in `07-llmd-operators.yaml` + `maas-gateway-access=true` namespace label on `redhat-ods-applications`.
-
-> 💡 **Key Takeaway:** Enterprise AI security is cheapest when baked into Day-0 manifests — running vLLM cleanly under `restricted-v2` with `HF_HOME=/tmp/hf_home` takes two lines of YAML and passes strict InfoSec reviews out of the box.
+> 💡 **Key Takeaway:** In our experience, baking KV-cache math, `restricted-v2` cache paths (`HF_HOME=/tmp/hf_home`), and bare-metal `ClusterIP` Gateway configs into Day-0 declarative YAML turned six fragile pitfalls into a clean, repeatable standup.
 
 ---
 
-## 5. Clean, Modular Repo Layout (Zero `sed`, Zero Hot-Patching)
+## 5. Modular Declarative Layout (Why Plain YAML Instead of Helm?)
 
-Instead of editing monolithic bash scripts with brittle `sed` expressions or hot-patching live pods, every fix above lives in clean, ordered declarative YAML files in [`showroom-to-bare-metal/manifests/lab-a1`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a1):
+Rather than relying on monolithic bash scripts or brittle `sed` patches, we organized all nine manifests into ordered, self-contained YAML files (`00`–`08`):
 
 ```text
 manifests/lab-a1/
@@ -319,17 +230,15 @@ manifests/lab-a1/
 └── 08-llmd-gateway.yaml             # Bare-metal ClusterIP parametersRef Gateway + passthrough Route
 ```
 
-**Why Plain Numbered YAML Instead of Helm?** Upstream Red Hat Showroom workshops wrap these same CRDs inside Helm charts to stamp out 10–25 student namespaces (`user1..user25`). For this series, I deliberately chose **plain, self-contained YAML files (`00`–`08`)** so every exact CRD field, annotation, and resource request is visible line-for-line with zero Go-template indirection (`{{ .Values... }}`) — dramatically easier to learn, audit, and debug, and ready to promote into Kustomize overlays or Argo CD GitOps when scaling across `dev`/`prod` clusters.
+Upstream Red Hat Showroom workshops wrap these CRDs inside Helm charts to stamp out dozens of student namespaces (`user1..user25`). For this series, we deliberately chose **plain numbered YAML files** so every exact CRD field, annotation, and CPU request stays readable line-by-line with zero template indirection — much easier to learn, audit, and promote into Kustomize or Argo CD GitOps later. Every manifest stays completely secret-free, with future credentials loaded strictly from git-ignored env files.
 
-**Security & Git Hygiene Note:** Notice there are **zero hardcoded secrets** anywhere in `00`–`08`. Even `04-my-first-model-ns-conn.yaml` points strictly to the public Quay.io ModelCar URI, and any future lab requiring real credentials (vCenter passwords, GitHub PATs, AWS/Azure IDs) injects them strictly from git-ignored `secrets.env` files backed by a pre-commit secret guard hook.
-
-> 💡 **Key Takeaway:** Treat even a 1-node homelab with GitOps-grade declarative hygiene — numbered, self-contained manifests with zero `sed` hacks mean you can rebuild from a fresh snapshot in minutes without drift.
+> 💡 **Key Takeaway:** Treating even a 1-node homelab with GitOps-grade declarative hygiene let us rebuild cleanly from snapshots in minutes without drift.
 
 ---
 
-## 6. Live Proof & Real Telemetry
+## 6. Live Telemetry & End-to-End Verification
 
-Here is the end-to-end live verification across the RHOAI 3.5.6 UI, bare-metal NVIDIA GPU driver pod, and OpenShift Gateway/SCC layer:
+Seeing `Pod Running` is only half the story. We verified the full stack across the RHOAI `3.5.6` UI, MCP server discovery, `nvidia-smi` inside the GPU driver pod, and OpenShift Gateway/SCC status:
 
 ![RHOAI 3.5.6 Projects Deployments tab showing llama-32-3b-instruct Ready on NVIDIA RTX A1000 8GB](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/02-rhoai35-deployments-ready.png)
 
@@ -337,83 +246,71 @@ _Figure 3: RHOAI 3.5.6 `Projects -> my-first-model -> Deployments` showing `llam
 
 ![RHOAI 3.5.6 Gen AI Playground MCP tab showing GitHub-MCP-Server discovered](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/03-playground-mcp-settings.png)
 
-_Figure 4: Gen AI Playground `Settings -> MCP` discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **70 T/s (117ms TTFT)** response._
+_Figure 4: Gen AI Playground `Settings -> MCP` discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **70 T/s (117 ms TTFT)** response._
 
 ![nvidia-smi output showing VLLM::EngineCore using 7471MiB of 8188MiB at 58C on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png)
 
-_Figure 5: Live `nvidia-smi` from inside the NVIDIA GPU Operator driver pod — `VLLM::EngineCore` holding steady at **7471 / 8188 MiB (91.2%)** and a cool **58°C (30% fan)** under CUDA 13.2 / Driver `595.91.07`._
+_Figure 5: Live `nvidia-smi` from inside the NVIDIA GPU Operator driver pod — `VLLM::EngineCore` holding steady at **7,471 / 8,188 MiB (91.2%)** and a cool **58°C (30% fan)** under CUDA 13.2 / Driver `595.91.07`._
 
 ![OpenShift terminal showing ClusterIP Gateway Programmed True, passthrough Route, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png)
 
 _Figure 6: Live verification of `openshift-ai-inference` (`ClusterIP`, `Programmed: True`, `passthrough` Route on `inference-gateway.apps.ai.lab.local`) and zero-root `openshift.io/scc: restricted-v2` + `HF_HOME: /tmp/hf_home`._
 
-### Observed Telemetry Scorecard
-
 | Metric | Live Measured Value | Context / Notes |
 | :--- | :--- | :--- |
-| **Playground Throughput** | **`70 tok/s`** (`102` tokens in `1.46s`) | Streaming via `OGXServer` -> `vLLM v0.24.0` (`50–70 tok/s` across runs on `RTX A1000 8GB`) |
+| **Playground Throughput** | **`70 tok/s`** (`102` tokens in `1.46s`) | Streaming via `OGXServer` -> `vLLM v0.24.0` (`50–70 tok/s` across runs) |
 | | | |
-| **Time to First Token (TTFT)** | **`117 ms`** (`67–117 ms` across runs) | Interactive chat feels instant on a 50W workstation GPU |
+| **Time to First Token (`TTFT`)** | **`117 ms`** (`67–117 ms` across runs) | Interactive chat feels instant on a 50 W workstation GPU |
 | | | |
 | **CLI Timed `/v1/chat/completions`** | **`27.8 tok/s`** (`60` tokens in `2.16s`) | Includes ephemeral `oc run` container startup + non-streaming round-trip |
 | | | |
-| **VRAM Utilization & Thermals** | **`7471 / 8188 MiB (91.2%)` · `58°C`** | `30%` fan; `224 MiB` KV cache at `--max-model-len=2048` |
+| **VRAM & Thermals** | **`7,471 / 8,188 MiB (91.2%)` · `58°C`** | `30%` fan; `224 MiB` KV cache at `--max-model-len=2048` |
 | | | |
-| **Cold Pull vs. Cached Restart** | **`~26 min` cold · `~45s` cached** | First boot pulls ~6 GB OCI ModelCar + ~8 GB vLLM image; restarts hit local CRI-O cache |
+| **Cold Pull vs. Cached Restart** | **`~26 min` cold · `~45s` cached** | First boot pulls ~6 GB OCI ModelCar + ~8 GB vLLM image |
 | | | |
-| **Security Context (SCC)** | **`restricted-v2`** (`uid=1000860000`) | Zero `anyuid`, zero root, `HF_HOME=/tmp/hf_home` |
-
-> 💡 **Key Takeaway:** Never stop at `Pod Running` — verify real tokens/sec, TTFT, exact VRAM headroom via `nvidia-smi`, Gateway `Programmed: True`, and `restricted-v2` SCC enforcement end-to-end.
+| **Security Context (`SCC`)** | **`restricted-v2`** (`uid=1000860000`) | Zero `anyuid`, zero root, `HF_HOME=/tmp/hf_home` |
 
 ---
 
-## 7. Homelab to Enterprise Production (The Solutions Architect Lens)
+## 7. From Homelab Physics to Enterprise Production
 
-When your GPU hardware is fixed — whether it's an `8 GB` edge card or an `8× H100` enterprise node — you only have **five levers across three buckets** when you hit the VRAM ceiling:
+When GPU hardware is fixed — whether it is an `8 GB` edge card or an `8× H100` node — five tuning levers across three buckets govern VRAM headroom:
 
 | Bucket | Tuning Lever | VRAM Impact on `RTX A1000 8GB` | Trade-Off |
 | :--- | :--- | :--- | :--- |
-| **1. Model Weights** *(Biggest!)* | **Weight Quantization** (`W4A16` / `AWQ` / `GPTQ` / `FP8`) | Drops `3B` weights **`6.0 GiB -> ~2.0 GiB`** (`+4.0 GiB` freed -> supports `32K+` context!) | Minimal accuracy loss (`~1–2%`) |
+| **1. Model Weights** | **Weight Quantization** (`W4A16` / `AWQ` / `GPTQ` / `FP8`) | Drops `3B` weights **`6.0 GiB -> ~2.0 GiB`** (`+4.0 GiB` freed for `32K+` context) | Minimal accuracy loss (`~1–2%`) |
 | | | | |
-| **2. KV Cache** | **KV Cache Quantization** (`--kv-cache-dtype fp8`) | Cuts KV cache RAM in **half** (`112 -> 56 KiB/token`) | Requires Ada/Hopper (`FP8`) or compute overhead |
+| **2. KV Cache** | **KV Cache Quantization** (`--kv-cache-dtype fp8`) | Cuts KV cache RAM in **half** (`112 -> 56 KiB/token`) | Requires Ada/Hopper (`FP8`) or extra compute |
 | | | | |
-| **2. KV Cache** | **Cap Context / Concurrency** (`--max-model-len`, `--max-num-seqs`) | Drops KV cache **`2.14 GiB -> 224 MiB`** (what we used for FP16!) | Shorter max prompt + reply window |
+| **2. KV Cache** | **Cap Context / Concurrency** (`--max-model-len`, `--max-num-seqs`) | Drops KV cache **`2.14 GiB -> 224 MiB`** (our FP16 choice) | Shorter max prompt + reply window |
 | | | | |
 | **3. Runtime** | **Disable CUDA Graphs** (`--enforce-eager`) | Saves **`~0.8–1.0 GiB`** immediately | Slightly lower peak batch throughput |
 | | | | |
 | **3. Runtime / Model** | **Smaller Model (`1B–2B`) or `--cpu-offload-gb`** | Fits ultra-tight edge cards (`4–6 GB`) | Lower reasoning depth or PCIe latency penalty |
 
-And here is how every homelab workaround in this post translates directly to enterprise production architecture:
+Every workaround we used on this single node also maps cleanly onto a full enterprise OpenShift AI cluster:
 
 | Layer | MS-01 Bare-Metal Homelab Pattern | Enterprise Production Pattern |
 | :--- | :--- | :--- |
-| **Compute & HA** | `8 vCPU` SNO + lean 4-component DSC + OLM CPU request tuning | Dedicated `infra` + `worker` + `gpu` MachineSets with right-sized LimitRanges & PodDisruptionBudgets |
+| **Compute & HA** | `8 vCPU` SNO + lean 4-component DSC + OLM CPU request tuning | Dedicated `infra`, `worker`, and `gpu` MachineSets with LimitRanges & PodDisruptionBudgets |
 | | | |
-| **GPU & Model Sizing** | FP16 `3B` + `--max-model-len=2048 --enforce-eager` on `8 GB` RTX A1000 | `W4A16` / `FP8` quantized `70B+` via `Red Hat AI Inference Server` + `llm-d` Prefill/Decode disaggregation across `H100`/`L40S` |
+| **GPU & Model Sizing** | FP16 `3B` + `--max-model-len=2048 --enforce-eager` on `8 GB` RTX A1000 | `W4A16` / `FP8` quantized `70B+` via `Red Hat AI Inference Server` + `llm-d` Prefill/Decode disaggregation |
 | | | |
-| **Gateway / Ingress** | `ClusterIP` `parametersRef` Gateway + passthrough OpenShift `Route` | MetalLB (bare-metal BGP/L2) or Cloud NLB/ALB fronted by RHCL/Authorino + Limitador token rate limiting |
+| **Gateway / Ingress** | `ClusterIP` `parametersRef` Gateway + passthrough OpenShift `Route` | MetalLB (bare-metal BGP/L2) or Cloud NLB/ALB fronted by RHCL/Authorino + Limitador |
 | | | |
-| **Storage & Model Delivery** | Local LVMS (`lvms-vg1`) + public OCI ModelCar (`quay.io`) | OpenShift Data Foundation (ODF) + internal Quay/Harbor mirrored OCI ModelCars for air-gapped reproducibility |
+| **Storage & Model Delivery** | Local LVMS (`lvms-vg1`) + public OCI ModelCar (`quay.io`) | OpenShift Data Foundation (`ODF`) + internal Quay/Harbor mirrored OCI ModelCars |
 
-> 💡 **Key Takeaway:** The exact same Kubernetes scheduling, vLLM KV-cache math, and Gateway API mechanics govern an 8 GB edge box and an 8× H100 enterprise cluster — only the scale knob changes.
+> 💡 **Key Takeaway:** The exact same Kubernetes scheduling, vLLM KV-cache math, and Gateway API mechanics govern an 8 GB edge box and an 8× H100 cluster — only the scale knob changes.
 
 ---
 
-## 8. Cheat Sheet & Next in the Series
+## What's Next & Join the Conversation
 
-### Bookmark Cheat Sheet (RHOAI 3.5.6 on Constrained Bare Metal)
-1. **Shift-left first:** Check `oc explain hardwareprofile.spec`, `oc get template vllm-cuda-runtime-template`, and `oc get secret -n openshift-ingress` before applying any workshop YAML.
-2. **Reclaim SNO CPU cleanly:** Tune OLM `Subscription.spec.config.resources.requests.cpu`, disable unused `DataScienceCluster` modules, and set GPU pod CPU requests to `50m` (with `limits.cpu: "4"`).
-3. **Never guess VRAM:** Calculate `Weights + 0.8 GiB + (max_model_len × KV_per_token)` — for `Llama-3.2-3B` FP16, KV is `112 KiB/token`.
-4. **Keep `trustyai: Managed` for Playground:** Direct SDK calls don't need it, but RHOAI 3.5.6 `gen-ai-ui` throws `HTTP 500` without `nemoguardrails.trustyai.opendatahub.io`.
-5. **Respect the token ceiling:** `input_tokens + max_tokens <= max_model_len` — patch `VLLM_MAX_TOKENS_1` on `OGXServer` whenever you lower `--max-model-len`.
-6. **Bare-metal Gateway API without MetalLB:** Pass `spec.type: ClusterIP` via `Gateway.spec.infrastructure.parametersRef` + a `termination: passthrough` OpenShift `Route`.
+We now have a clean, single-model inference node running at 70 tok/s on bare metal — which immediately raises the next enterprise question: **how do we turn one unprotected model into a governed, multi-tenant platform with token rate limits and cloud-burst failover?**
 
-### Next in *Showroom to Bare Metal*
-Ready to turn this single `8 GB` GPU into a governed, benchmarked enterprise endpoint? Continue straight into **Lab A2**:
-- **[Post #02 (`Lab A2 · Part 1`: Governing Hybrid AI on OpenShift AI 3.5)](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i):** Multi-tenant MaaS token quotas (`Free HTTP 429` vs. `Gold HTTP 200`), bare-metal Gateway API, and hybrid failover from our local `3B` GPU to an external `120B` NVIDIA NIM endpoint.
-- **[Post #03 (`Lab A2 · Part 2`: Proving AI Readiness on an 8 GB GPU)](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel):** Automated `EvalHub v1` + `MLflow 3.14.0` quality gates, a live Taiwan `TMMLU+` (`3B` vs. `120B`) showdown, and a `C = 1..24` concurrency SLA sweep hitting **`520.5 tok/s` (`19.1×`)**.
+If you've run OpenShift AI or vLLM on constrained edge or bare-metal GPUs, what was the trickiest memory or Gateway API surprise your team hit? We'd love to compare notes in the comments.
 
-*Full modular manifests (`00`–`08`) for this post are live on GitHub: [`showroom-to-bare-metal/manifests/lab-a1`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a1). Hit a different RHOAI 3.5 or bare-metal Gateway API snag? Drop it in the comments — I'm documenting every lab in this series live.*
+**Series Navigation:** *Part 01 (You are here)* · **[Next: Post #02 — Governing Hybrid AI with MaaS & Gateway API ->](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)**
 
-> 💡 **Key Takeaway:** Master the failure modes once on constrained bare metal, automate the fixes into clean modular YAML, and you'll walk into every enterprise OpenShift AI deployment with calm, tested answers.
+### Reproducible Code & Manifests
+All modular, zero-`sed`, secret-free YAML manifests (`00`–`08`) live in **[`manifests/lab-a1/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a1)**.
