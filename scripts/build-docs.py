@@ -118,40 +118,14 @@ def main() -> None:
     # 1. Copy full uncompressed Retina assets
     shutil.copytree(ROOT / "assets", DOCS / "assets")
 
-    # 2. Landing page from README.md — split cramped links into clean separate columns on Pages
+    # 2. Landing page from README.md — rewrite Pages article & manifest links to local relative paths
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    readme = readme.replace(
-        "| # | Track / Lab | Focus | Status | Manifests & Articles |",
-        "| # | Track / Lab | Focus | Status | Article (Retina) | Dev.to | Manifests |",
-    )
-    readme = readme.replace(
-        "| :-: | :--- | :--- | :---: | :--- |",
-        "| :-: | :--- | :--- | :---: | :---: | :---: | :---: |",
-    )
-    readme = readme.replace(
-        "| | | | | |",
-        "| | | | | | | |",
-    )
-    for idx, (_, dst_rel, devto_url, readme_prefix, manifest_rel) in enumerate(POSTS, 1):
-        old_cell = f"| {readme_prefix}({devto_url}) |"
-        lab_slug = Path(manifest_rel).stem
-        new_cell = (
-            f"| [**Read #{idx:02d}**]({dst_rel}) "
-            f"| [Dev.to #{idx:02d}]({devto_url}) "
-            f"| [{lab_slug}]({manifest_rel}) |"
-        )
-        readme = readme.replace(old_cell, new_cell)
-    for planned_track in (
-        "Track A (`RHOAI 3.5`)",
-        "Track N (`NVIDIA`)",
-        "Track C & D (`Air-Gap` + `HCP`)",
-        "Track B (`Virt & Stateful DB`)",
-        "Track E (`Automation & EVPN`)",
-    ):
-        readme = readme.replace(
-            f"| Planned | {planned_track} |",
-            f"| Planned | — | — | {planned_track} |",
-        )
+    pages_base = "https://michlin0825.github.io/showroom-to-bare-metal/"
+    for _, dst_rel, _, _, manifest_rel in POSTS:
+        pages_url = pages_base + dst_rel[:-3] + "/"
+        readme = readme.replace(f"({pages_url})", f"({dst_rel})")
+        lab_dir = manifest_rel[:-3] + "/"
+        readme = readme.replace(f"({lab_dir})", f"({manifest_rel})")
     readme = readme.replace(
         "(scripts/pre-commit-secret-guard.sh)",
         "(https://github.com/michlin0825/showroom-to-bare-metal/blob/main/scripts/pre-commit-secret-guard.sh)",
