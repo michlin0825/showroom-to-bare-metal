@@ -207,9 +207,9 @@ With both pods `Running` cleanly under `restricted-v2` and spans streaming into 
 
 ---
 
-## 5. Live Forensics on One 8 GB GPU: 7 Scenarios, 6 Silent `HTTP 200` Failures, & 1 Hidden Stall
+## 5. Solving All 7 Business Scenarios on One 8 GB GPU: Scoreboard First, Traces Second, Blueprint Third
 
-To verify whether `MLflow 3.14` tracing and `LangGraph` hardening truly catch silent agent bugs — rather than just logging happy-path demos — we built a **7-scenario forensic test suite**. It combines the **4 enterprise gaps from Section 1** (`A5-01`–`A5-04`: cross-page filing lookup, deterministic financial math, statutory court precedent, and `1,000×` unit-drop `HITL`) with **3 dedicated AgentOps failure-mode probes** (`CSI-01`–`CSI-03`: wrong tool argument, hidden downstream tool stall, and valid-tool override).
+To test whether `MLflow 3.14` tracing and `LangGraph` hardening hold up against real financial and regulatory workflows — rather than happy-path demos — we built a **7-scenario evaluation suite** anchored on concrete enterprise queries. It pairs the **4 business gaps from Section 1** (`A5-01`–`A5-04`: Cathay Vietnam cross-page table lookup, TSMC gross margin math, Taiwan online-regulation precedent, and TSMC `1,000×` unit-drop human sign-off) with **3 operational failure traps** on those same filings (`CSI-01`–`CSI-03`: wrong ticker argument on Cathay, a hidden `1,850 ms` ERP/tool stall on Cathay `p.59`, and an LLM overriding TSMC's verified `58.66%`).
 
 To prove that bounded orchestration and guardrails — rather than a larger model or bigger GPU — drive the jump in reliability, we ran a controlled **A/B experiment** holding the model weights (`Llama-3.2-3B-Instruct`, `temperature=0.0`), the `8 GB` `RTX A1000`, `mcp-enterprise-tools`, and all 7 prompts completely constant while logging both runs side-by-side in `MLflow 3.14`. Larger models lower the frequency of some routing slips, yet even frontier LLMs still drift on financial division, cannot see across missing PDF pages, remain exposed to indirect prompt injection, and cannot pause for regulatory sign-off — so testing on a `3B` sovereign model forces every architectural control to prove itself without hiding behind parameter count.
 
@@ -227,41 +227,15 @@ Here is everything that changed under the hood between **`v1-buggy-agent`** *(ba
 | | | |
 | **Output Liability & `HITL` (Checkpoint #4)** | Never pauses — silently passes through the `1,000×` unit-drop draft (`元` instead of `仟元`) | Triggers real `LangGraph` `interrupt()` on `hitl_required: true`, freezing execution until `Command(resume=...)` |
 
-Every single one of the **14 live executions** (7 cases × 2 versions) returned **`HTTP 200`**. On `v1-buggy-agent`, **six of the seven scenarios silently failed** (`1 / 7 = 14.3%` pass), while the **one passing scenario (`CSI-02`)** deliberately hid a `1,850 ms` downstream tool stall to test latency attribution:
+### The 7-Scenario Before-and-After Scoreboard (`14.3% → 100.0%`)
 
-![Lab A5 Empirical Proof: CSI-02 Latency Attribution, v1 vs v2 Accuracy, p50 Latency, and 4 Closed Series Gaps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01-a5-csi-waterfall-eval-chart.png)
-
-### Autopsy #1 — Latency Attribution (`CSI-02`): Stopping False Blame on the 8 GB GPU
-
-When an agent takes `5.3 seconds` to answer a straightforward financial lookup on an `8 GB` GPU, everyone's first reflex is to demand bigger GPU hardware. In `CSI-02`, the analyst asks one concrete question: pull **Cathay Financial Holding's (`2882`) 2025 Vietnam subsidiary revenue and cost** (`6,048,841` and `(2,969,734)` NT$ thousands) from page 59 of its annual report.
-
-To simulate a sluggish legacy ERP or document store, we injected a realistic `1,850 ms` downstream stall into `mcp-enterprise-tools` and opened the resulting trace **`tr-60c4903db1b0d045c5b148da7ce684f9`** inside the RHOAI `3.5.6` `MLflow 3.14` dashboard:
-
-![Live RHOAI 3.5.6 MLflow 3.14 Trace Breakdown for CSI-02 Showing All 7 Nested Spans](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/02-a5-mlflow-trace-waterfall.png)
-
-The **`Details & Timeline`** breakdown above confirms all 7 nested spans in exact execution order (`5.30s` total). Inspecting the top-level **`Summary`** timeline alongside each child span's **`Inputs / Outputs`** and **`Attributes`** tabs ends the finger-pointing in seconds:
-
-- **All 7 nested spans execute cleanly under `v2_hardened:CSI-02`:** `guardrail_check_1_input` → `llm_router_plan` (`1.14 s`) → `guardrail_check_2_tool_input` → `mcp:lookup_filing_page` (`1.85 s`) → `guardrail_check_3_tool_output` → `llm_synthesize` (`2.29 s`) → `guardrail_check_4_output_hitl`.
-- **Exact wall-clock split (`5,300.6 ms` total):** Both `vLLM` GPU calls combined took **`3,428.9 ms` (`64.7%`)**, the stalled `MCP` tool took **`1,854.5 ms` (`35.0%`)** — **`530×` slower** than its healthy `3.5 ms` baseline — and `LangGraph` orchestration plus all four guardrail checks added just **`17.2 ms` (`0.3%`)**.
-
-Without span tracing, a team might spend tens of thousands of dollars upgrading GPUs to fix a `1.85`-second database bottleneck. With `MLflow 3.14`, clicking the `mcp:lookup_filing_page` child span and comparing its server-side `_mcp_server_elapsed_ms` (`1,850.16 ms`) under `Inputs / Outputs` against client-side `mcp.elapsed_ms` (`1,854.5 ms`) under `Attributes` isolates the true culprit down to the millisecond.
-
-### Autopsy #2 — Payload & Grounding Drift (`CSI-01` & `CSI-03`): Catching Silent Logic Bugs
-
-Span tracing is equally decisive when latency looks completely normal (`HTTP 200`, healthy `3.7–4.0 ms` tool calls) yet the answer is wrong:
-
-- **`CSI-01` (Wrong Tool Argument):** Asked for Cathay Financial's (`2882`) 2025 Vietnam subsidiary revenue and cost, `v1-buggy-agent`'s `mcp:lookup_filing_page` span immediately exposed `"company_code": "TSMC"` and `mcp.found=false`, explaining why the agent politely answered `"我查無相關資料。"` *(no data found)* in `1,587.8 ms` — a bug invisible in flat HTTP logs, eliminated once Checkpoint #2 enforced `"2882"`.
-- **`CSI-03` (Valid-Tool Override):** Asked to verify TSMC's 2025 gross margin (`3,784,388,760` revenue vs. `1,564,313,067` cost, NT$ thousands), `v1-buggy-agent`'s `mcp:calc_financial_ratio` span returned the exact `58.66%` in `3.7 ms`, while the very next `llm_synthesize` span ignored it, burned `168` completion tokens (`6,106.1 ms` GPU), and truncated mid-equation — proving the defect lived in the final-answer prompt rather than the tool.
-
-### Before-and-After Regression Diff: Proving the Fix Across All 7 Scenarios
-
-Looking at individual traces finds root causes; comparing logged **`Evaluation runs`** inside `MLflow 3.14` proves that `v2-hardened-agent` closed every single regression across all 7 cases before promoting a new agent container to production:
+Every single one of the **14 live executions** (`7` scenarios × `2` agent versions) returned **`HTTP 200`**. Comparing both **`Evaluation runs`** side-by-side inside `MLflow 3.14` exposes the gap immediately: on `v1-buggy-agent`, **six of the seven scenarios silently failed** (`1 / 7 = 14.3%` pass) while the one passing case (`CSI-02`) hid a `1,850 ms` tool stall — whereas `v2-hardened-agent` passed **`7 / 7` (`100.0%`)** with **`0` silent failures**:
 
 ![Live RHOAI 3.5.6 MLflow 3.14 Evaluation Runs Comparison: v2-hardened-agent vs v1-buggy-agent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/03-a5-mlflow-eval-diff.png)
 
-Here is the complete 7-case ledger from our live cluster (`assets/a5/lab_a5_results.json`), followed by the real terminal verification capture:
+Here is the complete 7-scenario ledger from our live cluster (`assets/a5/lab_a5_results.json`), followed by the terminal scorecard and empirical chart:
 
-| Case | Scenario | `v1-buggy` (`HTTP 200`) | `v2-hardened` (`HTTP 200`) | Hops (`v1→v2`) | `v2` Latency (`GPU% / MCP%`) | Root Cause Caught / Gap Closed |
+| Case | Business Question / Trap | `v1-buggy` (`HTTP 200`) | `v2-hardened` (`HTTP 200`) | Hops (`v1→v2`) | `v2` Latency (`GPU% / MCP%`) | How `v2` Solved or Diagnosed It |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **`A5-01`** | **Cross-Page Filing Lookup** (`2882` Cathay Vietnam `p.58→p.59`) | `SILENT FAIL` | **`PASS`** | `1 → 2` | `1,842.4 ms` (`98.4% / 0.5%`) | Bounded 2-hop reflection recovered `6,048,841` & `(2,969,734) 仟元` |
 | | | | | | | |
@@ -279,17 +253,34 @@ Here is the complete 7-case ledger from our live cluster (`assets/a5/lab_a5_resu
 
 ![Live Lab A5 AgentOps Terminal Scorecard Proving Zero-Egress, MCP Handshake, and 100% Pass Rate](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/04-a5-csi-autopsy-terminal.png)
 
-### Why Did the Hardened Agent Run `23.5%` *Faster* at Median Latency?
+![Lab A5 Empirical Proof: CSI-02 Latency Attribution, v1 vs v2 Accuracy, p50 Latency, and 4 Closed Series Gaps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01-a5-csi-waterfall-eval-chart.png)
 
-At first glance, seeing median latency (`p50`) drop from **`5,331.0 ms`** on `v1-buggy-agent` down to **`4,078.6 ms`** on `v2-hardened-agent` (**`23.5%` lower**) looks counterintuitive — after all, `v2` runs four guardrail checks and averages `1.14` tool hops instead of `0.71`.
+One result on that scoreboard looks counterintuitive at first glance: median latency (`p50`) actually **dropped `23.5%`** from **`5,331.0 ms`** on `v1-buggy-agent` down to **`4,078.6 ms`** on `v2-hardened-agent`, even though `v2` logs four guardrail spans and averages `1.14` tool hops instead of `0.71`.
 
-The `MLflow` spans explain why immediately. When `v1-buggy-agent` skipped tools or ignored tool outputs on `A5-02` (`7,434.5 ms`), `A5-04` (`7,558.5 ms`), and `CSI-03` (`6,123.7 ms`), the `3B` model burned `168–208` completion tokens rambling through freehand explanations and truncating mid-equation.
+The `MLflow` spans explain why immediately. When `v1-buggy-agent` skipped tools or ignored tool outputs on `A5-02` (`7,434.5 ms`), `A5-04` (`7,558.5 ms`), and `CSI-03` (`6,123.7 ms`), the `3B` model burned `168–208` completion tokens rambling through freehand explanations and truncating mid-equation. Grounding `v2` with tight `MCP` JSON payloads kept answers crisp and cut completion tokens sharply — and because single-hop healthy local `MCP` calls take just **`2.4–4.1 ms`**, deterministic tool grounding saved net GPU time overall.
 
-Grounding `v2` with tight `MCP` JSON payloads kept answers crisp and cut completion tokens sharply. Because single-hop healthy local `MCP` calls take just **`2.4–4.1 ms`**, deterministic tool grounding actually *saved* net GPU time overall.
+### Opening the `MLflow 3.14` Traces Behind That Scoreboard
 
-### The 6-Ingredient Production Agent Blueprint (What Actually Moved `14.3% → 100.0%`)
+A pass/fail scoreboard tells us *whether* a release improved; opening individual traces inside `MLflow 3.14` gives full end-to-end visibility into *why* a business query slowed down or failed underneath an `HTTP 200` response.
 
-Zooming back out from the numbers, the leap from `14.3%` to `100.0%` did not come from one magic library — it came from combining **two halves** (active guardrails + disciplined orchestration) into one repeatable six-ingredient blueprint:
+**1. Isolating a Slow Business Lookup (`CSI-02` — Cathay Vietnam `p.59`):** When an analyst pulls **Cathay Financial Holding's (`2882`) 2025 Vietnam subsidiary revenue and cost** (`6,048,841` and `(2,969,734)` NT$ thousands) and waits `5.3 seconds` on an `8 GB` GPU, everyone's first reflex is to demand bigger GPU hardware. Opening trace **`tr-60c4903db1b0d045c5b148da7ce684f9`** inside RHOAI `3.5.6` `MLflow 3.14` ends that finger-pointing in seconds:
+
+![Live RHOAI 3.5.6 MLflow 3.14 Trace Breakdown for CSI-02 Showing All 7 Nested Spans](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/02-a5-mlflow-trace-waterfall.png)
+
+The **`Details & Timeline`** tree confirms all 7 nested spans in exact execution order (`5.30s` total): `guardrail_check_1_input` → `llm_router_plan` (`1.14 s`) → `guardrail_check_2_tool_input` → `mcp:lookup_filing_page` (`1.85 s`) → `guardrail_check_3_tool_output` → `llm_synthesize` (`2.29 s`) → `guardrail_check_4_output_hitl`.
+
+Inspecting the top-level **`Summary`** timeline alongside the `mcp:lookup_filing_page` child span's **`Inputs / Outputs`** (`_mcp_server_elapsed_ms: 1,850.16 ms`) and **`Attributes`** (`mcp.elapsed_ms: 1,854.5 ms`) isolates the exact wall-clock split (`5,300.6 ms` total): both `vLLM` GPU calls combined took **`3,428.9 ms` (`64.7%`)**, the stalled `MCP` tool took **`1,854.5 ms` (`35.0%`)** — **`530×` slower** than its healthy `3.5 ms` baseline — and `LangGraph` plus all four guardrail spans added just **`17.2 ms` (`0.3%`)**.
+
+**2. Catching Fast `HTTP 200` Silent Logic Bugs (`CSI-01` Cathay & `CSI-03` TSMC):** Span payloads are equally decisive when latency looks completely healthy (`3.7–4.0 ms` tool calls) yet the business answer is wrong:
+
+- **`CSI-01` (Wrong Tool Argument on Cathay):** Asked for Cathay Financial's (`2882`) 2025 Vietnam subsidiary figures, `v1-buggy-agent`'s `mcp:lookup_filing_page` span immediately exposed `"company_code": "TSMC"` and `mcp.found=false`, explaining why the agent politely answered `"我查無相關資料。"` *(no data found)* in `1,587.8 ms` — eliminated once Checkpoint #2 enforced `"2882"`.
+- **`CSI-03` (Valid-Tool Override on TSMC):** Asked to verify TSMC's 2025 gross margin (`3,784,388,760` revenue vs. `1,564,313,067` cost, NT$ thousands), `v1-buggy-agent`'s `mcp:calc_financial_ratio` span returned the exact `58.66%` in `3.7 ms`, while the very next `llm_synthesize` span ignored it, burned `168` completion tokens (`6,106.1 ms` GPU), and truncated mid-equation — proving the defect lived in the final-answer prompt rather than the tool.
+
+*(And for **`A5-04`** — TSMC's `1,000×` unit-drop guard — the live trace exposes something even more fundamental: where automation must pause for human sign-off, which we examine directly in Section 6.)*
+
+### Distilling the Toolkit: The 6-Ingredient Production Agent Blueprint
+
+Only after watching all seven business scenarios move from `14.3%` to `100.0%` — and seeing the exact traces underneath — does the repeatable pattern stand out cleanly. The reliability gain did not come from one magic library; it came from combining **six concrete levers** (active guardrails + disciplined orchestration and telemetry) in the toolbox:
 
 1. **Four-Point Guardrail Perimeter (Checkpoints #1–#4):** Screen prompts *before* spending `MaaS` tokens, enforce domain allowlists and canonical schemas *before* calling `MCP`, scan returned tool payloads for indirect prompt injection, and validate high-stakes output units before replying.
 2. **Bounded Reflection Loop (`max_hops = 2`):** Let a `LangGraph` state machine follow recoverable pointers (such as Cathay `p.58 → p.59`) while hard-capping retries so an agent can never burn tokens indefinitely.
