@@ -2,7 +2,7 @@
 
 **Hardening Red Hat OpenShift AI, NVIDIA Enterprise AI, OpenShift Virtualization, Air-Gap, Managed Cloud (`ROSA`/`ARO HCP`), & `AAP 2.6` — with real battle scars, exact GPU/capacity math, and declarative IaC.**
 
-This repository is the companion code & manifest bank for **"Showroom to Bare Metal"** (Act 1 · OpenShift AI 3.5 on real hardware) and its broader **Bare Metal to Cloud** expansion (published on **Dev.to** and **[GitHub Pages](https://michlin0825.github.io/showroom-to-bare-metal/)**). Every YAML manifest and script here is declarative, modular (zero `sed` patching, zero live pod hot-patching, zero committed secrets), and battle-tested on bare-metal Single Node OpenShift (`Minisforum MS-01` + `NVIDIA RTX A1000 8 GB`), Intel NUC SNO, and PAYG AWS/Azure cloud GPU & HCP clusters.
+This repository is the companion code & manifest bank for **"Showroom to Bare Metal"** (Act 1 · OpenShift AI 3.5 on real hardware) and its broader **Bare Metal to Cloud** expansion (published on **[Dev.to](https://dev.to/michlin0825)** and **[GitHub Pages](https://michlin0825.github.io/showroom-to-bare-metal/)**). Every YAML manifest and script here is declarative, modular (zero `sed` patching, zero live pod hot-patching, zero committed secrets), and battle-tested on bare-metal Single Node OpenShift (`Minisforum MS-01` + `NVIDIA RTX A1000 8 GB`), Intel NUC SNO, and PAYG AWS/Azure cloud GPU & HCP clusters.
 
 ---
 
