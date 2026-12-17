@@ -17,6 +17,6 @@ Two real RHOAI 3.5.6 bare-metal battle scars caught and fixed declaratively alon
 Plus: why G2 (ID-less Art. 6 hard-block), G5 (NFKC + Taiwan MOI Mod-10 masking), and G6 (Luhn bidirectional scrubbing) need three different technologies — and an honest CISO blueprint for 4-Ring Defense-in-Depth + NVIDIA Garak (GA in RHOAI 3.5) continuous red-teaming.
 
 Read the full deep dive (and grab all single-pass YAML manifests + the 24-probe harness at the bottom):
-<PASTE_DEVTO_URL_HERE>
+https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7
 
 #OpenShiftAI #RHOAI #NVIDIANeMo #Guardrails #AIGovernance #TaiwanPDPA #Kubernetes #MLOps #RedHat #BareMetalAI

@@ -10,7 +10,7 @@ This repository is the companion code & manifest bank for our multi-track techni
 
 | # | Track / Lab | Focus | Status | Manifests & Articles |
 | :-: | :--- | :--- | :---: | :--- |
-| **01** | **Act 1 · Lab A1** | **RHOAI 3.5.6 on 8 GB GPU & Free ESXi 8** (`Llama-3.2-3B`, `OGX` Playground, MCP, `llm-d` ClusterIP Gateway) | **✅ LIVE** | [manifests/lab-a1](manifests/lab-a1/) · [Dev.to Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) |
+| **01** | **Act 1 · Lab A1** | **RHOAI 3.5.6 on 8 GB GPU Bare-Metal SNO** (`Llama-3.2-3B`, `OGX` Playground, MCP, `llm-d` ClusterIP Gateway) | **✅ LIVE** | [manifests/lab-a1](manifests/lab-a1/) · [Dev.to Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) |
 | | | | | |
 | **02** | **Act 1 · Lab A2 (Pt 1)** | **Hybrid MaaS Governance on RHOAI 3.5.6** (Free `429` vs Gold `200`, Gateway API `platform: none`, Local `3B` + External NVIDIA NIM `120B`, IPP label fix & `410` EOL hot-swap) | **✅ LIVE** | [manifests/lab-a2](manifests/lab-a2/) · [Dev.to Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i) |
 | | | | | |
@@ -22,7 +22,7 @@ This repository is the companion code & manifest bank for our multi-track techni
 | | | | | |
 | **06** | **Act 1 · Lab A3 (Pt 3)** | **Plane 2 Retrieval, `8 GB` GPU Physics, & `TMMLU+` Closure (`C5`–`C6`, `C8`–`C10`)** (`Milvus 2.5 ICU` `90%` Recall@3, `Naive 12/12 HTTP 400` vs `Hero 83.3%`, `4.80×` Prefix-Cache TTFT, & `MLflow 3.14`) | **✅ LIVE** | [manifests/lab-a3](manifests/lab-a3/) · [Dev.to Post #06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) |
 | | | | | |
-| **07** | **Act 1 · Lab A4** | **Sovereign `NVIDIA NeMo Guardrails` & Taiwan PDPA Art. 6** (`TrustyAI` Operator, `G1`–`G8` 24-probe showdown `16.7% -> 94.4%`, `100%` attack recall, `-37.1%` `p50`, Battle Scars #1 `mountPath` & #2 `verbose=True` `19 -> 0` leaks, `0 MiB` extra GPU) | **✅ LIVE** | [manifests/lab-a4](manifests/lab-a4/) · [Post #07 (GitHub Pages)](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/) |
+| **07** | **Act 1 · Lab A4** | **Sovereign `NVIDIA NeMo Guardrails` & Taiwan PDPA Art. 6** (`TrustyAI` Operator, `G1`–`G8` 24-probe showdown `16.7% -> 94.4%`, `100%` attack recall, `-37.1%` `p50`, Battle Scars #1 `mountPath` & #2 `verbose=True` `19 -> 0` leaks, `0 MiB` extra GPU) | **✅ LIVE** | [manifests/lab-a4](manifests/lab-a4/) · [Dev.to Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) |
 | | | | | |
 | **08** | **Act 1 · Lab A5** | **Production AgentOps ("CSI: Agent Trace"):** `LangGraph` + bounded `MCP` tools (`FSC-06`, `58.66%` Python math, `TMMLU+ Q05`), `HITL`, & `MLflow 3.14` Span Tracing (GA) | Planned | Track A (`RHOAI 3.5`) |
 | | | | | |

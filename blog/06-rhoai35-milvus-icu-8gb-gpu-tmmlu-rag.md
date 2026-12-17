@@ -117,11 +117,11 @@ _Figure 6: Live RHOAI `3.5.6` `MLflow 3.14` (`lab-a3-sovereign-rag-eval`) showin
 
 ## What's Next & Join the Conversation
 
-With our sovereign `zh-TW` RAG accuracy up at `83.3%` on `$3K` of bare metal, Monday morning's security audit arrives next: **how do we stop Taiwan `PDPA` Article 6 medical charts, National IDs, and `1,000×` unit slips at the model boundary with zero cloud egress and zero extra GPUs?** That is the story of **[Post #07 (Lab A4 — NVIDIA NeMo Guardrails & Taiwan PDPA)](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/)**.
+With our sovereign `zh-TW` RAG accuracy up at `83.3%` on `$3K` of bare metal, Monday morning's security audit arrives next: **how do we stop Taiwan `PDPA` Article 6 medical charts, National IDs, and `1,000×` unit slips at the model boundary with zero cloud egress and zero extra GPUs?** That is the story of **[Post #07 (Lab A4 — NVIDIA NeMo Guardrails & Taiwan PDPA)](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)**.
 
 Have you ever run into RAG "Context Poisoning" where retrieved chunks actually lowered a smaller model's accuracy below its no-RAG baseline? Curious how your team tunes confidence thresholds.
 
-**Series Navigation:** **[<- Previous: Post #05 — Taming Real Taiwan PDFs](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** · *Part 06 (You are here)* · **[Next: Post #07 — Stopping Taiwan PDPA Leaks with NeMo Guardrails ->](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/)**
+**Series Navigation:** **[<- Previous: Post #05 — Taming Real Taiwan PDFs](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** · *Part 06 (You are here)* · **[Next: Post #07 — Stopping Taiwan PDPA Leaks with NeMo Guardrails ->](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)**
 
 ### Reproducible Code & Manifests
 All single-pass manifests, KFP v2 pipelines, and benchmark harnesses for Lab A3 live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.

@@ -2,7 +2,7 @@
 
 Modular, declarative, zero-`sed`, zero-secret manifests and the 4-way 24-probe benchmark harness for **Act 1 · Lab A4** (*"Showroom to Bare Metal"* — **Post #07**).
 
-- **Deep Dive Article:** [Post #07 — Stopping Taiwan PDPA Leaks in Enterprise AI: NVIDIA NeMo Guardrails on OpenShift AI 3.5](../../blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md) *(Dev.to link added upon publication)*
+- **Deep Dive Article:** [Dev.to Post #07 — Stopping Taiwan PDPA Leaks in Enterprise AI: NVIDIA NeMo Guardrails on OpenShift AI 3.5](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)
 - **Hardware Target:** Single bare-metal MS-01 SNO (`lab-a4-guardrails`, VMID `6`, `192.168.1.210`, `ai.lab.local`, `8 vCPU` Free ESXi 8 cap, `52 GB` RAM, `1× NVIDIA RTX A1000 8 GB / 50W`)
 - **Stack (100% Non-PRC & Strategic RHOAI `3.5.6`):** `TrustyAI Operator` (`trustyai: Managed`) reconciling `NemoGuardrails` `v1alpha1` (zero deprecated `FMS`), `Llama-3.2-3B-Instruct` (`vLLM v0.24.0`, `0 MiB` extra GPU VRAM for Guardrails), `pdpa-zero-egress` `NetworkPolicy`, and `MLflow 3.14` (`experiment_id=1`, `0` raw PII).
 
