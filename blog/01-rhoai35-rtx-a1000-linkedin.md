@@ -7,7 +7,7 @@ In Part 01 of our "Showroom to Bare Metal" series, we rebuilt Red Hat's flagship
 1. Exact GQA KV-cache math (112 KiB/token): Why upstream's 20K context OOMs an 8 GB GPU at ~10 GiB — and why --max-model-len=2048 + --enforce-eager holds steady at 7,471 / 8,188 MiB with zero OOMs.
 2. Hidden RHOAI 3.5.6 UI dependency: Direct vLLM API calls succeed without TrustyAI, yet Gen AI Playground throws HTTP 500 until trustyai: Managed registers the NemoGuardrails CRD.
 3. Missing Max tokens slider in Playground UI: Why chat requests fail until OGXServer sets VLLM_MAX_TOKENS_1=1024 to satisfy input + max_tokens <= 2048.
-4. Bare-metal platform: none Gateway API: Turning a stuck LoadBalancer <pending> llm-d Gateway into PROGRAMMED = True using ClusterIP parametersRef + a passthrough Route.
+4. Bare-metal Gateway API (no cloud LoadBalancer): Unblocking a stuck llm-d Gateway on bare-metal OpenShift (platform: none) using a ClusterIP Service and a passthrough Route.
 
 Live proof on one 50W bare-metal GPU:
 • Llama-3.2-3B-Instruct (OCI ModelCar + vLLM v0.24.0): 70 tok/s | 117ms TTFT | 58°C (30% fan)
