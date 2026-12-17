@@ -50,11 +50,18 @@ To measure each layer's real marginal value on the exact same 293 pages, we buil
 
 *(Cloud parallel from Part 1: Amazon OpenSearch Serverless also defaults to Lucene's `standard` analyzer, and enabling its prepackaged `analysis-icu` plugin unlocks the exact same CJK precision jump.)*
 
+In our live Hero configuration (Stage 4), every incoming query therefore runs through a **three-stage retrieval funnel** before a single token reaches the LLM:
+1. **Parallel Dual Search (`4.3 ms` inside Milvus):** Runs Unicode `ICU` `BM25` keyword search and `IBM Granite 278M` dense vector search simultaneously against the pre-filtered corpus.
+2. **Rank Fusion (`RRFRanker` — math-only combiner, not an ML model):** Merges both candidate pools by reciprocal rank (`1 / (k + rank)`) inside Milvus so exact statutory/accounting codes and semantic paraphrases both survive into one shortlist.
+3. **Single Neural Cross-Encoder Reranker (`mMARCO`):** Re-scores the merged shortlist by reading each `(query, chunk)` pair jointly to place the sharpest evidence at rank #1 — and reject irrelevant matches before calling `vLLM`.
+
 ---
 
-## 3. `C6` & `C8` — Same-Page Companion Expansion & Zero-GPU-Token Abstention
+## 3. `C6` & `C8` — Scalar Pre-Filtering (and User-ACL Extension), Companion Lookup, & Zero-GPU Abstention
 
-Every Milvus query enforces strict scalar pre-filtering (`status == "active" and domain == "fsc" and company_code == "2882"`), guaranteeing that TSMC chunks can never leak into Cathay FHC queries and superseded NHIA rules can never surface alongside newly effective clauses.
+Every Milvus query enforces strict **scalar pre-filtering** *before* BM25 or vector scoring (`status == "active" and domain == "fsc" and company_code == "2882"`), guaranteeing that TSMC chunks can never leak into Cathay FHC queries and superseded NHIA rules can never surface alongside newly effective clauses.
+
+While our single-user bare-metal benchmark scoped pre-filtering to active status, domain, and company code, **the exact same mechanism extends directly to enterprise user-permission (RBAC/ABAC) filtering** in production. At ingestion time (`KFP v2`), each chunk is tagged with an `acl_groups` array synced from the source document store; at query time, the API gateway extracts verified OIDC/JWT group claims server-side (never trusting client-supplied filters) and injects `array_contains_any(acl_groups, [<user_groups>])` as a mandatory Milvus **pre-filter** *before* search or reranking — ensuring unauthorized records never enter `top_k` or trigger the empty-result leaks common with post-filtering.
 
 Tracking our runs inside `MLflow` also caught a real **Iteration 1** bug on `FSC-05` (*Cathay `p.51` Code `41000` Interest Income*): the reranker ranked the page's short heading chunk #1 while leaving the numeric table chunk below it outside `top_3`. Adding a 12-line **`< 3 ms` Same-Page Companion Lookup** (fetching sibling table/unit chunks sharing the same `source_file` and `page_num`) immediately propelled **Iteration 2**:
 - **Recall@3** climbed from `80.0%` to **`90.0%`** (**`MRR`: `0.683` -> `0.850`**).
