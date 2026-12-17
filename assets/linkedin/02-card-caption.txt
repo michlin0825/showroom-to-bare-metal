@@ -1,0 +1,11 @@
+Serving one LLM on a GPU is a demo.
+Governing per-team token budgets, hybrid local-plus-cloud routing, and zero-downtime model retirement behind one endpoint is an enterprise AI platform.
+
+Here is the 1-page visual summary from Part 02 of "Showroom to Bare Metal" on OpenShift AI 3.5 Model-as-a-Service (MaaS).
+
+How are your teams enforcing AI token budgets and handling upstream model retirements today — at a central gateway, inside each app, or manually?
+
+Full walkthrough: https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i
+Declarative Manifests: https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2
+
+#RedHat #OpenShiftAI #RHOAI #EnterpriseAI #GatewayAPI #MaaS #NVIDIA #MLOps

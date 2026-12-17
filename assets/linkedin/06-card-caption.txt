@@ -1,0 +1,10 @@
+Data engineering beats parameter count — right up until a question requires multi-hop legal reasoning or 10-digit financial division.
+
+In Part 06 of "Showroom to Bare Metal," we took the exact same 3B model on an 8 GB GPU from 16.7% to 83.3% compliance accuracy, cut first-token latency 4.80x, and drew the honest boundary where RAG stops and tool-calling begins.
+
+Have you ever seen RAG retrieval actually lower a smaller model's accuracy before adding a reranker or confidence threshold?
+
+Full walkthrough: https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4
+Declarative Manifests: https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
+
+#RedHat #OpenShiftAI #RAG #Milvus #vLLM #MLflow #SovereignAI #EnterpriseAI

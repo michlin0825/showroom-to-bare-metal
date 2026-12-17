@@ -1,0 +1,52 @@
+{
+  "theme": "sovereign-indigo",
+  "eyebrow": "Showroom to Bare Metal · Sovereign RAG (1/3)",
+  "badge": "PART 04 · PLATFORM",
+  "headline": [
+    "Managed Cloud RAG vs. Sovereign AI:",
+    "What Breaks in Regulated Enterprises"
+  ],
+  "subtitle": "Designing a 100% Non-PRC, auditable OpenShift AI RAG foundation",
+  "points": [
+    {
+      "title": "Managed Cloud Hides Parser & Residency Limits",
+      "detail": "Default cloud RAG parsers struggle on complex Asian filings and only sync whole files — missing clause-level regulatory updates."
+    },
+    {
+      "title": "Build a Clean, Commercial-Safe Stack End-to-End",
+      "detail": "Pairing Llama, IBM Granite embeddings, Docling, Tesseract OCR, and Milvus 2.5 keeps every model and binary 100% auditable on-prem."
+    },
+    {
+      "title": "Burst Pipelines Beat Idle Always-On Compute",
+      "detail": "During Taiwan's quarterly filing rush (~1,800 firms), 20 ephemeral OpenShift pipeline workers finish in 7.9 hrs — then scale to zero."
+    }
+  ],
+  "compare": {
+    "title": "Managed Cloud RAG vs. Sovereign OpenShift AI",
+    "left": {
+      "title": "Managed Cloud RAG (e.g., Bedrock)",
+      "items": [
+        "Fastest setup for standard English documents",
+        "File-level sync can leave stale clauses behind",
+        "Data residency & custom OCR choices are fixed"
+      ]
+    },
+    "right": {
+      "title": "Sovereign OpenShift AI 3.5",
+      "items": [
+        "100% on-prem data residency & model control",
+        "Clause-level delta updates in Milvus 2.5",
+        "Ephemeral KFP v2 burst workers scale to zero"
+      ]
+    }
+  },
+  "checklist_title": "4 Architecture Rules for Regulated Enterprise RAG",
+  "checklist": [
+    "Separate regulated source document buckets from pipeline artifacts",
+    "Verify full UTF-8 encoding end-to-end across databases and metadata",
+    "Audit every embedding, OCR, and reranker license for sovereignty",
+    "Model burst filing seasons with ephemeral pipelines to control TCO"
+  ],
+  "footer_left": "OpenShift AI 3.5.6 · KFP v2 · Milvus 2.5.27 · IBM Granite 278M",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

@@ -1,0 +1,52 @@
+{
+  "theme": "sovereign-indigo",
+  "eyebrow": "Showroom to Bare Metal · Sovereign RAG (2/3)",
+  "badge": "PART 05 · INGESTION",
+  "headline": [
+    "Why RAG Fails on Real Financial",
+    "and Healthcare PDFs (Not Clean Demos)"
+  ],
+  "subtitle": "Surviving 293 untouched pages of real Taiwan FSC reports & NHIA amendments",
+  "points": [
+    {
+      "title": "Standard PDF Readers Turn Wide Tables Into Soup",
+      "detail": "Multi-column financial spreads scramble numbers under basic text extractors. Layout-aware parsing (Docling) preserves every row & unit."
+    },
+    {
+      "title": "Scanned Audit Pages Return Literally Zero Text",
+      "detail": "Signed CPA reports are often image-only PDFs. Auto-detecting 0-byte pages and routing them to OCR recovers 3,379 clean characters."
+    },
+    {
+      "title": "Side-by-Side Policy Amendments Poison Answers",
+      "detail": "Indexing both 'Old Rule' and 'New Rule' columns confuses LLMs. Spatial column cutting drops legacy text and marks old chunks superseded."
+    }
+  ],
+  "compare": {
+    "title": "Naive PDF Ingestion vs. Layout-Aware Pipeline",
+    "left": {
+      "title": "Basic PDF Text Splitter",
+      "items": [
+        "Splits 'NT$ in thousands' away from numbers",
+        "Returns 0 characters on scanned CPA sign-offs",
+        "Indexes repealed rules right next to live ones"
+      ]
+    },
+    "right": {
+      "title": "Docling + OCR + Spatial Delta",
+      "items": [
+        "Preserves wide financial tables & unit headers",
+        "Automatic OCR fallback for image-only pages",
+        "Geometry cut drops legacy amendment columns"
+      ]
+    }
+  },
+  "checklist_title": "4 Ingestion Safeguards for Real Enterprise PDFs",
+  "checklist": [
+    "Test your pipeline on full, untouched 200+ page filings — never 2-page samples",
+    "Keep unit headers and footnotes linked to their financial tables",
+    "Add automatic OCR fallback whenever a PDF page yields zero text",
+    "Tag superseded policy clauses explicitly so outdated rules never win"
+  ],
+  "footer_left": "293 Real Taiwan PDF Pages · Docling TableFormer · Tesseract 5",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

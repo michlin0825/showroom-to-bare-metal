@@ -1,0 +1,52 @@
+{
+  "theme": "redhat-slate",
+  "eyebrow": "Showroom to Bare Metal · OpenShift AI 3.5",
+  "badge": "PART 02 · HYBRID MAAS",
+  "headline": [
+    "One AI Gateway for Local & Cloud Models:",
+    "How to Enforce Real Token Quotas"
+  ],
+  "subtitle": "Governing multi-team AI spend, cloud burst, and model retirement cleanly",
+  "points": [
+    {
+      "title": "One Endpoint, Multiple Models & Tiers",
+      "detail": "Apps call one OpenAI-compatible gateway while policy routes routine traffic to a local 3B model and heavy tasks to a cloud 120B model."
+    },
+    {
+      "title": "Enforce Token Budgets at the Gateway, Not in Apps",
+      "detail": "Free-tier keys hit automatic rate limits (HTTP 429) and cloud blocks (HTTP 403), while Gold keys flow uninterrupted across both models."
+    },
+    {
+      "title": "Zero-Downtime Cutover When Cloud Models Retire",
+      "detail": "When an external 70B model hit end-of-life mid-test, a 1-line config change swapped to NVIDIA 120B in 4 seconds with zero app changes."
+    }
+  ],
+  "compare": {
+    "title": "Direct Model Endpoints vs. Governed AI Gateway",
+    "left": {
+      "title": "App-by-App Direct Keys",
+      "items": [
+        "Every team hardcodes URLs and vendor API keys",
+        "One runaway script can burn monthly cloud spend",
+        "Upstream model retirement breaks client apps"
+      ]
+    },
+    "right": {
+      "title": "OpenShift AI MaaS Gateway",
+      "items": [
+        "Central token quotas & tier policies per team",
+        "Local sovereign GPU + cloud burst behind 1 URL",
+        "4-second model hot-swap with zero client edits"
+      ]
+    }
+  },
+  "checklist_title": "4 Moves for Enterprise Model-as-a-Service (MaaS)",
+  "checklist": [
+    "Put one central AI gateway in front of both local and cloud models",
+    "Separate Free vs. Gold teams with automatic token-per-minute limits",
+    "Keep external API keys in labeled Kubernetes Secrets — never in apps",
+    "Abstract model names behind aliases so model retirements take seconds"
+  ],
+  "footer_left": "OpenShift AI 3.5.6 · Gateway API · Kuadrant · vLLM + NVIDIA NIM",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

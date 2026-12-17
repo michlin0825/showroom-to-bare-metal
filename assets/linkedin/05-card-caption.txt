@@ -1,0 +1,11 @@
+Most RAG demos look effortless because someone pre-sliced 2 clean pages before indexing.
+Drop 293 untouched pages of real financial reports and healthcare drug amendments into the pipeline, and standard PDF splitters break immediately.
+
+Here is the 1-page visual field guide from Part 05 of "Showroom to Bare Metal" — how layout-aware parsing, automatic OCR fallback, and spatial column cutting tame messy real-world documents.
+
+What is the trickiest real-world PDF layout your ingestion pipeline has had to handle — scanned signatures, wide financial tables, or side-by-side policy revisions?
+
+Full walkthrough: https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402
+Declarative Manifests: https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
+
+#RedHat #OpenShiftAI #RAG #Docling #Milvus #OCR #DataEngineering #SovereignAI

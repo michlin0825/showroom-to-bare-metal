@@ -1,0 +1,52 @@
+{
+  "theme": "redhat-slate",
+  "eyebrow": "Showroom to Bare Metal · OpenShift AI 3.5",
+  "badge": "PART 03 · EVAL & SLA",
+  "headline": [
+    "80% on English Tests Means Nothing",
+    "When Local Law Drops to 40%"
+  ],
+  "subtitle": "Benchmarking local-language accuracy and real concurrency limits on one GPU",
+  "points": [
+    {
+      "title": "English Benchmarks Hide Regional Compliance Gaps",
+      "detail": "A local 3B model passed English reasoning at 80% — but dropped to 40% on Taiwan Administrative Law (TMMLU+)."
+    },
+    {
+      "title": "40x Larger Models Help, Yet Still Miss 30%",
+      "detail": "Bursting to a 120B frontier model lifted Taiwan law accuracy from 40% to 70%, proving size alone cannot replace grounded local data."
+    },
+    {
+      "title": "Find Your Real Concurrency Knee Before Launch",
+      "detail": "Continuous batching scaled throughput 19.1x (up to 520.5 tok/s), while p95 response latency pinpointed 16 users as the safe <500ms limit."
+    }
+  ],
+  "compare": {
+    "title": "Local 3B vs. Cloud 120B (Taiwan Law Benchmark)",
+    "left": {
+      "title": "Local 3B (8 GB Bare-Metal GPU)",
+      "items": [
+        "80% English reasoning · 40% Taiwan law accuracy",
+        "520.5 tok/s peak throughput on flat 7.5 GB VRAM",
+        "100% sovereign data control at 50W power draw"
+      ]
+    },
+    "right": {
+      "title": "Cloud 120B Frontier Burst",
+      "items": [
+        "70% Taiwan law accuracy (+30 pts over local 3B)",
+        "Still misses 30% of hyper-local statutory rules",
+        "Best paired with sovereign RAG for regulated work"
+      ]
+    }
+  },
+  "checklist_title": "4 AI Readiness Gates Before Production Rollout",
+  "checklist": [
+    "Test models on local-language domain exams — never English demos alone",
+    "Track every evaluation run in MLflow so quality changes are auditable",
+    "Load-test p95 time-to-first-token across real concurrent user counts",
+    "Use throughput + latency curves to size multi-GPU production clusters"
+  ],
+  "footer_left": "OpenShift AI 3.5.6 · EvalHub v1 · MLflow 3.14 · Taiwan TMMLU+",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

@@ -1,0 +1,10 @@
+Why do regulated enterprises struggle when moving a clean cloud RAG prototype into real Asian financial and healthcare compliance?
+
+In Part 04 of "Showroom to Bare Metal" (Part 1 of our 3-part Sovereign RAG series), we compare managed cloud RAG against a 100% Non-PRC OpenShift AI 3.5 architecture — including burst sizing for 1,800 listed companies filing at once.
+
+When choosing a RAG platform for regulated data, what carries the most weight for your team — strict data residency, parser control, or predictable burst TCO?
+
+Full walkthrough: https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k
+Declarative Manifests: https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
+
+#RedHat #OpenShiftAI #EnterpriseRAG #SovereignAI #Milvus #Docling #Kubernetes #AWS

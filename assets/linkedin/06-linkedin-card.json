@@ -1,0 +1,52 @@
+{
+  "theme": "sovereign-indigo",
+  "eyebrow": "Showroom to Bare Metal · Sovereign RAG (3/3)",
+  "badge": "PART 06 · RETRIEVAL",
+  "headline": [
+    "Data Engineering Beats Model Size —",
+    "Until Math & Multi-Hop Reasoning Hit"
+  ],
+  "subtitle": "Lifting a 3B model from 16.7% to 83.3% accuracy on an 8 GB GPU — and knowing its limits",
+  "points": [
+    {
+      "title": "Hybrid Search + Reranking Doubles Retrieval Recall",
+      "detail": "Combining language-aware keyword search (ICU), dense vectors, and reranking lifted top-3 recall from 40% to 90% on 293 real pages."
+    },
+    {
+      "title": "Naive RAG Crashed 12/12; Clean Engineering Hit 83.3%",
+      "detail": "Raw retrieval overflowed context on every test. Engineered sovereign RAG jumped from 16.7% to 83.3% — and cut TTFT 4.80x via prefix caching."
+    },
+    {
+      "title": "Know Where RAG Stops (Prevent Context Poisoning)",
+      "detail": "Irrelevant chunks can actually hurt small-model accuracy. Confidence gates prevent poisoning, while complex math belongs to code tools."
+    }
+  ],
+  "compare": {
+    "title": "12-Question Compliance Showdown (Same 3B GPU)",
+    "left": {
+      "title": "No-RAG & Naive RAG",
+      "items": [
+        "No-RAG baseline: 16.7% accuracy (hallucinates)",
+        "Naive RAG: 0% pass (12/12 context overflow)",
+        "No abstention guard on out-of-scope questions"
+      ]
+    },
+    "right": {
+      "title": "Engineered Sovereign RAG",
+      "items": [
+        "83.3% accuracy (4/4 on healthcare drug rules)",
+        "4.80x faster first token via vLLM prefix cache",
+        "Clean abstention at 0 GPU tokens off-topic"
+      ]
+    }
+  },
+  "checklist_title": "4 Ways to Maximize Accuracy on Small Enterprise GPUs",
+  "checklist": [
+    "Use hybrid keyword + dense search with language-aware tokenization",
+    "Add a confidence gate so weak matches never poison the LLM prompt",
+    "Enable vLLM prefix caching to slash repeat system-prompt latency",
+    "Route multi-step math and complex reasoning to tools or larger models"
+  ],
+  "footer_left": "OpenShift AI 3.5.6 · Milvus 2.5 ICU · vLLM Prefix Caching · MLflow 3.14",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

@@ -1,0 +1,52 @@
+{
+  "theme": "redhat-slate",
+  "eyebrow": "Showroom to Bare Metal · OpenShift AI 3.5",
+  "badge": "PART 01 · PLATFORM",
+  "headline": [
+    "Running OpenShift AI on an 8 GB GPU:",
+    "What Cloud Sandboxes Never Show"
+  ],
+  "subtitle": "Why generous cloud labs hide memory crashes, UI wiring, and routing gaps",
+  "points": [
+    {
+      "title": "Default Context Windows Crash Small GPUs",
+      "detail": "A 20K context default reserves ~10 GB of memory before one user chats. Right-sizing context to 2K holds an 8 GB GPU steady at 70 tok/s."
+    },
+    {
+      "title": "APIs Can Work While the Playground UI Fails",
+      "detail": "Direct model endpoints pass on their own, yet OpenShift AI's chat UI requires the TrustyAI component enabled to load cleanly."
+    },
+    {
+      "title": "Idle Operator Reservations Stall Tight Nodes",
+      "detail": "Default operator CPU requests can block new pods even at <15% real load. Declarative request tuning reclaims +3.6 vCPU safely."
+    }
+  ],
+  "compare": {
+    "title": "Cloud Sandbox vs. Bare-Metal Reality",
+    "left": {
+      "title": "Cloud Sandbox Defaults",
+      "items": [
+        "24 GB GPU & 32 vCPU mask memory and CPU waste",
+        "Cloud LoadBalancers auto-create external IPs",
+        "Pre-wired labs hide component dependencies"
+      ]
+    },
+    "right": {
+      "title": "Bare-Metal OpenShift AI 3.5",
+      "items": [
+        "50W 8 GB GPU: 70 tok/s · 117ms first token · 58°C",
+        "No cloud LB: internal Service + passthrough Route",
+        "Strict non-root security & 100% declarative YAML"
+      ]
+    }
+  },
+  "checklist_title": "4 Checks Before Deploying OpenShift AI On-Prem",
+  "checklist": [
+    "Size your model context window to fit real GPU VRAM before launch",
+    "Enable required platform components (TrustyAI) before opening the UI",
+    "Cap chat output tokens so prompt + reply stay inside the context limit",
+    "Right-size operator CPU requests and verify non-root pod security"
+  ],
+  "footer_left": "Minisforum MS-01 · OpenShift 4.20 · RHOAI 3.5.6 · RTX A1000 8 GB",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}

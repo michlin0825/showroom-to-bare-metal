@@ -1,0 +1,52 @@
+{
+  "theme": "pdpa-pine",
+  "eyebrow": "Showroom to Bare Metal · Sovereign Guardrails",
+  "badge": "PART 07 · TAIWAN PDPA",
+  "headline": [
+    "Stopping Enterprise PII & PDPA Leaks",
+    "With Zero Extra GPUs & Faster Latency"
+  ],
+  "subtitle": "TrustyAI-managed NVIDIA NeMo Guardrails on OpenShift AI 3.5",
+  "points": [
+    {
+      "title": "Why Simple Regex Fails Real Compliance Audits",
+      "detail": "Basic regex misses full-width Asian IDs, misses ID-less medical charts, and corrupts 66.7% of harmless product SKUs and tracking numbers."
+    },
+    {
+      "title": "Fast Rules First + Selective AI Judge Beats Both",
+      "detail": "Deterministic checksums block obvious threats in ~10ms (0 GPU tokens) and escalate only 5.6% gray-zone prompts — cutting median latency 37.1%."
+    },
+    {
+      "title": "Audit Your Guardrail Logs, Not Just API Responses",
+      "detail": "Verbose server defaults leaked 19 raw PII strings into container logs even when masking worked. A declarative logging guard cut leaks to 0."
+    }
+  ],
+  "compare": {
+    "title": "24-Probe Live PDPA Showdown (Zero Cloud Egress)",
+    "left": {
+      "title": "Unprotected vs. Basic Regex",
+      "items": [
+        "Unprotected model: 16.7% pass (0% attack block)",
+        "Enhanced regex: 33.3% pass (66.7% false alarms)",
+        "Zero output safety checks on financial answers"
+      ]
+    },
+    "right": {
+      "title": "NeMo Smart Cascade (0 Extra VRAM)",
+      "items": [
+        "94.4% overall pass · 100% attack block recall",
+        "100% PII & output checks · -37.1% median latency",
+        "0 raw PII leaks across pod logs and MLflow"
+      ]
+    }
+  },
+  "checklist_title": "4 Guardrail Controls for Regulated AI Audits",
+  "checklist": [
+    "Enforce zero-egress Kubernetes NetworkPolicies around AI namespaces",
+    "Use deterministic checksums for PII masking & AI judges only for gray zones",
+    "Add output rails to catch risky financial/medical claims for human review",
+    "Verify zero raw PII leaks in pod stdout logs — emit SHA-256 audit hashes"
+  ],
+  "footer_left": "OpenShift AI 3.5.6 · TrustyAI + NVIDIA NeMo Guardrails · MLflow 3.14",
+  "footer_right": "github.com/michlin0825/showroom-to-bare-metal"
+}
