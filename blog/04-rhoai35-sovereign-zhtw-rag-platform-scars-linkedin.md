@@ -1,15 +1,17 @@
-Why did I never hit half of these database, tokenizer, and VRAM bugs when building RAG on AWS Bedrock + Claude — and which half STILL silently break on AWS in Taiwan zh-TW production?
+Why do so many database, tokenizer, and VRAM issues stay invisible in managed cloud RAG — and which Taiwan Traditional Chinese failure modes still break in both cloud and on-prem?
 
-Part 1 of our 3-part Sovereign Enterprise RAG deep dive on Red Hat OpenShift AI 3.5.6 (`MS-01` bare-metal SNO + `8 GB` RTX A1000 + `Milvus 2.5.27`) is now live!
+In Part 04 of our "Showroom to Bare Metal" series (Part 1 of our 3-part Sovereign RAG deep dive), we stood up a 100% Non-PRC enterprise RAG foundation on bare-metal OpenShift AI 3.5.6 with Milvus 2.5.27 and Kubeflow Pipelines v2.
 
-Inside Part 1:
-- Verified AWS Bedrock vs. Sovereign RHOAI 3.5.6 reality check (Bedrock free Default Parser vs. BDA/FM-as-a-Parser, Textract Category 3 zh-TW, OpenSearch Serverless `analysis-icu`, and file-level S3 sync vs. clause-level delta)
-- 100% Non-PRC + Commercial-Safe 5-layer stack (`Llama-3.2-3B`, `IBM Granite 278M`, `mMARCO`, `Tesseract 5 chi_tra`, `Milvus 2.5 ICU`)
-- Explicit S3 separation (`s3://s3-a3-rag-docs` Document Repo vs. `s3://pipelines` KFP Artifact Store)
-- 5 real bare-metal scars — including a byte-for-byte trace of `mariadb-dspa` `latin1` (`Error 1366` on `領域` = `\xE9\xA0\x98\xE5\x9F\x9F`), 3 enterprise patterns to avoid it without DB hacks, and fixing the `IBM Granite 278M` CPU `bfloat16` stall + `-54.6%` Markdown space bloat
-- Grounded Apr–Jun Taiwan FSC 1,800-company (`~180,000`-page) burst sizing math: `1` CPU worker (`6.6 days`) -> `20` ephemeral OpenShift KFP v2 `ParallelFor` CPU workers (`7.9 hrs`, scale-to-zero after June)
+What we unpacked inside:
+1. Managed cloud vs. sovereign on-prem reality check: Comparing AWS Bedrock's managed parsers, Textract Traditional Chinese support, and file-level sync against OpenShift AI's clause-level sovereign control.
+2. 100% Non-PRC, commercial-safe 5-layer stack: Llama-3.2-3B, IBM Granite 278M embeddings, mMARCO reranker, Tesseract 5 Traditional Chinese OCR, and Milvus 2.5 ICU hybrid search.
+3. Clean S3 storage separation: Isolating regulated source filings from Kubeflow Pipeline artifact runs for auditability.
+4. 5 bare-metal platform lessons: Tracing a MariaDB latin1 UTF-8 crash byte-for-byte on Traditional Chinese characters, fixing an IBM Granite CPU bfloat16 stall, and cutting Docling Markdown whitespace bloat by 54.6%.
+5. Peak filing burst economics: Modeling Taiwan's ~1,800 listed companies filing simultaneously (~180,000 pages) — scaling from 1 CPU worker (6.6 days) to 20 ephemeral KFP v2 ParallelFor workers (7.9 hours, scale-to-zero after filing season).
 
-Read the full walkthrough + declarative manifests:
-https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k
+When evaluating RAG architectures for regulated enterprises, what drives your platform choice most — data residency, predictable burst TCO, or full parser control?
 
-#OpenShiftAI #RHOAI #EnterpriseRAG #SovereignAI #Kubernetes #Milvus #AWS #RedHat #Docling
+Full walkthrough (Dev.to): https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k
+Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
+
+#RedHat #OpenShiftAI #RHOAI #EnterpriseRAG #SovereignAI #Kubernetes #Milvus #Docling #AWS

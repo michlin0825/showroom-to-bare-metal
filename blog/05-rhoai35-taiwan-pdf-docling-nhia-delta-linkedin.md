@@ -1,14 +1,17 @@
-Most RAG tutorials look great because they pre-slice 2 clean pages before indexing. What happens when you drop ALL 293 untouched pages of real Taiwan FSC annual reports (TSMC 2330, Cathay FHC 2882) and NHIA cancer-drug amendments into OpenShift AI 3.5.6?
+Most RAG demos look effortless because someone pre-sliced 2 clean pages before indexing.
+What happens when we drop all 293 untouched pages of real Taiwan FSC annual reports (TSMC, Cathay FHC) and NHIA cancer-drug amendments straight into OpenShift AI 3.5.6?
 
-Part 2 of our 3-part Sovereign zh-TW RAG series is live — built as a bookmarkable field guide with 5 real 250-DPI original PDF red-box evidence crops:
-- At-a-Glance Technique Cue Card mapping all 10 Taiwan RAG challenges (`C1`–`C10`)
-- C1: Double-page landscape TSMC `p.65` spread (`PyPDF` soup vs. `Docling TableFormer + compact_md -54.6%`)
-- C2: Cathay `2882` detached `單位：新台幣仟元`, accounting parentheses `( 2,969,734 )`, red corporate chop seals (`印鑑`), & Same-Page Companion Expansion
-- C3: 0-byte scanned CPA Audit Report (`會計師查核報告`) -> `PyPDF: 0 chars` vs. `Tesseract 5 (chi_tra+eng): 3,379 chars` in `10.85s`
-- C4: NHIA `9.1.1 Exemestane` (`3 years`, `tamoxifen` exclusion) isolated from neighboring `9.1.2` (`5 yrs`) & `9.1.3` (`2.5mg / 4 yrs`)
-- C7 (Crown Jewel): Borderless 2-column NHIA `9.67.Ponatinib` `修訂對照表` -> Docling `bbox.l < 48%` spatial cut drops legacy `原給付規定`, flips old chunks to `[SUPERSEDED]` in `Milvus 2.5`, and row-locks `BC27269100` (`1,674 -> 1,215`)!
+In Part 05 of our "Showroom to Bare Metal" series (Part 2 of our Sovereign RAG deep dive), we documented the exact ingestion pipeline with 250-DPI source crops from live regulatory PDFs:
 
-Read Part 2 with all real 250-DPI crops & code:
-https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402
+1. Double-page landscape financial spreads: Replacing PyPDF text soup with Docling TableFormer + compact Markdown (-54.6% token bloat).
+2. Detached financial units and red corporate stamps: Preserving "NT$ in thousands" headers, accounting parentheses for negative numbers, and same-page narrative context that standard chunkers split apart.
+3. 0-byte scanned CPA Audit Reports: Catching image-only signature pages where PyPDF returns 0 characters — and recovering 3,379 clean Traditional Chinese characters via Tesseract 5 OCR in 10.85 seconds.
+4. Fine-grained drug-reimbursement isolation: Keeping neighboring NHIA cancer-drug clauses (3-year vs. 5-year vs. 4-year rules) cleanly separated so the LLM never blends eligibility criteria.
+5. Borderless 2-column regulatory amendment tables: Using Docling bounding-box geometry (bbox.l < 48%) to drop superseded legacy clauses, mark old Milvus chunks [SUPERSEDED], and lock the updated NHIA drug price accurately.
 
-#OpenShiftAI #RAG #Docling #Milvus #OCR #Tesseract #TaiwanAI #LLM #DataEngineering
+What is the nastiest real-world PDF layout your RAG ingestion pipeline has had to survive — scanned sign-off pages, multi-page financial tables, or side-by-side policy amendments?
+
+Full walkthrough (Dev.to): https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402
+Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
+
+#RedHat #OpenShiftAI #RAG #Docling #Milvus #OCR #Tesseract #SovereignAI #DataEngineering

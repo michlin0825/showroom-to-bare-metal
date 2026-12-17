@@ -1,13 +1,15 @@
-Data Engineering Beats Parameter Count — until you hit multi-hop reasoning or 10-digit financial division!
+Data engineering beats parameter count — right up until a query demands multi-hop legal reasoning or 10-digit financial division.
 
-Part 3 (the finale!) of our Sovereign Enterprise RAG (`zh-TW`) series on Red Hat OpenShift AI 3.5.6 (`RTX A1000 8 GB / 50W` + `Milvus 2.5.27`) is now live, backed by real `MLflow 3.14` experiment runs:
+In Part 06 of our "Showroom to Bare Metal" series (the finale of our 3-part Sovereign RAG deep dive on OpenShift AI 3.5.6), we measured every retrieval stage, 8 GB GPU optimization, and compliance outcome in MLflow 3.14:
 
-- 4-Stage `Milvus 2.5` Retrieval Breakdown on 293 full untouched Taiwan pages: `std_bm25` `40%` (`0.400` MRR) -> `Granite 278M` Dense `70%` -> `Milvus 2.5 ICU Hybrid` `80%` (`4.3 ms`) -> `+ mMARCO + Same-Page Companion` **`90.0%` Recall@3 (`0.850` MRR)**!
-- 12-Q Multi-Industry Compliance Showdown: `No-RAG` **`16.7%`** vs. `Naive RAG` **`0%` (`12/12` `HTTP 400: 2048 tokens`)** vs. `Hero Sovereign RAG` **`83.3%` (`10/12`, NHIA `4/4`, Abstention `2/2` with `0` GPU tokens on out-of-scope!)**
-- `8 GB` GPU Physics: `vLLM --enable-prefix-caching` slashes TTFT **`4.80×`** (`383.5 ms -> 79.9 ms`) and tuning `mMARCO` (`top_15×1000 -> top_8×550`) cuts CPU reranking **`-59.7%`** (`2,606 ms -> 1,050 ms`)
-- Closing Lab A2's Taiwan `TMMLU+` Cliffhanger: Catching Context Poisoning (`40% -> 20%`) on a `3B` model, fixing it with an Adaptive Confidence Gate (`40%`), and drawing the honest line between lookup-heavy RAG (`+66.6 pts`) vs. multi-hop legal reasoning (`120B` Cloud Burst) + deterministic math (`58.73%` vs `58.66%` -> Lab A5 Tool Calling!)
+1. 4-stage Milvus 2.5 retrieval progression across 293 untouched Taiwan pages: Standard BM25 (40% Recall@3) -> IBM Granite 278M dense (70%) -> Milvus 2.5 ICU Hybrid (80% in 4.3 ms) -> mMARCO reranker + Same-Page Companion (90.0% Recall@3, 0.850 MRR).
+2. 12-question compliance showdown: No-RAG scored 16.7% and Naive RAG crashed 12/12 with HTTP 400 context overflow — while our sovereign pipeline hit 83.3% (4/4 on NHIA rules and 2/2 abstentions using 0 GPU tokens on out-of-scope prompts).
+3. 8 GB GPU latency physics: Enabling vLLM prefix caching cut TTFT 4.80x (383.5 ms -> 79.9 ms), and tuning the CPU reranker budget cut reranking latency by 59.7%.
+4. Honest boundaries (closing Part 03's Taiwan TMMLU+ cliffhanger): Catching context poisoning on a 3B model, fixing it with an Adaptive Confidence Gate, and showing clearly where lookup RAG shines (+66.6 pts) versus where multi-hop reasoning (cloud 120B burst) and deterministic tool-calling belong.
 
-Read Part 3 + grab all manifests:
-https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4
+Have you seen RAG retrieval actually hurt a smaller model's accuracy before adding a confidence gate or reranker?
 
-#OpenShiftAI #RAG #Milvus #vLLM #MLflow #GPU #LLM #SovereignAI #RedHat
+Full walkthrough (Dev.to): https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4
+Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3
+
+#RedHat #OpenShiftAI #RAG #Milvus #vLLM #MLflow #SovereignAI #EnterpriseAI #BareMetal

@@ -1,22 +1,21 @@
-# LinkedIn Companion Teaser — Post #02 (Lab A2 · Part 1: Hybrid MaaS Governance)
-*(Held back for series publishing cadence — swap in live Dev.to URL before posting!)*
-
 Serving one LLM on an 8 GB GPU is a demo.
-Governing multi-tenant token quotas + cloud-burst failover behind ONE OpenAI-compatible gateway on bare metal? That's an enterprise AI platform.
+Governing multi-tenant token quotas and cloud-burst failover behind one OpenAI-compatible gateway on bare metal is an enterprise AI platform.
 
-In **Post #02** of my **Showroom to Bare Metal** series, I rebuilt Red Hat's `redhat-ai-inference` MaaS architecture on a single bare-metal OpenShift 4.20 SNO node (`8 vCPU`, `1× 8 GB RTX A1000`, `RHOAI 3.5.6 eus-3.5`) — routing BOTH local sovereign `Llama-3.2-3B` AND external `NVIDIA Nemotron 3.5 Super 120B` through ONE `maas-default-gateway`.
+In Part 02 of our "Showroom to Bare Metal" series, we built Red Hat's Model-as-a-Service (MaaS) architecture on bare-metal OpenShift AI 3.5.6 — routing both local sovereign Llama-3.2-3B and external NVIDIA Nemotron 3.5 Super 120B behind a single Gateway API and Kuadrant endpoint.
 
-**4 real battle scars cloud sandboxes never show you:**
-1. **`8 vCPU` survival tuning:** Reclaiming `+1.1 vCPU` declaratively via OLM Subscriptions & `Limitador.spec.resourceRequirements` (zero pod hacking).
-2. **`platform: none` Gateway API:** Turning `maas-default-gateway` `PROGRAMMED = True` without AWS NLB or MetalLB (`reencrypt` Route + `--subresource=status` hostname patch).
-3. **The undocumented IPP Secret trap:** Why `ExternalModel` returned `HTTP 500: authType 'apikey' credentials not found` until we traced `payload-processing` to its least-privilege informer label (`inference.llm-d.ai/ipp-managed=true`).
-4. **Live Day-2 Model EOL (`HTTP 410 Gone`):** When upstream `meta/llama-3.3-70b-instruct` hit EOL mid-lab, a 1-line `spec.targetModel` GitOps edit cut over to live `nvidia/nemotron-3.5-super-vl-120b-a12b` in 4 seconds — zero client URL, key, or alias changes!
+4 production lessons cloud sandboxes rarely show:
+1. Tight-CPU survival tuning: Reclaiming +1.1 vCPU declaratively via OLM Subscriptions and Limitador resource settings (zero pod hacking).
+2. Gateway API on bare-metal platform: none: Bringing maas-default-gateway to PROGRAMMED = True without AWS NLB or MetalLB using a reencrypt Route and status hostname binding.
+3. The least-privilege informer label trap: Why ExternalModel returned HTTP 500 on missing API keys until we added the exact inference.llm-d.ai/ipp-managed=true label to the Secret.
+4. Zero-downtime model EOL swap (HTTP 410 Gone): When an upstream 70B model retired mid-lab, a 1-line targetModel change cut over to live NVIDIA Nemotron 120B in 4 seconds — zero client URL or API-key changes.
 
-**Live proof on the same GPU:**
-- `FREE` key (`100 tok/1m`): Call #1 `HTTP 200` (`106` tok) -> Call #2 **`HTTP 429`** (`Limitador`) · External `120B` -> **`HTTP 403`** (`Authorino`).
-- `GOLD` key (`20k` local + `10k` cloud): **`HTTP 200`** uninterrupted on both Local `3B` AND Cloud `120B`.
+Live governance proof on the same endpoint:
+• Free tier (100 tok/min): Request #1 HTTP 200 -> Request #2 HTTP 429 (Limitador) | Cloud 120B -> HTTP 403 (Authorino)
+• Gold tier (20k local + 10k cloud): Uninterrupted HTTP 200 across both local 3B and cloud 120B
 
-Read the full walkthrough + declarative manifests: https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i
-GitHub repo: https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2
+How are your teams enforcing per-team token budgets and model retirement today — at the API gateway, inside each app, or still manually?
 
-#RedHat #OpenShiftAI #RHOAI #Kubernetes #GatewayAPI #MaaS #EnterpriseAI #NVIDIA #Homelab #MLOps
+Full walkthrough (Dev.to): https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i
+Declarative Manifests (zero secrets): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2
+
+#RedHat #OpenShiftAI #RHOAI #Kubernetes #GatewayAPI #MaaS #EnterpriseAI #NVIDIA #BareMetal #MLOps
