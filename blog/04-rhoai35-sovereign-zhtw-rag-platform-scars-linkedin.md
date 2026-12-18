@@ -8,7 +8,7 @@ What we unpacked inside:
 • 100% Non-PRC, commercial-safe 5-layer stack: Llama-3.2-3B, IBM Granite 278M embeddings, mMARCO reranker, Tesseract 5 Traditional Chinese OCR, and Milvus 2.5 ICU hybrid search.
 • Clean S3 storage separation: Isolating regulated source filings from KFP v2 step artifacts to prevent webhook loops and keep audit trails clean.
 • 5 bare-metal platform lessons: Including tracing a MariaDB latin1 UTF-8 crash byte-for-byte on Traditional Chinese characters, fixing an IBM Granite CPU bfloat16 stall, and cutting Docling Markdown whitespace bloat by 54.6%.
-• Peak filing burst economics: Modeling Taiwan's Apr–Jun annual filing wave (~1,800 listed and OTC firms, ~180,000 pages) — scaling from 1 CPU worker (6.6 days) to 20 ephemeral KFP v2 parallel workers (7.9 hours, scaling to zero after filing season).
+• Peak filing burst economics: Modeling Taiwan's Apr–Jun annual filing wave (~1,800 listed and OTC firms, ~180,000 pages) — scaling from 1 CPU worker (6.6 days) to 20 ephemeral KFP v2 parallel workers (7.9 hours at TSMC density, up to ~14.7 hours for dense IFRS-17 tables — scaling to zero after filing season).
 
 When evaluating RAG architectures for regulated enterprises, what drives your platform choice most — data residency, predictable burst TCO, or full parser control?
 

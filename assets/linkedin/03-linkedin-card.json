@@ -3,7 +3,7 @@
   "eyebrow": "Showroom to Bare Metal · OpenShift AI 3.5",
   "badge": "PART 03 · EVAL & SLA",
   "headline": [
-    "80% on English Tests Means Nothing",
+    "80% on English Tests Isn't Enough",
     "When Local Law Drops to 40%"
   ],
   "subtitle": "Benchmarking local-language accuracy and real concurrency limits on one GPU",

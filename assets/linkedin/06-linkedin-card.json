@@ -9,12 +9,12 @@
   "subtitle": "Lifting a 3B model from 16.7% to 83.3% accuracy on an 8 GB GPU — and knowing its limits",
   "points": [
     {
-      "title": "Hybrid Search + Reranking Lifts Recall 2.25x",
-      "detail": "Combining language-aware keyword search (ICU), dense vectors, and reranking lifted top-3 recall from 40% to 90% on 293 real pages."
+      "title": "4-Stage Hybrid Retrieval Lifts Recall 2.25x",
+      "detail": "Combining ICU keyword search, dense vectors, reranking, and same-page table lookup lifted top-3 recall from 40% to 90% on 293 real pages."
     },
     {
       "title": "Naive RAG Crashed 12/12; Clean Engineering Hit 83.3%",
-      "detail": "Raw retrieval overflowed context on every test. Engineered sovereign RAG jumped from 16.7% to 83.3% — cutting first-token latency 79.2% (4.80x faster)."
+      "detail": "Raw retrieval overflowed context on every test. Sovereign RAG jumped from 16.7% (No-RAG) to 83.3%, while vLLM prefix caching cut TTFT 79.2% (4.80x)."
     },
     {
       "title": "Know Where RAG Stops (Prevent Context Poisoning)",

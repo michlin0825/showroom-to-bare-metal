@@ -10,7 +10,7 @@
   "points": [
     {
       "title": "One Endpoint, Multiple Models & Tiers",
-      "detail": "Apps call one OpenAI-compatible gateway while policy routes routine traffic to a local 3B model and heavy tasks to a cloud 120B model."
+      "detail": "Apps call one OpenAI-compatible gateway while tier policies govern access and route requests to local 3B GPUs or cloud 120B models."
     },
     {
       "title": "Enforce Token Budgets at the Gateway, Not in Apps",

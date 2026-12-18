@@ -18,7 +18,7 @@
     },
     {
       "title": "Burst Pipelines Beat Idle Always-On Compute",
-      "detail": "During Taiwan's annual filing rush (~1,800 firms), 20 ephemeral OpenShift pipeline workers finish in 7.9 hrs — then scale to zero."
+      "detail": "During Taiwan's annual filing rush (~1,800 firms), 20 ephemeral OpenShift workers finish in 7.9–14.7 hrs by table density — then scale to zero."
     }
   ],
   "compare": {

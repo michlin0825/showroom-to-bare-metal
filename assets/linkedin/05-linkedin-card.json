@@ -14,7 +14,7 @@
     },
     {
       "title": "Scanned Audit Pages Return Literally Zero Text",
-      "detail": "Signed CPA reports are often image-only PDFs. Auto-detecting 0-byte pages and routing them to OCR recovers 3,379 clean characters."
+      "detail": "Signed CPA reports are often image-only PDFs. Auto-detecting low-text (< 40 char) scan pages and routing them to OCR recovers 3,379 clean characters."
     },
     {
       "title": "Side-by-Side Policy Amendments Poison Answers",
@@ -44,7 +44,7 @@
   "checklist": [
     "Test your pipeline on full, untouched 100+ page filings — never 2-page samples",
     "Keep unit headers and footnotes linked to their financial tables",
-    "Add automatic OCR fallback whenever a PDF page yields zero text",
+    "Add automatic OCR fallback whenever a PDF page yields near-zero text (< 40 chars)",
     "Tag superseded policy clauses explicitly so outdated rules never win"
   ],
   "footer_left": "293 Real Taiwan PDF Pages · Docling TableFormer · Tesseract 5",
