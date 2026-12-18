@@ -7,18 +7,24 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png
 ---
 
-Serving one unauthenticated model on a local GPU is a great demo, not an enterprise AI platform. The moment multiple teams share that cluster, platform engineers hit four urgent governance problems: stopping noisy-neighbor GPU saturation, enforcing per-tier token budgets, bursting heavy queries to cloud flagships without handing out provider API keys, and surviving upstream cloud model retirements with zero downtime. Here is how we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)** gateway on bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** — unifying a local 8 GB GPU and an external 120B cloud model behind one endpoint.
+Serving one unauthenticated model on a local GPU is a great demo, not an enterprise AI platform. The moment multiple teams share that cluster, platform engineers hit four urgent headaches: stopping noisy-neighbor GPU saturation, enforcing per-tier token budgets, bursting heavy queries to cloud flagships without handing out provider API keys, and surviving upstream cloud model retirements with zero downtime.
+
+In this walkthrough, we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)** gateway on bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** — unifying a local 8 GB GPU and an external 120B cloud model behind one endpoint. Along the way, we proved live Free-tier HTTP 429/403 containment alongside uninterrupted Gold-tier failover, and turned an unexpected cloud model retirement into a **4-second** declarative swap.
+
+*(Part 02 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
 ---
 
 ## 1. From Single-Model Demo to Multi-Tenant Hybrid Governance
 
-This build adapts Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`) onto our single bare-metal **Minisforum MS-01** running Single Node OpenShift (SNO) 4.20.43 and supported **RHOAI 3.5.6** on the Extended Update Support (`eus-3.5`) channel. The node runs inside Free ESXi 8 (capped at 8 vCPUs per VM) with 52 GB RAM, direct PCIe passthrough for 1× 8 GB / 50 W NVIDIA RTX A1000, and OpenShift's cloud-agnostic `platform: none` mode — meaning zero built-in LoadBalancer controller. *(Post #02 covers hybrid MaaS governance here; Post #03 adds automated model evaluation and concurrency SLAs.)*
+Handing every application team direct GPU URLs and external vendor API keys works in a hackathon and collapses the first week of enterprise rollout. One runaway script saturates the local GPU for every other department, while a cloud vendor deprecating an API model forces dozens of internal apps to redeploy at once.
 
-To push beyond the single-model cloud workshop, we added an external **120B US/NVIDIA NIM** *(NVIDIA Inference Microservices)* **cloud-burst model** behind the **exact same** bare-metal MaaS Gateway as our local Llama-3.2-3B-Instruct GPU. That let us prove two real-world governance tiers live:
+To solve that cleanly beyond a single-model cloud workshop, we placed an external **120B US/NVIDIA NIM** *(NVIDIA Inference Microservices)* **cloud-burst model** behind the **exact same** bare-metal MaaS Gateway as our local Llama-3.2-3B-Instruct GPU — proving two live governance tiers:
 
 - **`maas-free-subscription` (`sandbox-free`):** Locked strictly to our local 3B GPU at **100 tokens / 1 min**, tripping HTTP 429 on bursts and HTTP 403 on unauthorized cloud models.
 - **`maas-gold-subscription` (`prod-ai-gold`):** Unlocks **20,000 tokens / 1 min** locally **plus 10,000 tokens / 1 min** bursting seamlessly to our external 120B NVIDIA NIM flagship.
+
+> **Bare-Metal Testbed at a Glance:** We adapted Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`) onto a single ~$3K bare-metal **Minisforum MS-01** running Single Node OpenShift (SNO) 4.20.43 and supported **RHOAI 3.5.6** on the Extended Update Support (`eus-3.5`) channel. The node runs inside Free ESXi 8 (capped at 8 vCPUs per VM) with 52 GB RAM, direct PCIe passthrough for 1× 8 GB / 50 W NVIDIA RTX A1000, and OpenShift's cloud-agnostic `platform: none` mode (no built-in LoadBalancer controller). *(Post #02 covers hybrid MaaS governance here; [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) adds automated model evaluation and concurrency SLAs.)*
 
 ![Red Hat OpenShift AI 3.5.6 MaaS Subscriptions view showing Free tier limited to 100 tokens per minute on local llama-32-3b-instruct and Gold tier with 20,000 tokens per minute local plus 10,000 tokens per minute external cloud burst](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01-maas-governance-hero.png)
 

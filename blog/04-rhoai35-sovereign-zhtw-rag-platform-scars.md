@@ -7,7 +7,11 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/04-cover.png
 ---
 
-On Taiwan's **TMMLU+** *(Taiwan Massive Multitask Language Understanding Plus)* statutory law benchmark, scaling an LLM 40× from a local 3B model (40%) to a 120B cloud model (70%) still left a **30-point accuracy gap** to perfection. For regulated banks and hospitals, closing that gap with cloud APIs runs straight into data sovereignty walls, while buying a $300K multi-GPU rack is out of reach for departmental pilots. In this first part of our 3-part **Sovereign Enterprise RAG** build, we stand up an event-driven, 100% Non-PRC ingestion platform on a single $3K bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** node — comparing it honestly against AWS Bedrock, resolving five real bare-metal platform surprises, and sizing a **1,800-company Taiwan filing burst**.
+Even scaling an LLM 40× — from a local 3B model to a 120B frontier cloud model — still left a **30% error rate** on Traditional Chinese Taiwan statutory law (40% vs. 70% on Taiwan's TMMLU+ benchmark). For regulated banks and hospitals, closing that gap with public cloud APIs runs straight into data sovereignty walls, while buying a $300K multi-GPU rack is out of reach for departmental pilots.
+
+In this walkthrough, we built an event-driven, **100% Non-PRC Sovereign RAG** ingestion platform on a single $3K bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** node — comparing it honestly against AWS Bedrock, solving five real bare-metal control-plane surprises declaratively, and sizing a **1,800-company Taiwan filing burst**.
+
+*(Part 04 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 1 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
 ---
 
@@ -35,7 +39,7 @@ Here in **Part 1**, we build the complete **Plane 1** platform — adapting Red 
 
 _Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI 3.5.6 — separating **Document Landing S3 (`s3://s3-a3-rag-docs`)** from **KFP Artifact S3 (`s3://pipelines`)** and isolating **`mariadb-dspa` (`latin1` metadata)** from **native UTF-8 Milvus 2.5.27**._
 
-Across our 3-part Sovereign RAG arc, **Part 1 (this post)** hardens the platform and burst sizing; **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** zooms into 293 real untouched Taiwan PDF pages; and **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** proves Plane 2 hybrid retrieval, 8 GB GPU physics, and TMMLU+ closure.
+Across our 3-part Sovereign RAG arc, **Part 1 (this post)** hardens the platform and burst sizing; **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** zooms into 293 real untouched Taiwan PDF pages; and **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** proves Plane 2 hybrid retrieval, 8 GB GPU physics, and Taiwan **TMMLU+** *(Taiwan Massive Multitask Language Understanding Plus)* closure.
 
 ---
 

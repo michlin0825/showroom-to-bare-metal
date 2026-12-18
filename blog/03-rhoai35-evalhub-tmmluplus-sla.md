@@ -7,18 +7,22 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png
 ---
 
-Governance without measurement is flying blind. Before an Enterprise Architect or AI Risk Committee green-lights production traffic, two tough questions always land on the table: *does the model actually pass accuracy and regional language benchmarks?*, and *how many concurrent users can one GPU sustain before chat latency degrades?* Here is how we wired **EvalHub v1** and **MLflow 3.14.0** into our governed bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** gateway, exposed a hidden 30% Taiwan legal error rate even on a 120B cloud model, and pushed a 50 W RTX A1000 to **520.5 tok/s** (19.1×) to locate its exact interactive SLA ceiling.
+Governance without measurement is flying blind. Before an Enterprise Architect or AI Risk Committee green-lights production traffic, two tough questions always land on the table: *does the model actually hold up on local-language compliance exams?*, and *how many concurrent users can one GPU sustain before chat latency breaks?*
+
+In this walkthrough, we wired **EvalHub v1** and **MLflow 3.14.0** into our governed bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** gateway. Along the way, we exposed a hidden **30% Taiwan legal error rate** even on a 40× larger 120B cloud model — and pushed a single 50 W RTX A1000 to **520.5 tok/s** (19.1×) to pinpoint its exact interactive SLA ceiling.
+
+*(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
 ---
 
 ## 1. Two Production Gates: Quality & Concurrency Physics
 
-If you are joining us here, our testbed is a single ~$3K bare-metal **Minisforum MS-01** running Single Node OpenShift (SNO) 4.20.43 inside Free ESXi 8 (8 vCPU Free ESXi cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via direct PCIe passthrough, no cloud LoadBalancer) with **RHOAI 3.5.6**. In [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i), we placed a single **Model-as-a-Service (MaaS)** Gateway API endpoint (`https://maas.apps.ai.lab.local/v1`) — backed by Envoy, Kuadrant's Authorino (API-key auth) and Limitador (per-tier token quotas), and a shared 5 Gi PostgreSQL pod — in front of both our local vLLM-served **Llama-3.2-3B-Instruct** model and a Gold-tier cloud-burst route to an external 120B cloud model.
-
-Building directly on that governed gateway, we set out to prove both production readiness gates end-to-end on our single 8 GB GPU node:
+A green health check and working token limits tell us a platform is online, not that it is ready for regulated users. To earn production sign-off on bare metal, we needed to prove **two quantitative readiness gates** end-to-end on our single 8 GB GPU node:
 
 1. **Automated Quality Gate:** Run reproducible accuracy and hallucination benchmarks via EvalHub v1, log every result into embedded MLflow 3.14.0, and extend beyond English benchmarks with a live **Taiwan TMMLU+ (zh-TW Administrative Law)** showdown comparing our local 3B model (on the 8 GB GPU) against a 40× larger 120B US cloud model.
 2. **Measured Capacity Gate:** Drive a 6-point concurrent streaming sweep (C = 1 through C = 24) straight through the governed Envoy/Kuadrant MaaS path to pinpoint where **95th-percentile Time-to-First-Token (TTFT p95)** crosses a 500 ms interactive SLA — and translate those numbers cleanly to 8-GPU and 16+-GPU enterprise clusters.
+
+> **Bare-Metal Testbed & Gateway Context:** Everything here runs on one ~$3K bare-metal **Minisforum MS-01** running Single Node OpenShift (SNO) 4.20.43 inside Free ESXi 8 (8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via PCIe passthrough, no cloud LoadBalancer) with **RHOAI 3.5.6**. Building on [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i), a single **Model-as-a-Service (MaaS)** Gateway API endpoint (`https://maas.apps.ai.lab.local/v1`) — backed by Envoy, Kuadrant's Authorino (API-key auth) and Limitador (per-tier token quotas), and a shared 5 Gi PostgreSQL pod — fronts both our local vLLM-served **Llama-3.2-3B-Instruct** model and a Gold-tier cloud-burst route to an external 120B cloud model.
 
 Running our very first automated quality gate in RHOAI 3.5.6 immediately surfaced why default English benchmarks create false confidence:
 

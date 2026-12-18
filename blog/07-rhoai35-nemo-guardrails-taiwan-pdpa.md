@@ -7,7 +7,11 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/07-cover.png
 ---
 
-An enterprise RAG pipeline hitting 83.3% accuracy on a $3K bare-metal GPU feels like a victory — right up until Monday morning's security review begins. Within five minutes, the conversation shifts from retrieval scores to a much harder mandate: stopping **Taiwan PDPA Article 6** medical charts, full-width National IDs, and 1,000× financial unit slips without sending a single byte to the cloud and without buying a second GPU. Here is how we built a programmable **NVIDIA NeMo Guardrails** perimeter on **Red Hat OpenShift AI (RHOAI) 3.5.6** using **0 MiB extra GPU VRAM**, caught a default container setting leaking **19 raw PII strings** into pod logs, and cut median response time **37.1%** below an unprotected LLM.
+An enterprise RAG pipeline hitting 83.3% accuracy on a $3K bare-metal GPU feels like a victory — right up until Monday morning's security review begins. Within five minutes, the conversation shifts from retrieval scores to a much harder mandate: stopping **Taiwan PDPA Article 6** medical charts, full-width National IDs, and 1,000× financial unit slips without sending a single byte to the cloud and without buying a second GPU.
+
+In this walkthrough, we built a programmable **NVIDIA NeMo Guardrails** perimeter on **Red Hat OpenShift AI (RHOAI) 3.5.6** using **0 MiB extra GPU VRAM** — catching a default container setting leaking **19 raw PII strings** into pod logs and cutting median response time **37.1%** below an unprotected LLM.
+
+*(Part 07 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
 ---
 
