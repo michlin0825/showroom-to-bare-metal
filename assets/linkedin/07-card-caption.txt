@@ -1,5 +1,5 @@
-Your sovereign RAG pipeline hits 83.3% accuracy — and then Monday morning's security audit asks:
-"Prove patient records, National IDs, and 1,000x financial unit slips cannot cross the model boundary — with zero cloud egress and zero extra GPUs."
+Your sovereign RAG hits 83.3% on an 8 GB GPU — then Monday's security audit drops a hard line:
+"Block medical charts, National IDs, and 1,000x unit slips — with zero cloud egress and zero extra GPUs."
 
 Here is the 1-page visual summary from Part 07 of "Showroom to Bare Metal" using TrustyAI-managed NVIDIA NeMo Guardrails on OpenShift AI 3.5 (100% attack recall, 37.1% lower median latency, and 0 raw PII leaks in pod logs).
 

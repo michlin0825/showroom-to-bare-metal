@@ -1,7 +1,7 @@
 Most RAG demos look effortless because someone pre-sliced 2 clean pages before indexing.
-What happens when we drop all 293 untouched pages of real Taiwan FSC annual reports (TSMC, Cathay FHC) and NHIA cancer-drug reimbursement rules and amendments straight into OpenShift AI 3.5.6?
+Drop 293 untouched pages of real financial filings and cancer-drug rules in — and standard splitters break.
 
-In Part 05 of our "Showroom to Bare Metal" series (Part 2 of our Sovereign RAG deep dive), we documented the exact ingestion pipeline with 250-DPI source crops from live regulatory PDFs:
+In Part 05 of our "Showroom to Bare Metal" series (Part 2 of our Sovereign RAG deep dive on OpenShift AI 3.5.6), we documented the exact ingestion pipeline with 250-DPI source crops from live Taiwan FSC annual reports (TSMC, Cathay FHC) and NHIA cancer-drug amendments:
 
 • Double-page landscape financial tables: Replacing PyPDF text soup with Docling TableFormer + compact Markdown (-54.6% chunk bloat from whitespace trimming).
 • Detached financial units and red corporate stamps: Preserving "NT$ in thousands" headers, accounting parentheses for negative numbers, and detached statement headings with their sibling numeric tables that standard chunkers split apart.

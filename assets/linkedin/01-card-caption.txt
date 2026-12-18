@@ -1,5 +1,5 @@
 Cloud AI sandboxes make everything look effortless.
-Move the exact same stack onto an 8 GB bare-metal GPU without cloud load balancers, and hidden memory, UI, and routing assumptions surface fast.
+Move the exact same stack onto an 8 GB bare-metal GPU without cloud load balancers — and 4 hidden assumptions break fast.
 
 Here is our 1-page visual summary from Part 01 of "Showroom to Bare Metal" — plain-English takeaways before deploying OpenShift AI 3.5 on-premises or at the edge.
 

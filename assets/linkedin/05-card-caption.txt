@@ -1,5 +1,5 @@
 Most RAG demos look effortless because someone pre-sliced 2 clean pages before indexing.
-Drop 293 untouched pages of real financial reports and healthcare reimbursement rules into the pipeline, and standard PDF splitters break immediately.
+Drop 293 untouched pages of real financial filings and cancer-drug rules in — and standard splitters break.
 
 Here is the 1-page visual field guide from Part 05 of "Showroom to Bare Metal" — how layout-aware parsing, automatic OCR fallback, and spatial column cutting tame messy real-world documents.
 

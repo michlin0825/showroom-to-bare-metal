@@ -1,4 +1,5 @@
-Why do so many database, tokenizer, and VRAM issues stay invisible in managed cloud RAG — and which Taiwan Traditional Chinese failure modes still break in both cloud and on-prem?
+Managed cloud RAG hides database charsets, CJK tokenizers, and burst math behind one API call.
+Move onto sovereign bare metal — and 5 platform traps surface before your first document indexes.
 
 In Part 04 of our "Showroom to Bare Metal" series (Part 1 of our 3-part Sovereign RAG deep dive), we stood up a 100% Non-PRC enterprise RAG foundation on bare-metal OpenShift AI 3.5.6 with Milvus 2.5.27 and Kubeflow Pipelines v2 (KFP v2).
 

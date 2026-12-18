@@ -1,4 +1,5 @@
-Every Grafana chart glows green and every gateway returns HTTP 200 — yet 6 out of 7 enterprise AI agent queries silently failed, passing the wrong ticker to a tool, dropping a 1,000x currency unit, truncating math, or guessing a court precedent.
+Every Grafana chart glows green. Every API gateway returns HTTP 200 OK.
+Yet 6 of 7 executive AI agent queries silently failed — wrong tickers, 1,000x unit drops, and a hidden 530x tool stall.
 
 Here is the 1-page architectural cheat sheet from Part 08 (Bare-Metal Finale) of "Showroom to Bare Metal" using GA MLflow 3.14 Span Tracing, LangGraph HITL checkpoints, and bounded JSON-RPC 2.0 MCP tools on OpenShift AI 3.5 (14.3% -> 100.0% pass, 23.5% lower median latency, 0 MiB extra GPU VRAM).
 
@@ -7,4 +8,4 @@ What was the trickiest "silent HTTP 200" failure your team caught inside a multi
 Full walkthrough: https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp
 Declarative Manifests (no external API keys): https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5
 
-#RedHat #OpenShiftAI #MLflow #LangGraph #MCP #AgentOps #EnterpriseAI
+#RedHat #OpenShiftAI #MLflow #LangGraph #MCP #AgentOps

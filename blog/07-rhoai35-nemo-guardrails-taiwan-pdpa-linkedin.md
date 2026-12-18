@@ -1,7 +1,5 @@
-Your sovereign RAG pipeline finally hits 83.3% accuracy on an 8 GB bare-metal GPU.
-
-Then Monday morning's security review arrives:
-"Prove Taiwan PDPA Article 6 medical charts, National IDs, and 1,000x financial unit slips cannot cross the model boundary — with zero cloud egress and zero extra GPUs."
+Your sovereign RAG hits 83.3% on an 8 GB GPU — then Monday's security audit drops a hard line:
+"Block medical charts, National IDs, and 1,000x unit slips — with zero cloud egress and zero extra GPUs."
 
 In Part 07 of our "Showroom to Bare Metal" series, we deployed Red Hat's TrustyAI-managed NVIDIA NeMo Guardrails on OpenShift AI 3.5.6 (0 MiB extra GPU VRAM, strict restricted-v2 SCC, zero-egress NetworkPolicy) and benchmarked 4 modes across 18 live Taiwan PDPA prompts (plus 6 zero-egress network and audit checks — 24 probes total):
 

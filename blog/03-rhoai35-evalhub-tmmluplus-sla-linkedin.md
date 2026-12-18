@@ -1,4 +1,5 @@
 An 80% score on an English benchmark can lull an enterprise AI team into false confidence.
+On Traditional Chinese Taiwan law, the same 3B model fell to 40% — and a 40x larger cloud model still missed 30%.
 
 In Part 03 of our "Showroom to Bare Metal" series, we wired EvalHub v1 and MLflow 3.14 into our OpenShift AI 3.5.6 Model-as-a-Service (MaaS) gateway, benchmarked Traditional Chinese Taiwan Administrative Law (TMMLU+), and load-tested a single 50 W 8 GB RTX A1000 from C = 1 to 24 concurrent streaming users.
 

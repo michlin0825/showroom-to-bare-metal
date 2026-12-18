@@ -1,5 +1,5 @@
 Cloud AI sandboxes make everything look effortless.
-Strip away the 24 GB cloud GPU, 32 vCPUs, and AWS LoadBalancers — and every hidden assumption surfaces fast.
+Strip away the 24 GB cloud GPU, 32 vCPUs, and AWS LoadBalancers — and four hidden assumptions break fast.
 
 In Part 01 of our "Showroom to Bare Metal" series, we rebuilt Red Hat's OpenShift AI 3.5 workshop on a single bare-metal Minisforum MS-01 (Single Node OpenShift 4.20, 8 vCPUs, 1x 8 GB NVIDIA RTX A1000) — zero manual hot-patching, strict non-root security, 100% declarative YAML.
 

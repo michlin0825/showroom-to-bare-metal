@@ -1,4 +1,5 @@
-Data engineering beats parameter count — right up until a query demands multi-hop legal reasoning or 10-digit financial division.
+Data engineering beats parameter count — until a query hits multi-hop law or 10-digit financial math.
+Naive RAG crashed 12/12 on our 8 GB GPU. Four fixes hit 83.3% accuracy — and 4.80x faster TTFT.
 
 In Part 06 of our "Showroom to Bare Metal" series (the finale of our 3-part Sovereign RAG deep dive on OpenShift AI 3.5.6), we measured every retrieval stage, 8 GB GPU optimization, and compliance outcome in MLflow 3.14:
 

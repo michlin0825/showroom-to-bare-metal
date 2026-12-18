@@ -1,5 +1,5 @@
-An 80% score on an English benchmark can lull any enterprise AI team into false confidence.
-When we tested the exact same model on Traditional Chinese Taiwan Administrative Law, accuracy dropped to 40% — and even a 40x larger cloud model still missed 30%.
+An 80% score on an English benchmark can lull an enterprise AI team into false confidence.
+On Traditional Chinese Taiwan law, the same 3B model fell to 40% — and a 40x larger cloud model still missed 30%.
 
 Here is the 1-page visual summary from Part 03 of "Showroom to Bare Metal" covering automated quality gates (EvalHub + MLflow) and real GPU concurrency limits.
 

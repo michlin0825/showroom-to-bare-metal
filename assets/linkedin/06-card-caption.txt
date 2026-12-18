@@ -1,6 +1,7 @@
-Data engineering beats parameter count — right up until a question requires multi-hop legal reasoning or 10-digit financial division.
+Data engineering beats parameter count — until a query hits multi-hop law or 10-digit financial math.
+Naive RAG crashed 12/12 on our 8 GB GPU. Four fixes hit 83.3% accuracy — and 4.80x faster TTFT.
 
-In Part 06 of "Showroom to Bare Metal," we took the exact same 3B model on an 8 GB GPU from 16.7% to 83.3% compliance accuracy, cut first-token latency by 79.2% (4.80x faster), and drew the honest boundary where RAG stops and tool-calling begins.
+Here is the 1-page visual summary from Part 06 of "Showroom to Bare Metal" — showing the 4-stage Milvus 2.5 retrieval ladder, vLLM prefix caching (-79.2% TTFT), and the honest boundary where RAG stops and tool-calling begins.
 
 Have you ever seen RAG retrieval actually lower a smaller model's accuracy before adding a reranker or confidence threshold?
 

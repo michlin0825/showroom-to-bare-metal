@@ -1,4 +1,5 @@
-Why do regulated enterprises struggle when moving a clean cloud RAG prototype into real Asian financial and healthcare compliance?
+Managed cloud RAG prototypes look effortless until Asian financial and healthcare rules hit.
+Move to sovereign bare metal — and 5 hidden charset, OCR, and burst-sizing traps break fast.
 
 In Part 04 of "Showroom to Bare Metal" (Part 1 of our 3-part Sovereign RAG series), we compare managed cloud RAG against a 100% Non-PRC OpenShift AI 3.5 architecture — including burst sizing for Taiwan's annual filing wave (~1,800 listed and OTC firms).
 
