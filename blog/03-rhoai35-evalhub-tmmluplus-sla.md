@@ -7,7 +7,7 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png
 ---
 
-Governance without measurement is flying blind. Before an Enterprise Architect or AI Risk Committee green-lights production traffic, two tough questions always land on the table: *does the model actually hold up on local-language compliance exams?*, and *how many concurrent users can one GPU sustain before chat latency breaks?*
+Governance without measurement is flying blind. Before an Enterprise Architect or AI Risk Committee green-lights production traffic, two tough questions always land on the table: *does the model actually hold up on local-language compliance exams?* and *how many concurrent users can one GPU sustain before chat latency breaks?*
 
 In this walkthrough, we wired **EvalHub v1** and **MLflow 3.14.0** into our governed bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** gateway. Along the way, we exposed a hidden **30% Taiwan legal error rate** even on a 40× larger 120B cloud model — and pushed a single 50 W RTX A1000 to **520.5 tok/s** (19.1×) to pinpoint its exact interactive SLA ceiling.
 
