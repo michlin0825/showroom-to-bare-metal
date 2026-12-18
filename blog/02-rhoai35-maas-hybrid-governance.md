@@ -52,7 +52,7 @@ Each component in our lean 5-module `DataScienceCluster` *(DSC — RHOAI's top-l
 | | | |
 | **Authorino** *(Kuadrant / Red Hat Connectivity Link — Gateway API policy operator)* | **The Bouncer.** Validates every Bearer API key (`sk-oai-...`), resolves the tenant's tier (Free vs. Gold), and blocks unauthorized models with **HTTP 403**. | `kuadrant-system` (tuned 25m CPU) |
 | | | |
-| **Limitador** *(Kuadrant / Red Hat Connectivity Link)* | **The Token Meter.** Reads real prompt and completion token counts from every call and trips **HTTP 429** once a tenant exhausts its per-minute bucket. | `kuadrant-system` (tuned 50m CPU) |
+| **Limitador** *(Kuadrant)* | **The Token Meter.** Reads real prompt and completion token counts from every call and trips **HTTP 429** once a tenant exhausts its per-minute bucket. | `kuadrant-system` (tuned 50m CPU) |
 | | | |
 | **`TelemetryPolicy`** | **The FinOps Meter.** Labels Prometheus metrics with `cost_center` (`sandbox-free` vs. `prod-ai-gold`), `subscription`, `model`, and `user` for chargeback. | `openshift-ingress` |
 | | | |

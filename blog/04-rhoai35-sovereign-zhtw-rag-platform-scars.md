@@ -117,7 +117,7 @@ Error 1366 (22007): Incorrect string value: '\xE9\xA0\x98\xE5\x9F\x9F...'
 for column `mlpipeline`.`run_details`.`PipelineRuntimeManifest` at row 1
 ```
 
-Decoding those six hex bytes revealed the exact Traditional Chinese word **領域** (*domain*) sitting inside our `@dsl.component` Python code. Crucially, **`mariadb-dspa` never stores our PDFs, chunks, or vectors** — those live as native UTF-8 in MinIO and Milvus 2.5. MariaDB stores only KFP v2 control-plane metadata, including the component source code embedded in `PipelineRuntimeManifest`, whose default charset in RHOAI's embedded MariaDB is **`latin1` (`ISO-8859-1`)** *(a single-byte Western European charset that rejects 3-byte UTF-8 Chinese characters)*.
+Decoding those six hex bytes revealed the exact Traditional Chinese word **領域** (*domain*) sitting inside our `@dsl.component` Python code. Crucially, **`mariadb-dspa` never stores our PDFs, chunks, or vectors** — those live as native UTF-8 in MinIO and Milvus 2.5. MariaDB stores only KFP v2 control-plane metadata, including the component source code embedded in `PipelineRuntimeManifest`, whose default charset in RHOAI's embedded MariaDB is **`latin1` (`ISO-8859-1`)** — rejecting 3-byte UTF-8 Chinese characters on insert.
 
 Rather than manually running ALTER TABLE on an Operator-managed database pod (which creates undocumented drift), we kept `@dsl.component` string literals in pure 7-bit ASCII Unicode escapes (`\u9818\u57df`) inside `10-compile-kfp-pipeline.py`. Tracing that exact word across all five hops proves every downstream store still holds authentic UTF-8 Chinese:
 
@@ -137,7 +137,7 @@ For production clusters beyond a lab, teams have three clean options: pure-ASCII
 
 ### 2. IBM Granite 278M CPU bfloat16 Stall + Docling Whitespace Bloat (54.6% Cut)
 
-Our first full 92-page TSMC ingestion stalled past 20 minutes during embedding because two hidden issues compounded. First, Intel's i9-13900HK lacks AVX-512 BF16 instructions, forcing Granite 278M's default `torch.bfloat16` (16-bit Brain Floating Point) weights into slow scalar emulation. Casting weights with `.float()` to native AVX2 `float32` and setting `max_seq_length = 384` — trimming from 512 cuts quadratic CPU attention cost — immediately ran **1.42× faster** (4.35 s -> 3.07 s per 16-chunk batch). Second, Docling pretty-printed roughly 480,000 padding spaces across 97 TSMC Markdown tables (728K chars vs. 243K real text -> 1,412 bloated chunks); a 3-line `compact_md()` normalizer collapsed TSMC from **1,412 down to 641 clean chunks (54.6% less bloat)**.
+Our first full 92-page TSMC ingestion stalled past 20 minutes during embedding because two hidden issues compounded. First, Intel's i9-13900HK lacks AVX-512 BF16 instructions, forcing Granite 278M's default `torch.bfloat16` weights into slow scalar emulation. Casting weights with `.float()` to native AVX2 `float32` and setting `max_seq_length = 384` — trimming from 512 cuts quadratic CPU attention cost — immediately ran **1.42× faster** (4.35 s -> 3.07 s per 16-chunk batch). Second, Docling pretty-printed roughly 480,000 padding spaces across 97 TSMC Markdown tables (728K chars vs. 243K real text -> 1,412 bloated chunks); a 3-line `compact_md()` normalizer collapsed TSMC from **1,412 down to 641 clean chunks (54.6% less bloat)**.
 
 ### 3. Scheduled-Workflow Pod Timezone Crash
 
@@ -145,7 +145,7 @@ Setting `cronScheduleTimezone: Asia/Taipei` in DSPA v1 *(DataSciencePipelinesApp
 
 ### 4. Bare-Metal Internal Image Registry (Removed) + Fedora 40 Worker Build
 
-On `platform: none` SNO *(bare-metal Single-Node OpenShift with no cloud-provider storage)*, ClusterOperator `co/image-registry` reports `Available=True` even while `managementState: Removed`, causing `BuildConfig/rag-worker` to fail with `InvalidOutput`. Provisioning a 20 Gi LVMS PVC (`08a-enable-internal-registry.yaml`) and switching `configs.imageregistry` to `Managed` + `Recreate` *(the rollout strategy required for single-node `ReadWriteOnce` PVCs)* resolved it cleanly. Pinning our worker image (`08-rag-worker-build.yaml`) to **`fedora:40` (Python 3.12)** with CPU-only PyTorch then built Docling 2.x, Tesseract 5, Granite 278M, mMARCO, and pymilvus 2.5 in 13m 37s.
+On `platform: none` SNO *(bare-metal Single-Node OpenShift with no cloud-provider storage)*, ClusterOperator `co/image-registry` reports `Available=True` even while `managementState: Removed`, causing `BuildConfig/rag-worker` to fail with `InvalidOutput`. Provisioning a 20 Gi LVMS PVC (`08a-enable-internal-registry.yaml`) and switching `configs.imageregistry` to `Managed` + `Recreate` resolved it cleanly. Pinning our worker image (`08-rag-worker-build.yaml`) to **`fedora:40` (Python 3.12)** with CPU-only PyTorch then built Docling 2.x, Tesseract 5, Granite 278M, mMARCO, and pymilvus 2.5 in 13m 37s.
 
 ### 5. MLflow 3.14 /mlflow Subpath, Workspace RBAC, & Milvus UTF-8 Byte Width
 

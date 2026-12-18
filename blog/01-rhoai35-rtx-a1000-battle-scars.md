@@ -15,7 +15,7 @@ Cloud AI workshops almost always run on roomy 24 GB GPUs, dozens of vCPUs, and a
 
 Our starting point was Red Hat's official Red Hat OpenShift AI (RHOAI) 3.x showcase (`rhpds/redhat-openshift-ai-3-showroom`). In Red Hat's hosted AWS sandbox (`g5.2xlarge` with a 24 GB NVIDIA A10G), that lab demonstrates three modern pillars effortlessly:
 
-- Serving an LLM from an **OCI ModelCar** *(a container image that packages model weights directly inside an enterprise registry)* on **vLLM** *(a high-throughput GPU inference engine)* via KServe `RawDeployment`.
+- Serving an LLM from an **OCI ModelCar** *(a container image that packages model weights directly inside an enterprise registry)* on **vLLM** via KServe `RawDeployment`.
 - Chatting with the model inside RHOAI's **Gen AI Studio Playground**, connected to external tools over **MCP** *(Model Context Protocol, an open standard for LLM tool integration)*.
 - Exposing models through the Kubernetes **Gateway API** (`llm-d` + Red Hat Connectivity Link) to prepare for multi-tenant Model-as-a-Service.
 
@@ -111,7 +111,7 @@ Rather than editing live Deployments that OLM *(Operator Lifecycle Manager)* imm
 
 ### 2. The Exact KV-Cache Math That Saved Our 8 GB GPU from CUDA OOM
 
-Conceptually, fitting an LLM onto a small GPU comes down to four memory buckets: the model weights, PyTorch's CUDA runtime overhead, the **KV cache** *(working memory that stores conversation tokens during generation)*, and optional CUDA Graph capture buffers.
+Conceptually, fitting an LLM onto a small GPU comes down to four memory buckets: the model weights, PyTorch's CUDA runtime overhead, the **KV cache**, and optional CUDA Graph capture buffers.
 
 The upstream workshop launches Llama-3.2-3B-Instruct in FP16 with `--max-model-len=20000` and `--gpu-memory-utilization=0.95`. On our 8,188 MiB RTX A1000, vLLM crashed immediately with CUDA OOM. Working out the exact Grouped-Query Attention (GQA) memory budget showed why:
 

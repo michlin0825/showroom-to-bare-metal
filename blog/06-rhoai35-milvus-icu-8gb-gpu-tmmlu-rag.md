@@ -17,7 +17,7 @@ Tightening retrieval and inference engineering lifted Recall@3 from **40% to 90%
 
 ## 1. Plane 2 Architecture: Zero Margin for Sloppy Retrieval on 8 GB VRAM
 
-On a 200K-token cloud API, dumping 10 loose PDF chunks into a prompt hides bad retrieval behind a quietly inflated token bill. On an 8 GB bare-metal GPU, there is zero margin for waste: because Llama-3.2-3B-Instruct and its **KV cache** *(Key-Value attention cache, `--max-model-len=2048`)* already occupy 7,475 / 8,188 MiB, every single prompt token and CPU millisecond has to earn its keep.
+On a 200K-token cloud API, dumping 10 loose PDF chunks into a prompt hides bad retrieval behind a quietly inflated token bill. On an 8 GB bare-metal GPU, there is zero margin for waste: because Llama-3.2-3B-Instruct and its KV cache (`--max-model-len=2048`) already occupy 7,475 / 8,188 MiB, every single prompt token and CPU millisecond has to earn its keep.
 
 Here in **Plane 2 (Online Retrieval & Inference)**, we tackle the retrieval and latency hurdles (**C5–C6, C8–C10**) straight against those hardware limits — proving how hybrid CJK search, sibling-table lookup, confidence gating, and prefix caching turn an 8 GB card into an accurate compliance engine.
 
@@ -45,7 +45,7 @@ Taiwan compliance queries blend **continuous Traditional Chinese prose** (which 
 To measure each layer's real marginal value on the exact same 293 pages, we evaluated a **12-question compliance suite** (**6 FSC financial + 4 NHIA oncology + 2 unanswerable abstention traps**) against both a baseline Milvus `standard` whitespace analyzer and our production Unicode **ICU** *(International Components for Unicode, a CJK-aware word tokenizer)* collection. Retrieval quality (**Recall@3** and **MRR**) is measured across the **10 answerable questions** (6 FSC + 4 NHIA):
 - **Recall@3:** Whether the ground-truth chunk appeared anywhere inside the top 3 retrieved results.
 - **MRR (Mean Reciprocal Rank):** How close to rank #1 the right chunk landed (1.0 = always #1, 0.5 = #2).
-- **RRF (Reciprocal Rank Fusion):** Combines **BM25** *(lexical keyword scoring)* and semantic lists by rank order rather than brittle manual score weights.
+- **RRF (Reciprocal Rank Fusion):** Combines BM25 keyword matches and dense semantic vectors by rank order rather than brittle manual score weights.
 
 | Retrieval Stage | Engine Configuration | Recall@3 | MRR | Diagnostic Takeaway |
 | :--- | :--- | :---: | :---: | :--- |

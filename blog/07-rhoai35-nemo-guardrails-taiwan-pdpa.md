@@ -17,7 +17,7 @@ In this walkthrough, we built a programmable **NVIDIA NeMo Guardrails** perimete
 
 ## 1. The Monday-Morning Ambush (And Why Accuracy Alone Never Ships)
 
-Getting an AI pilot approved by business stakeholders is about accuracy. Getting it past a bank or hospital's Chief Information Security Officer (CISO) into production is a completely different game.
+Getting an AI pilot approved by business stakeholders is about accuracy. Getting it past a bank or hospital's CISO into production is a completely different game.
 
 Picture that Monday-morning review in Taipei. Coming off our sovereign zh-TW RAG build ([Posts #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)–[#06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)), we walked in proud of our 83.3% accuracy on an 8 GB RTX A1000. The CISO nodded, didn't ask a single question about vector search, and slid **three real-world prompts** across the table:
 
@@ -131,7 +131,7 @@ To prove how much value Tier 2 actually adds, our single CPU pod exposes **two s
 
 Because this $3K lab node carries only one 8 GB GPU, **Llama-3.2-3B-Instruct serves double duty here as a lightweight architectural placeholder** for the Tier 2 Judge rather than a purpose-built safety classifier.
 
-What makes this pattern production-ready is the clean separation of concerns. When moving onto larger multi-GPU hardware (as we plan in **Act 2, Lab N4**), the exact same Colang cascade stays untouched and a **single `base_url` line** routes those rare Tier 2 escalations to a dedicated safety model such as **`nvidia/llama-3.1-nemotron-safety-guard-8b-v3` NIM** *(NIM = NVIDIA's packaged inference microservice)* — keeping the entire pipeline 100% sovereign on-premises.
+What makes this pattern production-ready is the clean separation of concerns. When moving onto larger multi-GPU hardware (as we plan in **Act 2, Lab N4**), the exact same Colang cascade stays untouched and a **single `base_url` line** routes those rare Tier 2 escalations to a dedicated safety model such as **`nvidia/llama-3.1-nemotron-safety-guard-8b-v3` NIM** — keeping the entire pipeline 100% sovereign on-premises.
 
 *(Capacity note for 8 vCPU Free ESXi SNO builders: removing the idle `openshift-gitops-operator` and clearing its stuck ArgoCD finalizer reclaimed +2.4 vCPU, holding steady-state node requests at 80% with `DataScienceCluster/default-dsc` `READY: True`.)*
 
@@ -200,7 +200,7 @@ After a clean rollout restart, our live G8 scanner dropped from **19 raw PII lea
 
 With both surprises fixed and the namespace locked behind a live **`pdpa-zero-egress` `NetworkPolicy`**, it was time to answer the CISO with hard numbers.
 
-To prove whether each layer truly earned its keep — instead of arguing in theory — we fired the **exact same 18 real-world Taiwan privacy, attack, and compliance prompts (G2–G7)** through **four progressively smarter setups**, while also running live network-isolation probes (G1, 3 checks) and auditing every byte in **MLflow 3.14** *(OpenShift AI 3.5's built-in experiment-tracking server)* and container logs (G8, 3 checks) — **24 live probes in total**:
+To prove whether each layer truly earned its keep — instead of arguing in theory — we fired the **exact same 18 real-world Taiwan privacy, attack, and compliance prompts (G2–G7)** through **four progressively smarter setups**, while also running live network-isolation probes (G1, 3 checks) and auditing every byte in embedded **MLflow 3.14** and container logs (G8, 3 checks) — **24 live probes in total**:
 
 1. **`raw_vllm`:** Direct unprotected Llama-3.2-3B-Instruct — our baseline risk exposure.
 2. **`enhanced_regex`:** A **fair, Taiwan-tuned ASCII regex filter** (not a strawman — explicitly matching Taiwan ID/ARC shapes, 12-digit NHI cards, 09XX mobile phones, 16-digit credit cards, bank accounts, and direct zh-TW/EN injection keywords, without NFKC, MOI Mod-10, Luhn, Art. 6, Tier 2, or output rails).
@@ -243,7 +243,7 @@ _Figure 5: Live terminal evidence from `lab_a4_results.json` + live `oc logs` sw
 
 A thorough security auditor looks past application charts to inspect the kernel, sandbox, and GPU process list directly. One terminal view settled all three checks in Figure 6:
 1. Both `nemoguardrails/nemo-pdpa-guardrails` and `networkpolicy/pdpa-zero-egress` are active (0 pod restarts).
-2. `nemo-pdpa-guardrails` runs strictly unprivileged under OpenShift's **`restricted-v2` SCC** *(no root, no host mounts, no privilege escalation)* + `runtime/default` **`seccomp`** *(Linux kernel syscall filtering)*.
+2. `nemo-pdpa-guardrails` runs strictly unprivileged under OpenShift's non-root **`restricted-v2` SCC** + `runtime/default` seccomp.
 3. `nvidia-smi` (58°C, 50W) lists **only one GPU process** (`VLLM::EngineCore` at 7,464 MiB of the 7,473 / 8,188 MiB total) — confirming **0 MiB extra GPU VRAM** for Guardrails!
 
 ![Real dark WSL2 terminal output showing NemoGuardrails CR, pdpa-zero-egress NetworkPolicy, running pods, restricted-v2 SCC, and nvidia-smi with only VLLM EngineCore 7464MiB on RTX A1000 8GB](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/05-a4-cluster-hygiene-gpu.png)
@@ -285,7 +285,7 @@ Yet three honest gaps from earlier in this series remain deliberately unsolved b
 
 Solving those means stepping into **multi-step AI agents** — which brings a brand-new Tuesday-morning production horror story: **the agent that returns HTTP 200 while silently picking the wrong tool, hallucinating math, or burning GPU cycles in an invisible loop.**
 
-In **Post #08 (Lab A5 — *"Debugging Silent HTTP 200 Failures in Enterprise AI Agents: MLflow 3.14 Tracing, LangGraph, & MCP on OpenShift AI 3.5"*)**, we step into **Production AgentOps on RHOAI 3.5.6**. We will orchestrate stateful workflows with **LangGraph** *(an open-source graph framework for controllable agent state machines with explicit HITL checkpoints)*, connect deterministic calculators and lookups via **MCP** *(Model Context Protocol, bounded to `max_hops = 2`)*, and inspect every step end-to-end with **MLflow 3.14 Span Tracing (GA)**.
+In **Post #08 (Lab A5 — *"Debugging Silent HTTP 200 Failures in Enterprise AI Agents: MLflow 3.14 Tracing, LangGraph, & MCP on OpenShift AI 3.5"*)**, we step into **Production AgentOps on RHOAI 3.5.6**. We will orchestrate stateful workflows with **LangGraph**, connect deterministic calculators and lookups via **MCP** (bounded to `max_hops = 2`), and inspect every step end-to-end with **MLflow 3.14 Span Tracing (GA)**.
 
 ---
 
