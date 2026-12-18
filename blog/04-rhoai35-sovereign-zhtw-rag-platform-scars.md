@@ -135,9 +135,9 @@ Rather than manually running ALTER TABLE on an Operator-managed database pod (wh
 
 For production clusters beyond a lab, teams have three clean options: pure-ASCII `\uXXXX` escapes (our portable lab choice, paired with ASCII-slugged S3 object keys), baking UTF-8 helper modules directly into the worker container image so CJK source never touches MariaDB, or configuring Red Hat's officially supported external `utf8mb4` database (`dspa.spec.database.externalDB`) — which is also required if users upload raw non-ASCII filenames (such as `台積電年報.pdf`) as pipeline run parameters.
 
-### 2. IBM Granite 278M CPU bfloat16 Stall + Docling Whitespace Bloat (-54.6%)
+### 2. IBM Granite 278M CPU bfloat16 Stall + Docling Whitespace Bloat (54.6% Cut)
 
-Our first full 92-page TSMC ingestion stalled past 20 minutes during embedding because two hidden issues compounded. First, Intel's i9-13900HK lacks AVX-512 BF16 instructions, forcing Granite 278M's default `torch.bfloat16` (16-bit Brain Floating Point) weights into slow scalar emulation. Casting weights with `.float()` to native AVX2 `float32` and setting `max_seq_length = 384` — trimming from 512 cuts quadratic CPU attention cost — immediately ran **1.42× faster** (4.35 s -> 3.07 s per 16-chunk batch). Second, Docling pretty-printed roughly 480,000 padding spaces across 97 TSMC Markdown tables (728K chars vs. 243K real text -> 1,412 bloated chunks); a 3-line `compact_md()` normalizer collapsed TSMC from **1,412 down to 641 clean chunks (-54.6% bloat)**.
+Our first full 92-page TSMC ingestion stalled past 20 minutes during embedding because two hidden issues compounded. First, Intel's i9-13900HK lacks AVX-512 BF16 instructions, forcing Granite 278M's default `torch.bfloat16` (16-bit Brain Floating Point) weights into slow scalar emulation. Casting weights with `.float()` to native AVX2 `float32` and setting `max_seq_length = 384` — trimming from 512 cuts quadratic CPU attention cost — immediately ran **1.42× faster** (4.35 s -> 3.07 s per 16-chunk batch). Second, Docling pretty-printed roughly 480,000 padding spaces across 97 TSMC Markdown tables (728K chars vs. 243K real text -> 1,412 bloated chunks); a 3-line `compact_md()` normalizer collapsed TSMC from **1,412 down to 641 clean chunks (54.6% less bloat)**.
 
 ### 3. Scheduled-Workflow Pod Timezone Crash
 

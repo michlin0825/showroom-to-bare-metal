@@ -1,7 +1,7 @@
 ---
 title: "Data Engineering Beats Parameter Count: Milvus 2.5 ICU Hybrid RAG, 8 GB GPU Prefix Caching, & Closing Taiwan TMMLU+"
 published: true
-description: "Plane 2 empirical proofs on RHOAI 3.5.6 + RTX A1000 8 GB: 4-stage Milvus 2.5 ICU retrieval breakdown (40% to 90% Recall@3, 0.850 MRR), Naive 12/12 HTTP 400 vs Hero 83.3%, 4.80x vLLM prefix caching, -59.7% CPU rerank fix, Adaptive TMMLU+ closure, and MLflow 3.14 audit."
+description: "Plane 2 empirical proofs on RHOAI 3.5.6 + RTX A1000 8 GB: 4-stage Milvus 2.5 ICU retrieval breakdown (40% to 90% Recall@3, 0.850 MRR), Naive 12/12 HTTP 400 vs Hero 83.3%, 4.80x vLLM prefix caching, 59.7% CPU rerank cut, Adaptive TMMLU+ closure, and MLflow 3.14 audit."
 tags: openshift, ai, rag, benchmarks
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/06-cover.png
@@ -98,8 +98,8 @@ _Figure 4: Live `nvidia-smi` inside `llama-32-3b-instruct` (vLLM v0.24.0, CUDA 1
 Three concrete performance lessons came straight out of those 8 GB constraints:
 
 1. **Why Naive RAG Crashed 12 / 12 (100%) With HTTP 400:** Because Traditional Chinese tokenizes at roughly 1.3–1.8 tokens per character in Llama 3, stuffing `top_k=10` PyPDF chunks into vLLM blew past our 2,048-token ceiling on every single query. By contrast, our **Precision top-3 (Hero RAG)** averaged **1,411.5 prompt tokens** (0 overflows, **83.3%** accuracy — NHIA 4/4, ABST 2/2). On a 200K-window cloud model like Claude, sloppy `top_k=10` wouldn't crash — it would quietly inflate monthly token bills 3–5×, meaning the exact precision discipline forced by an 8 GB GPU cuts cloud token spend by ~70% too.
-2. **vLLM `--enable-prefix-caching` (4.80× Faster TTFT):** Analysts rarely ask one isolated question; they interrogate the same financial table or NHIA bulletin repeatedly under the same zh-TW system prompt. Enabling prefix caching let vLLM hash and reuse prefilled KV-cache blocks directly in VRAM — cutting TTFT from **383.5 ms (cold) down to 79.9 ms (warm, -79.2%)**.
-3. **Instrumenting the Latency Waterfall (-59.7% CPU Rerank Cut):** Run-1 profiling showed embedding (65.1 ms) and Milvus hybrid search (4.3 ms) were tiny, while CPU mMARCO reranking (top-15 candidates × 1,000 chars) on our Intel i9-13900HK consumed **2,606.2 ms — half of total end-to-end latency!** Tightening the rerank window to **top-8 × 550 chars** cut CPU reranking to **1,049.8 ms (2.48× faster)** with zero accuracy loss, and paired with Companion Lookup, MRR reached 0.850.
+2. **vLLM `--enable-prefix-caching` (4.80× Faster TTFT):** Analysts rarely ask one isolated question; they interrogate the same financial table or NHIA bulletin repeatedly under the same zh-TW system prompt. Enabling prefix caching let vLLM hash and reuse prefilled KV-cache blocks directly in VRAM — cutting TTFT from **383.5 ms (cold) down to 79.9 ms (warm, 79.2% lower)**.
+3. **Instrumenting the Latency Waterfall (59.7% CPU Rerank Cut):** Run-1 profiling showed embedding (65.1 ms) and Milvus hybrid search (4.3 ms) were tiny, while CPU mMARCO reranking (top-15 candidates × 1,000 chars) on our Intel i9-13900HK consumed **2,606.2 ms — half of total end-to-end latency!** Tightening the rerank window to **top-8 × 550 chars** cut CPU reranking to **1,049.8 ms (2.48× faster)** with zero accuracy loss, and paired with Companion Lookup, MRR reached 0.850.
 
 ---
 

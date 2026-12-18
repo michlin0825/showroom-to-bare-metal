@@ -196,7 +196,7 @@ After a clean rollout restart, our live G8 scanner dropped from **19 raw PII lea
 
 ---
 
-## 6. The Payoff: Four Setups, 24 Live Probes, and a -37.1% Latency Twist
+## 6. The Payoff: Four Setups, 24 Live Probes, and a 37.1% Latency Drop
 
 With both surprises fixed and the namespace locked behind a live **`pdpa-zero-egress` `NetworkPolicy`**, it was time to answer the CISO with hard numbers.
 

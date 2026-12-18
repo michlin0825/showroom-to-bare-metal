@@ -3,7 +3,7 @@ Drop 293 untouched pages of real financial filings and cancer-drug rules in — 
 
 In Part 05 of our "Showroom to Bare Metal" series (Part 2 of our Sovereign RAG deep dive on OpenShift AI 3.5.6), we documented the exact ingestion pipeline with 250-DPI source crops from live Taiwan FSC annual reports (TSMC, Cathay FHC) and NHIA cancer-drug amendments:
 
-• Double-page landscape financial tables: Replacing PyPDF text soup with Docling TableFormer + compact Markdown (-54.6% chunk bloat from whitespace trimming).
+• Double-page landscape financial tables: Replacing PyPDF text soup with Docling TableFormer + compact Markdown (54.6% less chunk bloat from whitespace trimming).
 • Detached financial units and red corporate stamps: Preserving "NT$ in thousands" headers, accounting parentheses for negative numbers, and detached statement headings with their sibling numeric tables that standard chunkers split apart.
 • 0-byte scanned CPA Audit Reports: Catching image-only signature pages where PyPDF returns 0 characters — and recovering 3,379 clean Traditional Chinese characters via Tesseract 5 OCR in 10.85 seconds.
 • Fine-grained drug-reimbursement isolation: Keeping neighboring NHIA cancer-drug clauses (3-year vs. 5-year vs. 4-year rules) cleanly separated so the LLM never blends eligibility criteria.

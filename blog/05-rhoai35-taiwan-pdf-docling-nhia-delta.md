@@ -27,7 +27,7 @@ Before zooming into our **five ingestion-led document-engineering challenges (C1
 
 | ID | Taiwan Enterprise RAG Challenge | Primary Plane | Exact Technique Used | Where Covered |
 | :-: | :--- | :---: | :--- | :---: |
-| **C1** | **Multi-Header & Double-Page FSC** *(Financial Supervisory Commission)* **Financial Spreads** | Plane 1 | Docling 2.x TableFormer + `compact_md()` (-54.6% Markdown space trim) | **Part 2 (§2)** |
+| **C1** | **Multi-Header & Double-Page FSC** *(Financial Supervisory Commission)* **Financial Spreads** | Plane 1 | Docling 2.x TableFormer + `compact_md()` (54.6% Markdown space trim) | **Part 2 (§2)** |
 | | | | | |
 | **C2** | **ROC** *(Republic of China)* **Years (民國114年), Accounting Parentheses (2,969,734), & Detached Units (單位：新台幣仟元)** | Plane 1 + 2 | Domain unit-lifting regex + contextual zh-TW header + Same-Page Companion (< 3 ms) | **Part 2 (§3) & Part 3** |
 | | | | | |
@@ -43,7 +43,7 @@ Before zooming into our **five ingestion-led document-engineering challenges (C1
 | | | | | |
 | **C8** | **Out-of-Scope Hallucination & Unfunded Prompt Burn** | Plane 2 | mMARCO Cross-Encoder confidence gate (`top_score < 2.5` -> abstain, 0 GPU tokens) | **Part 3 (Post #06)** |
 | | | | | |
-| **C9** | **8 GB VRAM 2,048-Token Crash & Latency Waterfall** | Plane 2 | Precision top-3 (1,411.5 avg tok) + vLLM `--enable-prefix-caching` (4.80× TTFT) + CPU rerank cut (-59.7%) | **Part 3 (Post #06)** |
+| **C9** | **8 GB VRAM 2,048-Token Crash & Latency Waterfall** | Plane 2 | Precision top-3 (1,411.5 avg tok) + vLLM `--enable-prefix-caching` (4.80× TTFT) + 59.7% CPU rerank cut | **Part 3 (Post #06)** |
 | | | | | |
 | **C10** | **10-Digit Multi-Row Financial Arithmetic (3B Boundary)** | Plane 2 (→ Agentic Tool) | Honest boundary (3B 58.73% vs. exact 58.66%, +7 bps) -> deterministic MCP tool in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp) | **Part 3 (Post #06)** |
 
@@ -61,7 +61,7 @@ _Figure 1: Real 250-DPI crop of `tsmc-2330-2025-annual.pdf` p.65 — Red Box = C
 
 Traditional stream-order parsers like PyPDF scan horizontally across the entire page width, interleaving Left Row 1 (3,809,054,272) straight into Right Row 1 (3,784,388,760) as a scrambled line of digits.
 
-**Docling's TableFormer** *(IBM/Red Hat's open-source table-structure recognition model)* detects the two disjoint table bounding boxes first and reconstructs each grid's rows and columns independently into Markdown pipes. Passing that output through our 3-line `compact_md()` whitespace normalizer collapses Docling's ~480,000 pretty-printed Markdown table-padding spaces, cutting TSMC's 92-page index from **1,412 to 641 clean chunks (-54.6% bloat)** with 100% intact column alignment.
+**Docling's TableFormer** *(IBM/Red Hat's open-source table-structure recognition model)* detects the two disjoint table bounding boxes first and reconstructs each grid's rows and columns independently into Markdown pipes. Passing that output through our 3-line `compact_md()` whitespace normalizer collapses Docling's ~480,000 pretty-printed Markdown table-padding spaces, cutting TSMC's 92-page index from **1,412 to 641 clean chunks (54.6% less bloat)** with 100% intact column alignment.
 
 ---
 
