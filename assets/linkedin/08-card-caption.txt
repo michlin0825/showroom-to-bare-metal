@@ -1,5 +1,5 @@
 Every Grafana chart glows green. Every API gateway returns HTTP 200 OK.
-Yet 6 of 7 executive AI agent queries silently failed — wrong tickers, 1,000x unit drops, and a hidden 530x tool stall.
+Yet 6 of 7 AI agent queries silently failed — wrong tickers, 1,000x unit drops, or truncated math — while a 7th hid a 1.85s stall.
 
 Here is the 1-page architectural cheat sheet from Part 08 (Bare-Metal Finale) of "Showroom to Bare Metal" using GA MLflow 3.14 Span Tracing, LangGraph HITL checkpoints, and bounded JSON-RPC 2.0 MCP tools on OpenShift AI 3.5 (14.3% -> 100.0% pass, 23.5% lower median latency, 0 MiB extra GPU VRAM).
 

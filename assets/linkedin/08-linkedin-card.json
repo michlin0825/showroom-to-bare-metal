@@ -10,7 +10,7 @@
   "points": [
     {
       "title": "Why Green Dashboards Miss Multi-Step Agent Bugs",
-      "detail": "An agent can return HTTP 200 while passing the wrong tool argument, ignoring a verified tool result, or hiding a 530× downstream stall."
+      "detail": "An agent can return HTTP 200 while passing the wrong tool argument, ignoring a verified tool result, or hiding a 1.85s downstream stall."
     },
     {
       "title": "4 Guardrail Checkpoints + NeMo Before MaaS",

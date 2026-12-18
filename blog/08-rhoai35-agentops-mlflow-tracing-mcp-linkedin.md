@@ -1,10 +1,10 @@
 Every Grafana chart glows green. Every API gateway returns HTTP 200 OK.
-Yet 6 of 7 executive AI agent queries silently failed — wrong tickers, 1,000x unit drops, and a hidden 530x tool stall.
+Yet 6 of 7 AI agent queries silently failed — wrong tickers, 1,000x unit drops, or truncated math — while a 7th hid a 1.85s stall.
 
 In Part 08 (Bare-Metal Finale) of our "Showroom to Bare Metal" series, we built a Production AgentOps stack on Red Hat OpenShift AI 3.5.6 (single 8 GB NVIDIA RTX A1000, 0 MiB extra GPU VRAM, strict restricted-v2 SCC, zero-egress NetworkPolicy) pairing GA MLflow 3.14 Span Tracing, LangGraph HITL checkpoints, and a bounded JSON-RPC 2.0 MCP server — and benchmarked v1-buggy-agent against v2-hardened-agent across 7 live enterprise scenarios:
 
 • Accuracy & Silent Failures: 14.3% (6 silent HTTP 200 failures) -> 100.0% (0 silent failures)
-• Millisecond Latency Attribution (CSI-02, 5,300.6 ms): MLflow 3.14 span tracing isolated a 1,854.5 ms MCP tool stall (35.0%, 530x slower than healthy) vs. 3,428.9 ms across two vLLM GPU calls (64.7%) and 17.2 ms for LangGraph + 4 guardrail checks (0.3%) — stopping false blame on the 8 GB GPU
+• Millisecond Latency Attribution (CSI-02, 5,300.6 ms): MLflow 3.14 span tracing isolated a 1,854.5 ms MCP tool stall (35.0% of total latency, injected fault vs. 3.5 ms baseline) vs. 3,428.9 ms across two vLLM GPU calls (64.7%) and 17.2 ms for LangGraph + 4 guardrail checks (0.3%) — stopping false blame on the 8 GB GPU
 • Faster Median Latency: 5,331.0 ms -> 4,078.6 ms (23.5% lower p50) because tight MCP JSON grounding stopped the 3B model from rambling through ungrounded arithmetic
 • Real Human-in-the-Loop (HITL): LangGraph interrupt() paused durably on a 1,000x NTD unit drop ("元" vs. "仟元") until resumed by cfo-risk-officer (0.0% -> 100.0% HITL compliance)
 

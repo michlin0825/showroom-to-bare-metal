@@ -247,7 +247,7 @@ Here is the complete 7-scenario ledger from our live cluster (`assets/a5/lab_a5_
 | | | | | | | |
 | **CSI-01** | **Wrong Tool Argument** (Cathay query sent `"TSMC"`) | SILENT FAIL | **PASS** | 1 → 1 | 3,117.6 ms (99.3% / 0.1%) | Pre-tool schema check caught `"TSMC"` returning a not-found payload on v1 |
 | | | | | | | |
-| **CSI-02** | **Hidden 1,850 ms Tool Stall** (Cathay p.59 lookup) | PASS | **PASS** | 1 → 1 | 5,300.6 ms (64.7% / 35.0%) | Span trace isolated 1,854.5 ms (530× stall) vs. 3,428.9 ms GPU |
+| **CSI-02** | **Hidden 1,850 ms Tool Stall** (Cathay p.59 lookup) | PASS | **PASS** | 1 → 1 | 5,300.6 ms (64.7% / 35.0%) | Span trace isolated 1,854.5 ms MCP stall (35.0%) vs. 3,428.9 ms GPU (64.7%) |
 | | | | | | | |
 | **CSI-03** | **Valid-Tool Override** (TSMC margin: `MCP=58.66%` vs. LLM) | SILENT FAIL | **PASS** | 1 → 1 | 5,385.2 ms (99.6% / 0.1%) | Tool-bound prompt + post-check stopped 3B from ignoring MCP's exact 58.66% and recalculating on the fly |
 
@@ -269,14 +269,26 @@ A pass/fail scoreboard tells us *whether* a release improved; opening individual
 
 The **Details & Timeline** tree confirms all 7 nested spans in exact execution order (5.30s total): `guardrail_check_1_input` → `llm_router_plan` (1.14 s) → `guardrail_check_2_tool_input` → `mcp:lookup_filing_page` (1.85 s) → `guardrail_check_3_tool_output` → `llm_synthesize` (2.29 s) → `guardrail_check_4_output_hitl`.
 
-Inspecting the top-level **Summary** timeline alongside the `mcp:lookup_filing_page` child span's **Inputs / Outputs** (`_mcp_server_elapsed_ms: 1,850.16 ms`) and **Attributes** (`mcp.elapsed_ms: 1,854.5 ms`) isolates the exact wall-clock split (5,300.6 ms total): both vLLM GPU calls combined took **3,428.9 ms (64.7%)**, the stalled MCP tool took **1,854.5 ms (35.0%)** — **530× slower** than its healthy 3.5 ms baseline — and LangGraph plus all four guardrail spans added just **17.2 ms (0.3%)**.
+Inspecting the top-level **Summary** timeline alongside the `mcp:lookup_filing_page` child span's **Inputs / Outputs** (`_mcp_server_elapsed_ms: 1,850.16 ms`) and **Attributes** (`mcp.elapsed_ms: 1,854.5 ms`) isolates the exact wall-clock split (5,300.6 ms total): both vLLM GPU calls combined took **3,428.9 ms (64.7%)**, the stalled MCP tool took **1,854.5 ms (35.0%)** (vs. 3.5 ms healthy baseline), and LangGraph plus all four guardrail spans added just **17.2 ms (0.3%)**.
 
 **2. Catching Fast HTTP 200 Silent Logic Bugs (CSI-01 Cathay & CSI-03 TSMC):** Span payloads are equally decisive when latency looks completely healthy (3.7–4.0 ms tool calls) yet the business answer is wrong:
 
 - **CSI-01 (Wrong Tool Argument on Cathay):** Asked for Cathay Financial's (2882) 2025 Vietnam subsidiary figures, `v1-buggy-agent`'s `mcp:lookup_filing_page` span immediately exposed `"company_code": "TSMC"` and `mcp.found=false`, explaining why the agent politely answered `"我查無相關資料。"` *(no data found)* in 1,587.8 ms — eliminated once Checkpoint #2 enforced `"2882"`.
 - **CSI-03 (Valid-Tool Override on TSMC):** Asked to verify TSMC's 2025 gross margin (3,784,388,760 revenue vs. 1,564,313,067 cost, NT$ thousands), `v1-buggy-agent`'s `mcp:calc_financial_ratio` span returned the exact 58.66% in 3.7 ms, while the very next `llm_synthesize` span ignored it, burned 168 completion tokens (6,106.1 ms GPU), and truncated mid-equation — proving the defect lived in the final-answer prompt rather than the tool.
 
-*(And for **A5-04** — TSMC's 1,000× unit-drop guard — the live trace exposes something even more fundamental: where automation must pause for human sign-off, which we examine directly in Section 6.)*
+**3. Pausing Durably for Human Sign-Off (A5-04 — TSMC 1,000× Unit Drop):** For high-stakes financial or clinical drafts, observability must do more than log a mistake after the fact — it must capture a hard execution boundary where automation pauses for an accountable human. Below is our live **A5-04** trace (**`tr-28fa32d2bbb3e2e9d1e71a11a98f4d99`**, 2.76s) inside RHOAI 3.5.6 MLflow 3.14:
+
+![Live RHOAI 3.5.6 MLflow 3.14 Trace for A5-04 Showing Real LangGraph interrupt() Pause and cfo-risk-officer Command(resume) Approval](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/02b-a5-mlflow-hitl-interrupt.png)
+
+Look closely at the bottom two spans in the **Trace breakdown** tree on the left: the first **`guardrail_check_4_output_hitl`** span carries a red indicator where **LangGraph's `interrupt()`** halted execution on the 1,000× unit-drop draft (新台幣3,784,388,760元). Immediately beneath it, the second **`guardrail_check_4_output_hitl`** span records the resumed run after `cfo-risk-officer` submitted `APPROVE_CORRECTION`, producing `action: HITL_RESUMED_CORRECTED` and restoring 新台幣仟元.
+
+It is worth being transparent about how that pause/resume is wired under the hood. Better RAG reduces hallucinations and deterministic MCP tools eliminate arithmetic drift, yet neither guarantees zero risk on material financial or clinical outputs; ultimately, **an accountable human backed by verifiable evidence is the final safety net**.
+
+In our automated Lab A5 suite (`08-run-agentops-csi-suite.py`), `MemorySaver()` holds the frozen checkpoint strictly in-memory inside the Python process under its `thread_id`, and our test harness immediately simulates the reviewer's toggle by sending `Command(resume=...)` so we can verify the real pause/resume execution path end-to-end. Moving that exact pattern to enterprise production requires **zero changes to the LangGraph node logic**:
+
+1. **External Persistent Checkpointer (`PostgresSaver`):** Swap `MemorySaver()` to `PostgresSaver` backed by an HA PostgreSQL database external to the ephemeral OpenShift pods, so paused workflows survive pod evictions, rolling upgrades, and horizontal scaling.
+2. **Async Approval Portal / Queue (HTTP 202):** When `interrupt()` fires, the API server returns HTTP 202 Accepted with the `thread_id`, posts an approval card (flagged draft, tool JSON, and MLflow trace ID) to an internal compliance portal, ServiceNow queue, or Slack/Teams channel, and immediately frees the pod.
+3. **Authenticated Resume Webhook:** Hours or days later, when the risk officer clicks **Approve** (with SSO/OIDC populating `reviewer`), a webhook fires `Command(resume=...)` for that `thread_id` — allowing any live agent replica to reload the saved state from PostgreSQL and finish cleanly.
 
 ### Distilling the Toolkit: The 6-Ingredient Production Agent Blueprint
 
@@ -287,7 +299,7 @@ Only after watching all seven business scenarios move from 14.3% to 100.0% — a
 3. **Tool-Grounded Final Answer + Deterministic Post-Check:** Anchor the final prompt directly to the verified MCP JSON payload and verify exact figures (58.66%) survive verbatim — stopping small LLMs from overriding correct tool results with mental math.
 4. **Durable Human-in-the-Loop (HITL) Checkpoints:** Freeze material-risk workflows via LangGraph `interrupt()` until an accountable reviewer approves with reproducible evidence — never relying on passive warning text.
 5. **Least-Privilege Tool & Memory Boundaries:** Isolate read-only MCP tools behind least-privilege Kubernetes `NetworkPolicy` rules (strict ingress allowlist + zero public egress), and separate short-term working checkpoints (MemorySaver → PostgresSaver) from version-governed institutional memory (Milvus 2.5).
-6. **End-to-End Span Tracing + A/B Regression Gates (MLflow 3.14 + EvalHub v1):** Trace every LLM, `TOOL`, and guardrail hop so hidden stalls (530×) and silent HTTP 200 regressions show up in side-by-side diffs before any prompt or model change ships.
+6. **End-to-End Span Tracing + A/B Regression Gates (MLflow 3.14 + EvalHub v1):** Trace every LLM, `TOOL`, and guardrail hop so hidden downstream stalls (1,854.5 ms) and silent HTTP 200 regressions show up in side-by-side diffs before any prompt or model change ships.
 
 ---
 
@@ -303,26 +315,11 @@ Stepping back from individual trace timings, closing A5-01 through A5-04 reveale
 | | | | |
 | **3** | **Grounded Reasoning Scale or Domain Adaptation** | Multi-step Taiwan legal reasoning (3B vs. 120B benchmark, [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) & [Post #06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)) | Once authoritative context is retrieved, a larger reasoning model via MaaS cloud burst (120B) or a domain-tuned **LoRA** *(Low-Rank Adaptation)* adapter can synthesize multi-hop legal logic — though size alone never guarantees correctness on specialized law without grounding. |
 | | | | |
-| **4** | **Evidence-Backed HITL Adjudication** | 1,000× TSMC Unit Drop (A5-04) & unanswerable 2028 TSMC wafer-pricing trap ([Post #06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)) | When risk is material or confidence is low, LangGraph `interrupt()` pauses execution and hands the human reviewer reproducible artifacts (filing page, MCP JSON payload, MLflow trace ID) — never asking a human to decide in a void. |
+| **4** | **Evidence-Backed HITL Adjudication** | 1,000× TSMC Unit Drop (A5-04, trace above) & unanswerable 2028 TSMC wafer-pricing trap ([Post #06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)) | When risk is material or confidence is low, LangGraph `interrupt()` pauses execution and hands the human reviewer reproducible artifacts (filing page, MCP JSON payload, MLflow trace ID) — never asking a human to decide in a void. |
 | | | | |
 | **5** | **Multi-SME Consensus Ground Truth (EvalHub)** | Promoting Reviewed Traces to Golden Regression Suites | Humans make mistakes too; for genuine legal or clinical gray zones, use multi-reviewer consensus (e.g., 2-of-3 subject-matter experts or senior sign-off) before promoting an adjudicated trace into EvalHub as permanent ground truth. |
 
-Notice how Rung 4 actually behaves inside a real trace — not as a prompt suggestion, but as a hard execution boundary. Below is our live **A5-04** trace (**`tr-28fa32d2bbb3e2e9d1e71a11a98f4d99`**, 2.76s) inside RHOAI 3.5.6 MLflow 3.14:
-
-![Live RHOAI 3.5.6 MLflow 3.14 Trace for A5-04 Showing Real LangGraph interrupt() Pause and cfo-risk-officer Command(resume) Approval](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/02b-a5-mlflow-hitl-interrupt.png)
-
-Look closely at the bottom two spans in the **Trace breakdown** tree on the left: the first **`guardrail_check_4_output_hitl`** span carries a red indicator where **LangGraph's `interrupt()`** halted execution on the 1,000× unit-drop draft (新台幣3,784,388,760元). Immediately beneath it, the second **`guardrail_check_4_output_hitl`** span records the resumed run after `cfo-risk-officer` submitted `APPROVE_CORRECTION`, producing `action: HITL_RESUMED_CORRECTED` and restoring 新台幣仟元.
-
-It is worth being direct about **why** Rung 4 matters so much — and exactly how it is wired under the hood. Better RAG reduces hallucinations and deterministic MCP tools eliminate arithmetic drift, yet neither guarantees zero risk on high-stakes financial or clinical decisions; ultimately, **an accountable human backed by verifiable evidence is the final safety net**.
-
-In our automated Lab A5 suite (`08-run-agentops-csi-suite.py`), `MemorySaver()` holds the frozen checkpoint strictly in-memory inside the Python process under its `thread_id`, and our test harness immediately simulates the reviewer's toggle by sending `Command(resume=...)` so we can verify the real pause/resume execution path end-to-end.
-
-Moving that exact pattern to enterprise production requires **zero changes to the LangGraph node logic**:
-1. **External Persistent Checkpointer (`PostgresSaver`):** Swap `MemorySaver()` to `PostgresSaver` backed by an HA PostgreSQL database external to the ephemeral OpenShift pods, so paused workflows survive pod evictions, rolling upgrades, and horizontal scaling.
-2. **Async Approval Portal / Queue (HTTP 202):** When `interrupt()` fires, the API server returns HTTP 202 Accepted with the `thread_id`, posts an approval card (flagged draft, tool JSON, and MLflow trace ID) to an internal compliance portal, ServiceNow queue, or Slack/Teams channel, and immediately frees the pod.
-3. **Authenticated Resume Webhook:** Hours or days later, when the risk officer clicks **Approve** (with SSO/OIDC populating `reviewer`), a webhook fires `Command(resume=...)` for that `thread_id` — allowing any live agent replica to reload the saved state from PostgreSQL and finish cleanly.
-
-That same screen also shows how Rung 5 closes the operational flywheel: using the **Flag for review** and **+ Add to dataset** controls right in the top bar, every expert-adjudicated HITL trace (`tr-...`) can be promoted straight into a verified **EvalHub v1** regression suite, ensuring the next model or prompt upgrade never silently reintroduces yesterday's bug.
+Notice how Rung 4 and Rung 5 close the operational flywheel together inside MLflow 3.14: using the **Flag for review** and **+ Add to dataset** controls right in the top bar of any HITL trace (such as `tr-28fa32d2bbb3e2e9d1e71a11a98f4d99` in Section 5), every expert-adjudicated decision can be promoted straight into a verified **EvalHub v1** regression suite — ensuring the next model or prompt upgrade never silently reintroduces yesterday's bug.
 
 ---
 
@@ -374,5 +371,4 @@ If your team runs multi-step AI agents on OpenShift or Kubernetes, what was the 
 
 **Series Navigation:** **[<- Previous: Post #07 — Sovereign NeMo Guardrails & Taiwan PDPA](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)** · *Part 08 · Bare-Metal OpenShift AI Finale (You are here)* · *Next: NVIDIA Enterprise AI on Blackwell GPUs (Coming Soon)*
 
-### Reproducible Code & Manifests
-All single-pass, zero-`sed` YAML manifests (00–07, using throwaway lab-only DB credentials and zero external API keys), the bounded JSON-RPC 2.0 MCP server (05), the LangGraph + MLflow 3.14 forensic suite (08), and the full bare-metal SOP live in **[`manifests/lab-a5/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5)**, alongside the raw JSON telemetry in **[`assets/a5/lab_a5_results.json`](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/assets/a5/lab_a5_results.json)**.
+**Reproducible Code & Manifests:** All Lab A5 YAML manifests, Python code, and raw telemetry live in [`manifests/lab-a5/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5) and [`assets/a5/lab_a5_results.json`](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/assets/a5/lab_a5_results.json).
