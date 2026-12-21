@@ -1,0 +1,209 @@
+# Lab A2 — Shared PostgreSQL 16 (MaaS + EvalHub DBs) & MLflow Tracking Server
+# Deployed BEFORE EvalHub (RHOAIENG-66068) so MLflow tracking endpoint is ready.
+# NOTE: Postgres credentials below are throwaway lab-internal values only.
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-creds
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+stringData:
+  POSTGRES_USER: maas
+  POSTGRES_PASSWORD: maas-lab-internal
+  POSTGRES_DB: maas
+  POSTGRESQL_ADMIN_PASSWORD: maas-lab-internal
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          env:
+            - name: POSTGRESQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRES_USER
+            - name: POSTGRESQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRESQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRES_DB
+            - name: POSTGRESQL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRESQL_ADMIN_PASSWORD
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql/data
+          resources:
+            requests:
+              cpu: 25m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["/usr/libexec/check-container"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# MaaS DB Secret in BOTH redhat-ods-applications and redhat-ai-gateway-infra
+# (MaasTenantConfig reads maas-db-config from redhat-ai-gateway-infra).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: maas-db-config
+  namespace: redhat-ods-applications
+  labels:
+    app: maas-api
+stringData:
+  DB_CONNECTION_URL: "postgresql://maas:maas-lab-internal@postgres:5432/maas?sslmode=disable"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: maas-db-config
+  namespace: redhat-ai-gateway-infra
+  labels:
+    app: maas-api
+stringData:
+  DB_CONNECTION_URL: "postgresql://maas:maas-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/maas?sslmode=disable"
+---
+# Separate `evalhub` database in the same PostgreSQL instance (sqlite is in-memory)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: evalhub-db-init
+  namespace: redhat-ods-applications
+spec:
+  backoffLimit: 15
+  template:
+    metadata:
+      labels:
+        app: evalhub-db-init
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRESQL_ADMIN_PASSWORD
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              until pg_isready -h postgres -p 5432 -U postgres -q; do
+                echo "waiting for postgres"; sleep 5
+              done
+              if psql -h postgres -U postgres -d maas -tAc \
+                  "SELECT 1 FROM pg_database WHERE datname='evalhub'" | grep -q 1; then
+                echo "evalhub database already exists"
+              else
+                psql -h postgres -U postgres -d maas -c "CREATE DATABASE evalhub OWNER maas"
+                echo "evalhub database created"
+              fi
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: evalhub-db-url
+  namespace: redhat-ods-applications
+type: Opaque
+stringData:
+  db-url: "postgresql://maas:maas-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/evalhub"
+---
+# RHOAI 3.5.6 MLflow CR (tuned CPU request for 8 vCPU SNO)
+apiVersion: mlflow.opendatahub.io/v1
+kind: MLflow
+metadata:
+  name: mlflow
+spec:
+  artifactsDestination: file:///mlflow/artifacts
+  backendStoreUri: sqlite:////mlflow/mlflow.db
+  replicas: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  serveArtifacts: true
+  serviceAccountName: mlflow-sa
+  storage:
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 10Gi
+  workers: 1

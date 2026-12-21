@@ -1,0 +1,185 @@
+# Lab A3 — Lightweight Event-Driven MinIO S3 Webhook -> KFP v2 (DSPA) Trigger
+# Replaces 4+ vCPU Strimzi Kafka + Knative stack on 8 vCPU SNO with a 25m CPU
+# Python stdlib webhook receiver verifying TLS via OpenShift service-ca.crt.
+# Routes S3 prefix (fsc/ vs nhia/ vs law/) -> parameterized KFP v2 domain profile!
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kfp-s3-webhook
+  namespace: sr-a3-rag-zhtw
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kfp-s3-webhook-dspa
+  namespace: sr-a3-rag-zhtw
+subjects:
+  - kind: ServiceAccount
+    name: kfp-s3-webhook
+    namespace: sr-a3-rag-zhtw
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ds-pipeline-user-access-dspa
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kfp-s3-webhook-mlflow-edit
+  namespace: sr-a3-rag-zhtw
+subjects:
+  - kind: ServiceAccount
+    name: kfp-s3-webhook
+    namespace: sr-a3-rag-zhtw
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kfp-s3-webhook-code
+  namespace: sr-a3-rag-zhtw
+data:
+  server.py: |
+    import http.server, json, os, ssl, urllib.parse, urllib.request, datetime
+
+    DSPA = os.environ["KFP_ENDPOINT"].rstrip("/")
+    PIPE_NAME = os.environ["KFP_PIPELINE_NAME"]
+    CA = "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
+    TOK_PATH = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+    def kfp_req(path, method="GET", body=None):
+        token = open(TOK_PATH).read().strip()
+        ctx = ssl.create_default_context(cafile=CA)
+        data = json.dumps(body).encode() if body is not None else None
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        req = urllib.request.Request(f"{DSPA}{path}", data=data, headers=headers, method=method)
+        with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
+            return json.loads(resp.read().decode())
+
+    def trigger_kfp(bucket, key):
+        pipes = kfp_req("/apis/v2beta1/pipelines?page_size=50").get("pipelines", [])
+        match = next((p for p in pipes if p.get("display_name") == PIPE_NAME), None)
+        if not match:
+            print(f"[EVENT] Received s3://{bucket}/{key} (pipeline '{PIPE_NAME}' not imported yet)", flush=True)
+            return {"status": "recorded_no_pipeline"}
+        pid = match["pipeline_id"]
+        vers = kfp_req(f"/apis/v2beta1/pipelines/{pid}/versions?page_size=10&sort_by=created_at%20desc").get("pipeline_versions", [])
+        vid = vers[0]["pipeline_version_id"]
+        prefix = key.split("/")[0].lower() if "/" in key else "fsc"
+        domain = prefix if prefix in ("fsc", "nhia", "law") else "fsc"
+        ts = datetime.datetime.utcnow().strftime("%H%M%S")
+        fname = os.path.basename(key).replace(".pdf", "")[:28]
+        payload = {
+            "display_name": f"s3-{domain}-{fname}-{ts}",
+            "pipeline_version_reference": {"pipeline_id": pid, "pipeline_version_id": vid},
+            "runtime_config": {
+                "parameters": {
+                    "s3_bucket": bucket,
+                    "s3_key": key,
+                    "domain_profile": domain,
+                    "collection_name": "taiwan_sovereign_rag",
+                }
+            },
+        }
+        run = kfp_req("/apis/v2beta1/runs", method="POST", body=payload)
+        rid = run.get("run_id", "unknown")
+        print(f"[TRIGGERED] s3://{bucket}/{key} -> domain={domain} run_id={rid}", flush=True)
+        return {"status": "triggered", "run_id": rid, "domain": domain}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ok\n")
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(n).decode("utf-8", errors="ignore")
+            out = []
+            try:
+                evt = json.loads(raw) if raw else {}
+                for rec in evt.get("Records", []):
+                    b = rec.get("s3", {}).get("bucket", {}).get("name", "")
+                    k = urllib.parse.unquote_plus(rec.get("s3", {}).get("object", {}).get("key", ""))
+                    if b and k.lower().endswith(".pdf"):
+                        out.append(trigger_kfp(b, k))
+            except Exception as exc:
+                print(f"[ERROR] webhook handling failed: {exc}", flush=True)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"results": out}).encode())
+
+        def log_message(self, fmt, *args):
+            pass
+
+    print(f"[READY] kfp-s3-webhook listening :8080 -> {DSPA} ({PIPE_NAME})", flush=True)
+    http.server.HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kfp-s3-webhook
+  namespace: sr-a3-rag-zhtw
+  labels:
+    app: kfp-s3-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kfp-s3-webhook
+  template:
+    metadata:
+      labels:
+        app: kfp-s3-webhook
+    spec:
+      serviceAccountName: kfp-s3-webhook
+      containers:
+        - name: webhook
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          command: ["python3", "/app/server.py"]
+          env:
+            - name: KFP_ENDPOINT
+              value: "https://ds-pipeline-dspa.sr-a3-rag-zhtw.svc.cluster.local:8443"
+            - name: KFP_PIPELINE_NAME
+              value: "sovereign-zhtw-rag-ingest"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          volumeMounts:
+            - name: code
+              mountPath: /app
+      volumes:
+        - name: code
+          configMap:
+            name: kfp-s3-webhook-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kfp-s3-webhook
+  namespace: sr-a3-rag-zhtw
+spec:
+  selector:
+    app: kfp-s3-webhook
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

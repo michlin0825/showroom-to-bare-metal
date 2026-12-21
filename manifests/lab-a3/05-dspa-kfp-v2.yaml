@@ -1,0 +1,106 @@
+# Lab A3 — DataSciencePipelinesApplication (KFP v2) tuned for 8 vCPU Bare-Metal SNO
+# Verified live via `oc explain dspa.spec` on RHOAI 3.5.6:
+#   - Native RHOAI 3.5 MLflow integration (`mlflow.integrationMode: AUTODETECT`)
+#   - Lean 25m CPU request per DSPA component (~175m total vs ~2,000m default!)
+#   - Internal MinIO S3 (pipelines bucket) + managed MariaDB on LVMS (5Gi)
+---
+apiVersion: datasciencepipelinesapplications.opendatahub.io/v1
+kind: DataSciencePipelinesApplication
+metadata:
+  name: dspa
+  namespace: sr-a3-rag-zhtw
+spec:
+  dspVersion: v2
+  podToPodTLS: true
+  mlflow:
+    integrationMode: AUTODETECT
+    injectUserEnvVars: true
+  apiServer:
+    deploy: true
+    enableOauth: true
+    enableSamplePipeline: false
+    cacheEnabled: false
+    pipelineStore: kubernetes
+    resources:
+      requests:
+        cpu: 25m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+  database:
+    disableHealthCheck: false
+    mariaDB:
+      deploy: true
+      pipelineDBName: mlpipeline
+      pvcSize: 5Gi
+      username: mlpipeline
+      resources:
+        requests:
+          cpu: 25m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 1Gi
+  objectStorage:
+    disableHealthCheck: false
+    externalStorage:
+      bucket: pipelines
+      host: minio.minio.svc.cluster.local
+      port: "9000"
+      region: us-east-1
+      scheme: http
+      secure: false
+      s3CredentialsSecret:
+        secretName: minio-s3-conn
+        accessKey: AWS_ACCESS_KEY_ID
+        secretKey: AWS_SECRET_ACCESS_KEY
+  persistenceAgent:
+    deploy: true
+    numWorkers: 1
+    resources:
+      requests:
+        cpu: 25m
+        memory: 128Mi
+      limits:
+        cpu: 250m
+        memory: 512Mi
+  scheduledWorkflow:
+    deploy: true
+    # RHOAI 3.5.6 Battle Scar: minimal UBI scheduledworkflow image lacks tzdata
+    # ("unknown time zone Asia/Taipei" -> CrashLoopBackOff); must remain UTC!
+    cronScheduleTimezone: UTC
+    resources:
+      requests:
+        cpu: 25m
+        memory: 128Mi
+      limits:
+        cpu: 250m
+        memory: 512Mi
+  workflowController:
+    deploy: true
+    resources:
+      requests:
+        cpu: 25m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  mlmd:
+    deploy: true
+    envoy:
+      resources:
+        requests:
+          cpu: 25m
+          memory: 128Mi
+        limits:
+          cpu: 250m
+          memory: 512Mi
+    grpc:
+      resources:
+        requests:
+          cpu: 25m
+          memory: 128Mi
+        limits:
+          cpu: 250m
+          memory: 512Mi

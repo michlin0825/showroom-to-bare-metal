@@ -1,0 +1,21 @@
+{
+  "name": "llama32-3b-tmmluplus-zhtw",
+  "description": "Taiwan Traditional Chinese TMMLU+ capability eval (law & finance) on bare-metal RTX A1000 via MaaS",
+  "model": {
+    "url": "https://maas.apps.ai.lab.local/v1",
+    "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
+    "auth": {
+      "secret_ref": "model-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "tmmluplus_administrative_law",
+      "provider_id": "a71bc161-18da-4be6-bdf0-0b26480ea49e",
+      "parameters": {
+        "num_examples": 10,
+        "tokenizer": "unsloth/Llama-3.2-3B-Instruct"
+      }
+    }
+  ]
+}

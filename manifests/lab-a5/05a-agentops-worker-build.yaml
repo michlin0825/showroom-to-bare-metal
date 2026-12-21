@@ -1,0 +1,75 @@
+# Lab A5 — Immutable AgentOps Worker Image (Dedicated Build Namespace -> Zero-Egress Runtime)
+# Enterprise separation of duties:
+#   - Build plane (`sr-a5-builds`): Bakes `langgraph`, `mlflow-skinny`, and `requests` once into
+#     OpenShift's integrated registry (`image-registry.openshift-image-registry.svc:5000/sr-a5-builds/agentops-worker:latest`).
+#   - Runtime plane (`sr-a5-mlflow-agents`): Pulls the immutable image read-only (`system:image-puller`)
+#     with ZERO `initContainer` PyPI downloads and ZERO toggling of `agentops-zero-public-egress` —
+#     survives cold VM reboots and `oc delete pod` 100% offline.
+#
+# Prerequisite on bare-metal `platform: none` SNO (enable integrated registry once if managementState=Removed):
+#   oc apply -f 05a-enable-internal-registry.yaml
+#   oc patch configs.imageregistry.operator.openshift.io/cluster --type=merge \
+#     -p '{"spec":{"managementState":"Managed","rolloutStrategy":"Recreate","storage":{"pvc":{"claim":"image-registry-storage"}}}}'
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sr-a5-builds
+  labels:
+    showroom.lab.local/id: a5
+  annotations:
+    openshift.io/display-name: "Lab A5 - AgentOps Image Builds"
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: agentops-worker
+  namespace: sr-a5-builds
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agentops-runtime-image-puller
+  namespace: sr-a5-builds
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:image-puller
+subjects:
+  - kind: ServiceAccount
+    name: agentops-sa
+    namespace: sr-a5-mlflow-agents
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: agentops-worker
+  namespace: sr-a5-builds
+spec:
+  output:
+    to:
+      kind: ImageStreamTag
+      name: agentops-worker:latest
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+  source:
+    type: Dockerfile
+    dockerfile: |
+      FROM registry.access.redhat.com/ubi9/python-312:latest
+      ENV PYTHONDONTWRITEBYTECODE=1 \
+          PYTHONUNBUFFERED=1 \
+          PIP_NO_CACHE_DIR=1
+      RUN pip install --no-cache-dir \
+            "langgraph>=0.3,<1.1" \
+            "mlflow-skinny>=3.10,<4.0" \
+            "requests>=2.31" \
+          && python3 -c "import importlib.metadata as m, langgraph, mlflow; print('BAKED_OK langgraph', m.version('langgraph'), 'mlflow', mlflow.__version__)"
+      USER 1001
+  strategy:
+    type: Docker
+    dockerStrategy: {}

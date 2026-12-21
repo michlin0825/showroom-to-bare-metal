@@ -1,0 +1,64 @@
+# Lab A5 — Least-Privilege NetworkPolicies (MCP Boundary Isolation + Zero Public Egress)
+# Permanent zero-egress lock: agentops-langgraph pulls its immutable pre-baked image from
+# OpenShift's internal registry (built in sr-a5-builds via 05a-agentops-worker-build.yaml),
+# so these policies NEVER need to be toggled off — even across cold VM reboots!
+# Enforces two strict kernel-level boundaries:
+#   1. mcp-server-boundary: ONLY app=agentops-langgraph may call mcp-enterprise-tools:8080,
+#      and mcp-enterprise-tools has ZERO outbound egress (cannot exfiltrate data anywhere).
+#   2. agentops-zero-public-egress: Blocks all public internet egress from sr-a5-mlflow-agents,
+#      permitting ONLY CoreDNS, intra-namespace traffic (vLLM + MCP), and MLflow/EvalHub (:8443).
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mcp-server-boundary
+  namespace: sr-a5-mlflow-agents
+spec:
+  podSelector:
+    matchLabels:
+      app: mcp-enterprise-tools
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: agentops-langgraph
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentops-zero-public-egress
+  namespace: sr-a5-mlflow-agents
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+      ports:
+        - protocol: UDP
+          port: 5353
+        - protocol: TCP
+          port: 5353
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redhat-ods-applications
+      ports:
+        - protocol: TCP
+          port: 8443

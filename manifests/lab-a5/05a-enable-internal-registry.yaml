@@ -1,0 +1,15 @@
+# Lab A5 — Bare-Metal platform:none SNO Prerequisite: Enable OpenShift Integrated Image Registry
+# On platform:none SNO, configs.imageregistry defaults to managementState: Removed.
+# Creates a lean 10Gi LVMS RWO PVC for the internal registry (paired with Recreate rollout).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: image-registry-storage
+  namespace: openshift-image-registry
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

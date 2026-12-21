@@ -1,0 +1,76 @@
+site_name: "Showroom to Bare Metal: Enterprise AI, OpenShift, & Private Cloud Field Notes"
+site_description: "Hardening Red Hat OpenShift AI, enterprise AI platforms, and hybrid cloud infrastructure on bare-metal hardware — with real battle scars, capacity math, and declarative IaC."
+site_author: "Michael Lin (michlin0825)"
+site_url: "https://michlin0825.github.io/showroom-to-bare-metal/"
+repo_url: "https://github.com/michlin0825/showroom-to-bare-metal"
+repo_name: "michlin0825/showroom-to-bare-metal"
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: red
+      accent: red
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: red
+      accent: red
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+  - glightbox:
+      touchNavigation: true
+      loop: false
+      effect: zoom
+      zoomable: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - "Track A: OpenShift AI 3.5":
+      - track-a/index.md
+      - "Post #01 · Lab A1: 8 GB GPU & 6 Battle Scars": track-a/01-rhoai35-rtx-a1000.md
+      - "Post #02 · Lab A2 (Pt 1): Hybrid MaaS Governance": track-a/02-maas-hybrid-governance.md
+      - "Post #03 · Lab A2 (Pt 2): EvalHub, Taiwan TMMLU+, & SLAs": track-a/03-evalhub-tmmluplus-sla.md
+      - "Post #04 · Lab A3 (Pt 1): Sovereign zh-TW RAG Platform": track-a/04-sovereign-zhtw-rag-platform.md
+      - "Post #05 · Lab A3 (Pt 2): Taming Real Taiwan PDFs (C1-C4, C7)": track-a/05-taiwan-pdf-docling-nhia-delta.md
+      - "Post #06 · Lab A3 (Pt 3): Milvus ICU, 8 GB GPU, & TMMLU+": track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md
+      - "Post #07 · Lab A4: NeMo Guardrails & Taiwan PDPA": track-a/07-nemo-guardrails-taiwan-pdpa.md
+      - "Post #08 · Lab A5: Production AgentOps & MLflow 3.14": track-a/08-agentops-mlflow-tracing-mcp.md
+  - "Lab Manifests":
+      - "Lab A1 Manifests": manifests/lab-a1.md
+      - "Lab A2 Manifests": manifests/lab-a2.md
+      - "Lab A3 Manifests": manifests/lab-a3.md
+      - "Lab A4 Manifests": manifests/lab-a4.md
+      - "Lab A5 Manifests": manifests/lab-a5.md

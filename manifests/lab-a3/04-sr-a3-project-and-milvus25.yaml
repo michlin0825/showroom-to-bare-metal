@@ -1,0 +1,182 @@
+# Lab A3 — Project sr-a3-rag-zhtw + Milvus v2.5.27 Standalone (Native ICU BM25 + Hybrid RRF)
+# Shift-Left Fix: Upstream lb1768 pins Milvus v2.3.10 which lacks native FunctionType.BM25
+# and Unicode ICU tokenizer (added in Milvus 2.5+).
+# Uses embedded etcd + local storage on LVMS PVC under OpenShift restricted-v2 SCC (zero root!).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sr-a3-rag-zhtw
+  labels:
+    opendatahub.io/dashboard: "true"
+    showroom.lab.local/id: a3
+  annotations:
+    openshift.io/display-name: "Lab A3 - Sovereign zh-TW RAG (FSC + NHIA)"
+    openshift.io/description: "Docling + Milvus 2.5 ICU Hybrid + KFP v2 + Llama-3.2-3B (8 GB GPU)"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: minio-s3-conn
+  namespace: sr-a3-rag-zhtw
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/managed: "true"
+  annotations:
+    opendatahub.io/connection-type-ref: s3
+    openshift.io/display-name: "Lab A3 MinIO S3 (pipelines + s3-a3-rag-docs)"
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: minio
+  AWS_SECRET_ACCESS_KEY: minio123
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_S3_ENDPOINT: http://minio.minio.svc.cluster.local:9000
+  AWS_S3_BUCKET: pipelines
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: milvus-config
+  namespace: sr-a3-rag-zhtw
+data:
+  embedEtcd.yaml: |
+    listen-client-urls: http://127.0.0.1:2379
+    advertise-client-urls: http://127.0.0.1:2379
+    quota-backend-bytes: 4294967296
+    auto-compaction-mode: revision
+    auto-compaction-retention: '1000'
+  user.yaml: |
+    etcd:
+      use:
+        embed: true
+      data:
+        dir: /var/lib/milvus/etcd
+      config:
+        path: /milvus/configs/embedEtcd.yaml
+    common:
+      storageType: local
+    localStorage:
+      path: /var/lib/milvus/data
+    rocksmq:
+      path: /var/lib/milvus/rdb_data
+    knowhere:
+      simdType: auto
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: milvus-data
+  namespace: sr-a3-rag-zhtw
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: milvus-standalone
+  namespace: sr-a3-rag-zhtw
+  labels:
+    app: milvus-standalone
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: milvus-standalone
+  template:
+    metadata:
+      labels:
+        app: milvus-standalone
+    spec:
+      containers:
+        - name: standalone
+          image: docker.io/milvusdb/milvus:v2.5.27
+          args:
+            - milvus
+            - run
+            - standalone
+          env:
+            - name: ETCD_USE_EMBED
+              value: "true"
+            - name: ETCD_DATA_DIR
+              value: /var/lib/milvus/etcd
+            - name: ETCD_CONFIG_PATH
+              value: /milvus/configs/embedEtcd.yaml
+            - name: COMMON_STORAGETYPE
+              value: local
+            - name: DEPLOY_MODE
+              value: STANDALONE
+            - name: TMPDIR
+              value: /tmp
+          ports:
+            - name: grpc
+              containerPort: 19530
+            - name: metrics
+              containerPort: 9091
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 45
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/milvus
+            - name: config
+              mountPath: /milvus/configs/embedEtcd.yaml
+              subPath: embedEtcd.yaml
+              readOnly: true
+            - name: config
+              mountPath: /milvus/configs/user.yaml
+              subPath: user.yaml
+              readOnly: true
+            - name: run
+              mountPath: /run/milvus
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: milvus-data
+        - name: config
+          configMap:
+            name: milvus-config
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: milvus
+  namespace: sr-a3-rag-zhtw
+spec:
+  selector:
+    app: milvus-standalone
+  ports:
+    - name: grpc
+      port: 19530
+      targetPort: 19530
+    - name: metrics
+      port: 9091
+      targetPort: 9091
