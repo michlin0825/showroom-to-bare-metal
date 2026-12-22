@@ -6,7 +6,7 @@ Hands-on production blueprints for **Red Hat OpenShift Service on AWS with Hoste
 
 | # | Lab | Article & Highlights | Pages | Dev.to |
 | :-: | :--- | :--- | :--- | :--- |
-| 01 | Lab H1 | **Designing Your ROSA HCP Baseline** — Multi-AZ 2-worker floor, 0 master/infra VMs, 12m 59s stopwatch, ~94% CPU free, 3-year TCO, and KB 7137057 scars | [Part 01](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) | [Dev.to Profile](https://dev.to/michlin0825) |
+| 01 | Lab H1 | **Designing Your ROSA HCP Baseline** — Multi-AZ 2-worker floor, 0 master/infra VMs, 12m 59s stopwatch, ~94% CPU free, 3-year TCO, and KB 7137057 scars | [Part 01](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) | [Dev.to](https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo) |
 
 ---
 

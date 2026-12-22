@@ -74,7 +74,7 @@ POSTS = [
     (
         "blog/h1-rosa-hcp-day1-baseline-tco.md",
         "track-h/h1-rosa-hcp-day1-baseline-tco.md",
-        "",
+        "https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo",
         "",
         "",
     ),
