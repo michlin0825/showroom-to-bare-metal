@@ -68,6 +68,9 @@ nav:
       - "Post #06 · Lab A3 (Pt 3): Milvus ICU, 8 GB GPU, & TMMLU+": track-a/06-milvus-icu-8gb-gpu-tmmlu-rag.md
       - "Post #07 · Lab A4: NeMo Guardrails & Taiwan PDPA": track-a/07-nemo-guardrails-taiwan-pdpa.md
       - "Post #08 · Lab A5: Production AgentOps & MLflow 3.14": track-a/08-agentops-mlflow-tracing-mcp.md
+  - "Track H: AWS ROSA HCP":
+      - track-h/index.md
+      - "Part 01 · Lab H1: ROSA HCP Baseline & TCO": track-h/h1-rosa-hcp-day1-baseline-tco.md
   - "Lab Manifests":
       - "Lab A1 Manifests": manifests/lab-a1.md
       - "Lab A2 Manifests": manifests/lab-a2.md

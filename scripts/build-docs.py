@@ -71,6 +71,13 @@ POSTS = [
         "[manifests/lab-a5](manifests/lab-a5/) · [Dev.to Post #08]",
         "manifests/lab-a5.md",
     ),
+    (
+        "blog/h1-rosa-hcp-day1-baseline-tco.md",
+        "track-h/h1-rosa-hcp-day1-baseline-tco.md",
+        "",
+        "",
+        "",
+    ),
 ]
 
 MANIFEST_READMES = [
@@ -83,6 +90,7 @@ MANIFEST_READMES = [
 
 TRACK_HUBS = [
     ("tracks/track-a.md", "track-a/index.md"),
+    ("tracks/track-h.md", "track-h/index.md"),
 ]
 
 DEVTO_TO_SIBLING = {
@@ -143,8 +151,9 @@ def main() -> None:
     for _, dst_rel, _, _, manifest_rel in POSTS:
         pages_url = pages_base + dst_rel[:-3] + "/"
         readme = readme.replace(f"({pages_url})", f"({dst_rel})")
-        lab_dir = manifest_rel[:-3] + "/"
-        readme = readme.replace(f"({lab_dir})", f"({manifest_rel})")
+        if manifest_rel:
+            lab_dir = manifest_rel[:-3] + "/"
+            readme = readme.replace(f"({lab_dir})", f"({manifest_rel})")
     for track_src, track_dst in TRACK_HUBS:
         readme = readme.replace(f"({track_src})", f"({track_dst})")
     readme = readme.replace(
@@ -170,8 +179,9 @@ def main() -> None:
                 hub = hub.replace(f"({pages_url})", f"({Path(dst_rel).name})")
             else:
                 hub = hub.replace(f"({pages_url})", f"(../{dst_rel})")
-            lab_dir = "../" + manifest_rel[:-3] + "/"
-            hub = hub.replace(f"({lab_dir})", f"(../{manifest_rel})")
+            if manifest_rel:
+                lab_dir = "../" + manifest_rel[:-3] + "/"
+                hub = hub.replace(f"({lab_dir})", f"(../{manifest_rel})")
         dst.write_text(hub, encoding="utf-8", newline="\n")
 
     # 3. Convert Dev.to blog posts cleanly

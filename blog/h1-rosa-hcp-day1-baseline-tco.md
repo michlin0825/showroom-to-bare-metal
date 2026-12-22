@@ -1,0 +1,258 @@
+---
+title: "From Bare Metal to Managed Cloud Without Starting Over: Designing Your ROSA HCP Baseline"
+published: true
+description: "Why a $0.10/hr EKS control plane rarely tells the full 3-year story — building a live Multi-AZ AWS ROSA HCP 4.22.25 baseline (12m 59s control plane ready, 2 workers across 2 AZs, 0 master or infra VMs, ~94% CPU free after platform pods), exposing late-2026 onboarding scars (KB 7137057), and modeling illustrative 3-year AWS Kubernetes TCO honestly."
+tags: aws, kubernetes, openshift, devops
+series: "AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet"
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h1-cover.png
+---
+
+A $0.10 per hour Amazon EKS control plane looks 60% cheaper than managed OpenShift on a slide deck. Once that comparison stretches past Month 15 across a regulated enterprise fleet, non-application virtual machines, a 6× Extended Support jump, and DIY platform engineering quickly flip the spreadsheet upside down.
+
+In this field walkthrough, we stood up a repeatable **Red Hat OpenShift Service on AWS with Hosted Control Planes (ROSA HCP)** Day-1 baseline on OpenShift 4.22.25 inside a 3-AZ AWS VPC. Our live build hit Control Plane Ready in **12m 59s** (both Multi-AZ workers ready at **15m 48s**, and all 22 cluster operators converged by **20m 59s**) with **only 2 workers across 2 AZs** and **0 master or infra VMs**. Even after Ingress, Monitoring, and Image Registry packed onto those workers, **~94% CPU and ~73.5% RAM** remained free.
+
+*(Part 01 of our **AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet** series — written to stand completely on its own, moving from on-premises bare-metal discipline into AWS without abandoning a unified OpenShift operating model.)*
+
+---
+
+## 1. Why Move to Managed Cloud OpenShift at All?
+
+Most enterprise platform teams do not adopt cloud Kubernetes because they dislike their data centers. They adopt it because physical infrastructure moves on procurement calendars while business teams move on quarterly deadlines.
+
+On-premises bare-metal clusters excel when workloads are steady, data-residency rules require physical isolation, or sunk hardware is already amortized. Yet three recurring pressures push even disciplined on-premises OpenShift shops into AWS:
+
+- **The Hardware and GPU Scarcity Bridge:** Physical servers and enterprise GPUs routinely carry 3–6 month lead times. Managed OpenShift on AWS lets teams launch net-new or AI projects in roughly 20 minutes, offload elastic Dev, QA, and Disaster Recovery environments to pay-as-you-go cloud capacity so scarce on-premises servers stay reserved for production, and move workloads back on-premises once physical hardware arrives.
+- **Global Reach and Elastic Burst:** Serving regional customers or absorbing seasonal traffic spikes becomes a declarative API call rather than a colocation contract.
+- **Commercial AWS Commitment Alignment:** Purchasing ROSA through AWS Marketplace Private Offers burns down existing **AWS Enterprise Discount Program (EDP)** commitments, unlocks 1-year and 3-year service contracts alongside EC2 Compute Savings Plans, and qualifies eligible enterprise migrations for **AWS Migration Acceleration Program (MAP)** funding and complimentary **AWS Optimization and Licensing Assessments (OLA)**.
+
+The strategic trap appears when teams assume moving to AWS means abandoning their on-premises OpenShift operating model — RBAC, Security Context Constraints (SCCs), Operator Lifecycle Manager (OLM), Routes, and GitOps — and standing up a second, completely separate DIY Kubernetes stack on EKS.
+
+> **Live Build Context at a Glance**
+> - **Cloud Footprint:** AWS us-east-1 (10.0.0.0/16 3-AZ Bring-Your-Own VPC with 3 per-AZ NAT Gateways), OpenShift 4.22.25 (Kubernetes v1.35.10, RHCOS 9.8, CRI-O 1.35.12), 2× m5.xlarge worker nodes spread across us-east-1a and us-east-1b, AWS Security Token Service (STS) with Red Hat Managed OIDC, zero static IAM keys.
+> - **Boundary Honesty:** This Day-1 baseline uses private worker subnets with a public API and Ingress endpoint strictly as a clean evaluation starting point. Regulated production environments lock down both API and Ingress to private-only endpoints with zero-egress VPC endpoints and customer-managed KMS keys — the exact hardening we build in Part 02.
+
+---
+
+## 2. Why We Go Straight to ROSA HCP (and Skip ROSA Classic)
+
+Before comparing OpenShift against Amazon EKS, it helps to settle an internal OpenShift question first: why we never build new clusters on legacy **ROSA Classic**.
+
+Under ROSA Classic, every cluster runs its entire brain inside the customer's AWS account: **3 dedicated Control Plane EC2 instances** (defaulting to m5.2xlarge) plus **2 to 3 mandatory Infrastructure ("Infra") EC2 instances** (defaulting to r5.xlarge) for Ingress, Monitoring, and Image Registry. While Red Hat charges $0 in OpenShift licensing on those master and infra nodes, AWS still bills the customer account every hour for all 5 to 6 non-application EC2 virtual machines.
+
+At December 2026 us-east-1 On-Demand list rates (m5.2xlarge at $0.384/hr; r5.xlarge at $0.252/hr), those 5 to 6 non-app VMs create a fixed compute floor of **~$1,209/month (Single-AZ, 7 nodes min) to ~$1,393/month (Multi-AZ, 9 nodes min)** before the first application container starts. Across 10 or 20 isolated business-unit clusters, that fixed non-app floor compounds rapidly.
+
+**ROSA HCP** uses **HyperShift** (OpenShift's hosted control plane architecture) to decouple the control plane cleanly:
+
+![ROSA Classic vs. ROSA HCP Day-1 Baseline Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/00-h1-rosa-hcp-baseline-arch.png)
+
+*Figure 1: ROSA Classic's 5–6 mandatory customer-account non-app VMs contrasted against our live ROSA HCP 4.22.25 baseline (0 master VMs, 0 infra VMs, 2 Multi-AZ workers).*
+
+What physically changes on ROSA HCP:
+
+1. **Control Plane Leaves the Customer Account:** Red Hat runs the API server, etcd quorum, and scheduler across **3 Availability Zones** inside Red Hat's own AWS management account and connects to worker nodes over AWS PrivateLink for a flat **$0.25/hour (~$182.50/month)** fee.
+2. **Dedicated Infra Nodes Disappear:** Ingress routers, Prometheus, Alertmanager, Thanos monitoring, and Image Registry run directly on regular worker nodes, eliminating the 2–3 separate r5.xlarge Infra VMs and dropping the cluster floor from 7–9 nodes down to **2 worker nodes**.
+3. **Control Plane and Worker Lifecycles Decouple:** Upgrades, scaling, and node pool replacement move independently — platform teams patch the hosted control plane first and roll worker pools on their own maintenance calendar.
+
+| Architecture Dimension | ROSA Classic (Legacy) | ROSA HCP (Official Default) |
+| :--- | :--- | :--- |
+| **Control Plane Nodes in Customer Account** | 3 EC2 VMs (m5.2xlarge, ~$841/mo EC2, $0 OCP fee) | **0 EC2 VMs** (flat $0.25/hr = ~$182.50/mo, always 3-AZ HA) |
+| **Dedicated Infra Nodes in Customer Account** | 2–3 mandatory EC2 VMs (r5.xlarge, ~$368–$552/mo EC2) | **0 dedicated Infra VMs** (Ingress, Monitoring, Registry share workers) |
+| **Minimum EC2 Footprint** | 7 nodes (Single-AZ) / 9 nodes (Multi-AZ) | **2 worker nodes** (Multi-AZ across 2 AZs) / 3 workers (3-AZ prod) |
+| **OpenShift Worker License (us-east-1)** | $0.171 / 4 vCPU / hr OD (Red Hat Premium Support bundled) | $0.171 / 4 vCPU / hr OD (**$1,000/yr 1Y** or **$667/yr 3Y** per 4 vCPU) |
+| **Typical Control Plane Provisioning** | ~35–45 minutes | **12m 59s measured live** (20m 59s all 22 operators converged) |
+
+### The Honest Trade-Off: Measuring Platform Pod Overhead on Workers
+
+Removing dedicated Infra nodes is not free magic — those platform pods still consume CPU and memory on the worker pool. Before tearing down our live cluster, we ran `oc adm top nodes` and verified pod placement across `openshift-ingress`, `openshift-monitoring`, and `openshift-image-registry` on our 2× m5.xlarge (4 vCPU / 16 GiB each) baseline:
+
+| Live Worker Node | Availability Zone | HA Platform Pods Confirmed Running | Idle CPU Used | Idle Memory Used | Free Headroom for Apps |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| `ip-10-0-10-163.ec2.internal` | us-east-1a | `router-default`, `image-registry`, `prometheus-k8s-1`, `alertmanager-main-1` | **264m (7%)** | **4,050 MiB (27%)** | **~93% CPU / ~73% RAM** |
+| `ip-10-0-11-28.ec2.internal` | us-east-1b | `router-default`, `image-registry`, `prometheus-k8s-0`, `alertmanager-main-0`, `thanos-querier` | **202m (5%)** | **3,879 MiB (26%)** | **~95% CPU / ~74% RAM** |
+
+Total Day-0 platform overhead across both workers combined came to **466m CPU (~6%) and 7.74 GiB RAM (~26.5%)**, leaving **~94% CPU and ~73.5% RAM** free for application workloads. For small and mid-size clusters, trading ~7.7 GiB of worker RAM to erase ~$1,209–$1,393/month of dedicated Master and Infra EC2 VMs is an easy win. Only on very high-ingress or heavy user-workload-monitoring production clusters do teams still add a dedicated tainted workload pool to isolate router and Prometheus bursts cleanly.
+
+---
+
+## 3. Illustrative 3-Year AWS Kubernetes TCO: EKS Auto Mode vs. ROSA Classic vs. ROSA HCP
+
+When CFOs and VP Infrastructure leaders evaluate AWS Kubernetes, comparing $0.10/hour (EKS) against $0.25/hour (ROSA HCP) misses the three largest line items on a 3-year invoice:
+
+1. **The 6× EKS Extended Support Cliff:** Amazon EKS standard Kubernetes support runs **14 months** at **$0.10/hour** (~$73/month). Regulated enterprise clusters that fall past Month 14 automatically enter Extended Support at **$0.60/hour** (~$438/month per cluster — a **6× increase**). By contrast, even-numbered OpenShift releases carry **24+ months of Extended Update Support (EUS)** at the same flat $0.25/hour HCP rate.
+2. **EKS Auto Mode Compute Surcharge and Separate AWS Support:** Amazon EKS Auto Mode adds a management fee of roughly **12%** over On-Demand EC2 for automated node provisioning and patching, and enterprise AWS accounts pay **AWS Enterprise Support** separately (10% of the first $150K/month in AWS spend, $5,000/month minimum floor). ROSA bundles **Red Hat Premium Support** directly inside the OpenShift service fee, while noting honestly that underlying EC2 instances in a ROSA account still count toward AWS Enterprise Support if the account carries that plan.
+3. **DIY Platform Integration Labor:** EKS Auto Mode genuinely simplifies node operations and core add-ons, yet enterprises still assemble, secure, upgrade, and maintain their own Internal Developer Platform (GitOps, enterprise registry, integrated monitoring and alerting, SCC-equivalent admission guardrails, and hybrid fleet consistency with on-premises clusters) — typically 1 to 2+ platform FTEs across a multi-cluster estate.
+
+To compare every platform fairly on identical application compute (**4× m5.xlarge app workers = 16 vCPU / 64 GiB per cluster** over **36 months / 26,280 hours**), we modeled **1, 5, and 20 clusters** using verified December 2026 AWS us-east-1 list prices — keeping cloud and license spend visually separated from estimated platform integration labor ($150K/year loaded FTE):
+
+![3-Year Illustrative AWS Kubernetes TCO: EKS Auto Mode vs. ROSA Classic vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png)
+
+*Figure 2: Illustrative 3-year us-east-1 list-price TCO model across 1, 5, and 20 standardized clusters (4× m5.xlarge app workers each). Cloud/license spend is separated from platform FTE labor, and equal-Savings-Plan sensitivity for EKS Auto Mode is called out explicitly.*
+
+> **Pricing, Equal-Discount Sensitivity, & Scope Disclaimer (Illustrative Only):** All figures in Figure 2 and the table below are illustrative estimates modeled on December 2026 AWS us-east-1 list rates (m5.xlarge $0.192/hr; EKS $0.10/hr standard / $0.60/hr extended + ~12% Auto Mode + 10% incremental AWS Support; ROSA HCP $0.25/hr CP + $0.171/4 vCPU/hr OD or $667/4 vCPU/yr 3-year commit + ~35% 3-year EC2 Compute Savings Plan). **Apples-to-apples Savings Plan check:** EKS Auto Mode's underlying EC2 compute is equally eligible for a 3-year Compute Savings Plan — applying that same 35% EC2 discount to EKS lowers its 20-cluster cloud bill from $555K to **~$400K** (or **~$496K** with 12 months of Extended Support), bringing total 3-year EKS TCO with 2.0 DIY platform FTEs to **~$1.30M–$1.40M** versus **~$779K** on committed ROSA HCP (**~40%–44% lower**). Real invoices vary materially by AWS region, instance family, NAT/EBS/egress traffic, AWS Enterprise Support enrollment on EC2, and negotiated AWS EDP/MAP Private Offers.
+
+| Platform Option (4× m5.xlarge App Workers / Cluster) | 3-Yr Cloud + License (1 Cluster) | 3-Yr Cloud + License (20 Clusters) | Est. 3-Yr Platform Labor (20 Clusters) | Illustrative 3-Yr Total (20 Clusters) |
+| :--- | :---: | :---: | :---: | :---: |
+| **EKS Auto Mode** (On-Demand EC2, disciplined 12-mo upgrades) | $27.8K | $555K | $900K (2.0 FTE) | $1.46M |
+| **EKS Auto Mode** (On-Demand EC2, 12m Ext. Support) | $32.6K | $651K (+$96K ext.) | $900K (2.0 FTE) | $1.55M |
+| **ROSA Classic** (Multi-AZ OD · 6 non-app VMs/cluster) | $88.3K | $1,766K | $225K (0.5 FTE) | $1.99M |
+| **ROSA HCP** (On-Demand · 0 Master/Infra VMs) | $44.7K | $895K | $225K (0.5 FTE) | $1.12M |
+| **ROSA HCP** (3-Yr Commit + 3-Yr EC2 Savings Plan) | **$27.7K** | **$554K** | **$225K (0.5 FTE)** | **$779K (46.5% lower vs. OD EKS)** |
+
+Two candid conclusions stand out immediately:
+
+- **Where Amazon EKS Auto Mode wins:** If an organization runs 1 to 3 AWS-only clusters, has zero on-premises OpenShift footprint, already employs an experienced CNCF platform engineering team, and upgrades cleanly every 12 months, **EKS Auto Mode wins on raw cloud bill** — especially once 3-year Compute Savings Plans are applied to its EC2 nodes — with zero vendor platform subscription.
+- **Where ROSA HCP wins decisively:** Once an enterprise operates 5 to 20+ clusters, enforces regulated change windows that risk EKS's 6× Month-15 cliff, or runs hybrid OpenShift on-premises, **committed ROSA HCP matches On-Demand EKS Auto Mode's raw cloud bill ($554K vs. $555K) and stays ~40%–44% lower on total 3-year TCO even when equal EC2 Savings Plans are applied to both** — while preserving one consistent OpenShift control plane from bare metal to AWS.
+
+---
+
+## 4. Designing Our Day-1 ROSA HCP 4.22.25 Baseline (and Why Every Decision Matters)
+
+Translating bare-metal OpenShift habits into AWS becomes straightforward once we map every physical datacenter dependency onto its AWS native equivalent:
+
+| On-Premises Bare-Metal Prerequisite | AWS ROSA HCP Equivalent | Verified Live on `rosa-h1` |
+| :--- | :--- | :--- |
+| Corporate VLANs, Routing, & Split DNS | Bring-Your-Own VPC (10.0.0.0/16) + Route 53 | 3-AZ VPC (10.0.10–12.0/24 priv, 10.0.1–3.0/24 pub) |
+| External HAProxy / F5 L4 VIPs | AWS Network Load Balancer (NLB) | `router-default` AWS NLB (`LoadBalancer`) |
+| LVM Storage (LVMS) / OpenShift Data Foundation (ODF) | AWS EBS CSI (`gp3-csi`) & Amazon EFS | `gp3-csi` default (`WaitForFirstConsumer`, expandable) |
+| Static Cloud Credentials / Service Users | AWS STS + Managed OIDC + Account/Operator Roles | `ManagedOpenShift-HCP-ROSA-*` + Managed OIDC |
+| Local `oc` / `openshift-install` | AWS Marketplace ROSA link + ROSA CLI 1.2.68+ | ROSA CLI 1.2.68 + OC 4.20.46 + Terraform 1.17.3 |
+
+### Four Deliberate Day-1 Architectural Choices
+
+1. **Why OpenShift 4.22.25 Instead of 4.20 or Newly Listed 5.0.5?**
+   Running `rosa list versions --hosted-cp` in late December 2026 shows **4.22.25** as the official default Hosted Control Plane release right beneath newly listed 5.0.5. We chose **4.22.25** deliberately: OpenShift 4.22 is the **official minimum release for Red Hat build of Karpenter (AutoNode)** (which we prove live later in this series), carries even-release EUS longevity, and provides a supported **in-place upgrade path to OpenShift 5.0** once organizations validate optional Day-2 operators.
+2. **Why 2 Workers Across 2 AZs Inside a 3-AZ VPC?**
+   Unlike ROSA Classic's rigid 1-AZ or 3-AZ binary, ROSA HCP is subnet-driven: `rosa create cluster --hosted-cp` requires `--replicas` to be a multiple of the number of private subnets passed. Because **etcd quorum already runs across 3 AZs inside Red Hat's Hosted Control Plane**, passing 2 private + 2 public subnets (us-east-1a and us-east-1b) with `--replicas 2` deploys **1 worker per AZ** — proving HCP's 2-worker cost floor while still surviving a single-AZ failure at $0 extra compute spend.
+   *Production capacity caveat:* A 2-AZ worker pool requires 100% failover headroom (2N) if one AZ drops, whereas a 3-AZ pool requires only +50% headroom (N+1) and supports 3-way quorum for stateful in-cluster operators. Our Terraform VPC therefore pre-provisions all 3 AZs (us-east-1a, 1b, and 1c) with 3 per-AZ NAT Gateways (`single_nat_gateway = false`; teams running 24/7 Dev VPCs can flip that boolean to `true` to save ~$66/month) so scaling to full 3-AZ production requires zero VPC rework.
+3. **Why Decouple Terraform (VPC) From `rosa` CLI (Cluster Lifecycle)?**
+   For large multi-cluster AWS estates, Red Hat's Managed OpenShift Black Belt team maintains the Apache-2.0 `rh-mobb/validated-pattern-terraform-rosa` repository built on the Red Hat Cloud Services (RHCS) Terraform provider. For our series, we keep **Terraform strictly on AWS networking, IAM, and KMS** and **`rosa` CLI on cluster lifecycle** — mirroring real enterprise NetOps vs. PlatformOps ownership cleanly and avoiding provider state-drift overhead during rapid lab iteration.
+4. **Mandatory Subnet Discovery Tags From Day 1:**
+   Every private subnet carries `kubernetes.io/role/internal-elb = "1"` and every public subnet carries `kubernetes.io/role/elb = "1"`, alongside uniform FinOps tags (`Project=track-h-rosa`, `Lab=h1`, `AutoTeardown=true`) so AWS Resource Groups Tagging API sweeps verify $0.00/hour after every lab teardown.
+
+Here is the core 3-AZ Terraform VPC subnet and tagging block (key excerpt; full turnkey modules stay in our private IaC vault):
+
+```hcl
+resource "aws_subnet" "public" {
+  count                   = var.create_public_subnets ? length(var.azs) : 0
+  vpc_id                  = aws_vpc.this.id
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, 1 + count.index) # 10.0.1-3.0/24
+  availability_zone       = var.azs[count.index]
+  map_public_ip_on_launch = false
+  tags = {
+    Name                     = "${var.name_prefix}-pub-${var.azs[count.index]}"
+    "kubernetes.io/role/elb" = "1"
+  }
+}
+
+resource "aws_subnet" "private" {
+  count             = length(var.azs)
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = cidrsubnet(var.vpc_cidr, 8, 10 + count.index) # 10.0.10-12.0/24
+  availability_zone = var.azs[count.index]
+  tags = {
+    Name                              = "${var.name_prefix}-priv-${var.azs[count.index]}"
+    "kubernetes.io/role/internal-elb" = "1"
+  }
+}
+```
+
+And the exact non-interactive `rosa create cluster` baseline command (note that `--tags` uses `Key:Value` colon syntax in the ROSA CLI, unlike Terraform's `Key=Value`):
+
+```bash
+rosa create cluster \
+  --cluster-name rosa-h1 --hosted-cp --sts --mode auto \
+  --region us-east-1 --version 4.22.25 \
+  --compute-machine-type m5.xlarge --replicas 2 \
+  --subnet-ids "${PRIV_AZ_A},${PRIV_AZ_B},${PUB_AZ_A},${PUB_AZ_B}" \
+  --machine-cidr 10.0.0.0/16 --pod-cidr 10.128.0.0/14 \
+  --service-cidr 172.30.0.0/16 --host-prefix 23 \
+  --oidc-config-id "${OIDC_ID}" --operator-roles-prefix rosa-h1 \
+  --billing-account "${AWS_ACCOUNT_ID}" \
+  --tags "Project:track-h-rosa,Lab:h1,AutoTeardown:true" --yes
+```
+
+---
+
+## 5. Three Real Late-2026 Live Field Scars (Install Through Teardown)
+
+Running a fresh build and teardown in December 2026 exposed three subtle traps that older 2024–2025 ROSA tutorials never mention:
+
+1. **Red Hat KB 7137057 — Mandatory `ocm-role` Enforcement (Effective November 1, 2026):**
+   Previously, CLI-only `rosa create cluster` installs worked as soon as HCP Account Roles, Managed OIDC, and Operator Roles existed. Red Hat rolled out gradual enforcement on October 1, 2026 and made a linked **OpenShift Cluster Manager (OCM)** Role **strictly mandatory for all ROSA customers on November 1, 2026**. Our very first cluster create attempt failed immediately with `CLUSTERS-MGMT-400: Organization '...' is not authorized to access AWS Account '...'`. Running two $0 one-time commands (`rosa create ocm-role --admin --mode auto --yes` and `rosa create user-role --mode auto --yes`) cleared the gate cleanly.
+2. **Stale Legacy `rosa` CLI Mirror Path:**
+   Red Hat's older `/pub/openshift-v4/clients/rosa/latest/rosa-linux.tar.gz` mirror stopped updating at version 1.2.53 (failing version checks). Pulling from Red Hat's current Content Gateway path (`/pub/cgw/rosa/latest/rosa-linux.tar.gz`) delivers ROSA CLI 1.2.68 cleanly with zero warning banners.
+3. **Orphaned `<cluster-id>-vpce-private-router` Security Group Blocking VPC Teardown:**
+   After `rosa delete cluster` completes, ROSA HCP left behind an out-of-band `<cluster-id>-vpce-private-router` Security Group prefixed with the internal OCM cluster ID rather than the cluster name, causing `terraform destroy` on the VPC to hang past 9 minutes before failing with `DependencyViolation`. Sweeping remaining non-default Security Groups scoped to the target VPC ID via `aws ec2 delete-security-group` right before `terraform destroy` lets the VPC delete cleanly in seconds.
+
+---
+
+## 6. Live AWS Proof: 4-Stage Stopwatch, 2 Multi-AZ Workers, & Day-1 GA Workload Check
+
+### Honest 4-Stage Provisioning Stopwatch
+
+A common marketing shortcut is quoting only the moment OCM flips `state=ready`, even though worker nodes and platform operators still take several minutes to join and converge. Here is the exact 4-stage wall-clock timeline recorded from our live us-east-1 build:
+
+| Provisioning Milestone | Elapsed Wall-Clock | Live Verification Signal |
+| :--- | :---: | :--- |
+| **1. Hosted Control Plane ready** | **12m 59s** | `rosa describe cluster` flipped `installing -> ready` (0 workers joined yet) |
+| **2. Both Multi-AZ Workers Ready** | **15m 48s** | `oc get nodes` showed m5.xlarge ready in us-east-1a (15m 45s) & us-east-1b (15m 48s; +2m 49s after CP Ready) |
+| **3. Web Console, Ingress NLB, & DNS** | **17m 30s** | `console`, `ingress`, and `dns` ClusterOperators Available |
+| **4. All 22/22 ClusterOperators Ready** | **20m 59s** | `monitoring` finished converging (22/22 Available, 0 Degraded) |
+
+![Live ROSA HCP 4.22.25 Baseline Describe and 12m 59s Stopwatch](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/02-h1-live-rosa-hcp-describe-stopwatch.png)
+
+*Figure 3: Live `rosa describe cluster` summary proving Hosted Control Plane enabled, OpenShift 4.22.25, Multi-AZ (us-east-1a and us-east-1b), standard 10.0.0.0/16, 10.128.0.0/14, and 172.30.0.0/16 CIDRs, AWS STS enabled, and 12m 59s Control Plane ready time.*
+
+![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png)
+
+*Figure 4: Live `oc get nodes` and `rosa list machinepools` confirming two m5.xlarge worker pools (`workers-0` in us-east-1a, `workers-1` in us-east-1b), zero master or infra nodes, and 22/22 ClusterOperators available.*
+
+![Live AWS EC2 Console Showing Only 2 Running Worker Instances](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/04-h1-live-aws-ec2-two-workers-only.png)
+
+*Figure 5: Live AWS EC2 Console (us-east-1) visually confirming that only 2 m5.xlarge worker instances bill in our AWS account (account ID masked to 123456789012), compared with ROSA Classic's 7–9 node floor.*
+
+![Live OpenShift Web Console Overview on ROSA HCP 4.22.25](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05a-h1-live-ocp-overview-hcp-healthy.png)
+
+*Figure 6: Live OpenShift Web Console (Home -> Overview) confirming Red Hat OpenShift Service on AWS, OpenShift 4.22.25, bundled SLA: Premium, and green Cluster, Dynamic Plugins, Operators, and Insights status. Both visible Day-0 amber warnings are expected immediately post-install: `AlertmanagerReceiversNotConfigured` clears once notification receivers are wired, and `TargetDown` reflects the transient `control-plane-metrics-forwarder` bootstrap scrape window (4 early pod restarts while all 22/22 ClusterOperators report Available with 0 Degraded).*
+
+### Upfront Day-1 Workload Reality Check: OpenShift AI vs. OpenShift Virtualization on ROSA HCP
+
+Before committing an enterprise roadmap to ROSA HCP, architects always ask two Day-1 workload questions: are **Red Hat OpenShift AI (RHOAI)** and **OpenShift Virtualization** both genuinely available out of the box — and do both make economic sense in AWS?
+
+The Software Catalog on our fresh `rosa-h1` cluster confirms both are first-class Red Hat offerings:
+
+![Live OpenShift Software Catalog Showing Red Hat OpenShift AI GA Tile](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05b-h1-live-ocp-operatorhub-rhoai-ga.png)
+
+*Figure 7: Live Software Catalog on `rosa-h1` confirming official Red Hat OpenShift AI availability — the foundation for our upcoming elastic GPU inference lab.*
+
+![Live OpenShift Software Catalog Showing OpenShift Virtualization and MTV GA Tiles](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05c-h1-live-ocp-operatorhub-virt-mtv-ga.png)
+
+*Figure 8: Live Software Catalog on `rosa-h1` confirming official OpenShift Virtualization and Migration Toolkit for Virtualization (MTV) operators.*
+
+Yet technical availability and CFO economics are two separate questions:
+
+- **Elastic Enterprise AI (Strong Cloud Win):** Pairing Red Hat OpenShift AI (RHOAI) with **Kubernetes Event-driven Autoscaling (KEDA)** inference-queue triggers and Karpenter GPU nodes (g6 and g5 families) unlocks genuine pay-for-what-you-use GPU elasticity that on-premises bare metal cannot replicate without over-buying hardware — a workflow we test end-to-end later in this series.
+- **OpenShift Virtualization on AWS — What Changed at re:Invent 2026:** At AWS re:Invent in December 2026, Red Hat and AWS closed two major cloud VM gaps on ROSA HCP: **Direct VM BGP routing** via the Red Hat BGP Cloud Connector Operator peering with AWS VPC Route Server (preserving fixed VM IPs without NAT and with automatic failover) and **direct AWS STS cloud identity for VMs via `virtiofs`** (zero static credentials), alongside integrated AWS-billed per-vCPU Windows licensing on bare-metal workers.
+- **OpenShift Virtualization on AWS — The Bare-Metal EC2 Floor:** Even with those networking and identity advances, running OpenShift Virtualization on AWS requires bare-metal EC2 workers (such as 2× m6i.metal = 256 vCPU for HA), carrying an illustrative **~$17K/month On-Demand (~$8.5K/month 3-year commit) 2-node HA floor** across EC2 and ROSA licensing. For small and mid-size VMware-to-AWS lift-and-shifts, **AWS Application Migration Service (MGN) onto native EC2** (paired with a complimentary AWS OLA) typically delivers cleaner unit economics; OpenShift Virtualization shines brightest for large high-density estates standardizing on one VM-and-container platform on AWS, or for on-premises VMware exits where hardware is already owned.
+
+---
+
+## 7. Whiteboard Mental Model & Day-1 Baseline Summary
+
+The mental model we keep on the whiteboard whenever an executive asks whether managed OpenShift on AWS pays for itself is **The 3-Layer Cloud Kubernetes Iceberg**: sticker control-plane pricing ($0.10 vs. $0.25/hr) sits above the waterline, while the real 3-year cost lives underneath in **Layer 2 (non-app VMs plus EKS's 6× Month-15 Extended Support cliff)** and **Layer 3 (DIY platform integration FTEs plus hybrid operational drift)**.
+
+### 5-Point ROSA HCP Day-1 Baseline Summary
+
+1. **One-time OCM authorization per account (Red Hat KB 7137057):** Linking `ocm-role` and `user-role` alongside HCP Account Roles and Managed OIDC clears the November 1, 2026 onboarding gate before Cluster #1 launches.
+2. **OpenShift 4.22.25 as the Day-1 floor:** Starting on the official 4.22 default guarantees Red Hat build of Karpenter (AutoNode) eligibility, even-release EUS stability, and a clean in-place upgrade path to OpenShift 5.0.
+3. **Production-shaped 3-AZ 10.0.0.0/16 VPC from Day 1:** Tagging private subnets with `kubernetes.io/role/internal-elb=1` and public subnets with `kubernetes.io/role/elb=1` — while spreading even a 2-worker minimum across 2 AZs (1 worker per AZ) — eliminates single-AZ awkwardness and prepares cleanly for 3-AZ production scaling.
+4. **Two-stage convergence expectations:** Tracking both Control Plane Ready (~13 minutes) and full 22/22 ClusterOperator convergence (~20–21 minutes) sets honest expectations for automation pipelines and stakeholders.
+5. **Public API scoped strictly to evaluation:** We keep public-API baselines out of regulated production, locking both API and Ingress to private-only (`--private --default-ingress-private`) with zero-egress VPC endpoints and customer-managed KMS keys next.
+
+Where did your organization hit the break-even point between Amazon EKS Auto Mode and Managed OpenShift on AWS — cluster count, compliance upgrade windows, or hybrid consistency with on-premises teams?
+
+---
+
+*Series Navigation: **Part 01 (You Are Here)** · Coming next in Part 02: Hardening this baseline into the regulated banking standard — Private-Only, Zero-Egress ROSA HCP inside an **AWS Resource Access Manager (RAM)** Shared VPC, Cognito External OIDC, and live **Bring Your Own Key (BYOK)** KMS CloudTrail decryption.*
+
+*Full Retina Edition & IaC Note: Read the [Full Retina Edition on GitHub Pages](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) to zoom any diagram or terminal capture cleanly. Key Terraform VPC and `rosa` CLI configurations are shown inline above; full turnkey Track H automation bundles stay private for live peer and hiring-manager walkthroughs on request, while our permanent open-source declarative IaC showcase remains available in [manifests/lab-a1 through lab-a5](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests).*

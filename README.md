@@ -23,12 +23,21 @@ See the [Track A Index](tracks/track-a.md) for the full Dev.to and Retina GitHub
 
 ---
 
+## Live Series — Track H: AWS ROSA HCP in Production (Part 01 Live)
+
+See the [Track H Index](tracks/track-h.md) for the live AWS ROSA HCP series hub. Key Terraform VPC and `rosa` CLI snippets appear inline inside each article; Track A (`manifests/lab-a1` through `lab-a5`) remains our permanent open-source IaC showcase.
+
+| # | Lab | Focus | Article |
+| :-: | :--- | :--- | :--- |
+| 01 | Lab H1 | **Designing Your ROSA HCP Baseline** — Multi-AZ 2-worker floor, 0 master/infra VMs, 12m 59s stopwatch, ~94% CPU free, illustrative 3-year TCO, and KB 7137057 scars | [Part 01](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) |
+
+---
+
 ## Coming Next
 
 Additional tracks are published here once tested and verified on live hardware:
 
 - **NVIDIA Enterprise AI in Production** — Blackwell GPU benchmarks, serving architecture, and enterprise AI runtimes
-- **AWS ROSA HCP & Hybrid OpenShift** — Managed OpenShift on AWS, enterprise lockdown, autoscaling, and fleet operations
 - **On-Premises Virtualization, Air-Gapped OpenShift, & Private Cloud** — Bare-metal virtualization, disconnected enclaves, and VMware private cloud
 
 ---
