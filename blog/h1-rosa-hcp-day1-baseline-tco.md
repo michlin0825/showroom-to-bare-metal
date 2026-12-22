@@ -4,7 +4,7 @@ published: true
 description: "Why a $0.10/hr EKS control plane rarely tells the full 3-year story — building a live Multi-AZ AWS ROSA HCP 4.22.25 baseline (12m 59s control plane ready, 2 workers across 2 AZs, 0 master or infra VMs, ~94% CPU free after platform pods), exposing late-2026 onboarding scars (KB 7137057), and modeling illustrative 3-year AWS Kubernetes TCO honestly."
 tags: aws, kubernetes, openshift, devops
 series: "AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h1-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h1-cover.png?v=2
 ---
 
 A $0.10 per hour Amazon EKS control plane looks 60% cheaper than managed OpenShift on a slide deck. Once that comparison stretches past Month 15 across a regulated enterprise fleet, non-application virtual machines, a 6× Extended Support jump, and DIY platform engineering quickly flip the spreadsheet upside down.
@@ -43,7 +43,7 @@ At December 2026 us-east-1 On-Demand list rates (m5.2xlarge at $0.384/hr; r5.xla
 
 **ROSA HCP** uses **HyperShift** (OpenShift's hosted control plane architecture) to decouple the control plane cleanly:
 
-![ROSA Classic vs. ROSA HCP Day-1 Baseline Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/00-h1-rosa-hcp-baseline-arch.png)
+![ROSA Classic vs. ROSA HCP Day-1 Baseline Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/00-h1-rosa-hcp-baseline-arch.png?v=2)
 
 *Figure 1: ROSA Classic's 5–6 mandatory customer-account non-app VMs contrasted against our live ROSA HCP 4.22.25 baseline (0 master VMs, 0 infra VMs, 2 Multi-AZ workers).*
 
@@ -84,7 +84,7 @@ When CFOs and VP Infrastructure leaders evaluate AWS Kubernetes, comparing $0.10
 
 To compare every platform fairly on identical application compute (**4× m5.xlarge app workers = 16 vCPU / 64 GiB per cluster** over **36 months / 26,280 hours**), we modeled **1, 5, and 20 clusters** using verified December 2026 AWS us-east-1 list prices — keeping cloud and license spend visually separated from estimated platform integration labor ($150K/year loaded FTE):
 
-![3-Year Illustrative AWS Kubernetes TCO: EKS Auto Mode vs. ROSA Classic vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png)
+![3-Year Illustrative AWS Kubernetes TCO: EKS Auto Mode vs. ROSA Classic vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png?v=2)
 
 *Figure 2: Illustrative 3-year us-east-1 list-price TCO model across 1, 5, and 20 standardized clusters (4× m5.xlarge app workers each). Cloud/license spend is separated from platform FTE labor, and equal-Savings-Plan sensitivity for EKS Auto Mode is called out explicitly.*
 
@@ -199,19 +199,19 @@ A common marketing shortcut is quoting only the moment OCM flips `state=ready`, 
 | **3. Web Console, Ingress NLB, & DNS** | **17m 30s** | `console`, `ingress`, and `dns` ClusterOperators Available |
 | **4. All 22/22 ClusterOperators Ready** | **20m 59s** | `monitoring` finished converging (22/22 Available, 0 Degraded) |
 
-![Live ROSA HCP 4.22.25 Baseline Describe and 12m 59s Stopwatch](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/02-h1-live-rosa-hcp-describe-stopwatch.png)
+![Live ROSA HCP 4.22.25 Baseline Describe and 12m 59s Stopwatch](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/02-h1-live-rosa-hcp-describe-stopwatch.png?v=2)
 
 *Figure 3: Live `rosa describe cluster` summary proving Hosted Control Plane enabled, OpenShift 4.22.25, Multi-AZ (us-east-1a and us-east-1b), standard 10.0.0.0/16, 10.128.0.0/14, and 172.30.0.0/16 CIDRs, AWS STS enabled, and 12m 59s Control Plane ready time.*
 
-![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png)
+![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png?v=2)
 
 *Figure 4: Live `oc get nodes` and `rosa list machinepools` confirming two m5.xlarge worker pools (`workers-0` in us-east-1a, `workers-1` in us-east-1b), zero master or infra nodes, and 22/22 ClusterOperators available.*
 
-![Live AWS EC2 Console Showing Only 2 Running Worker Instances](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/04-h1-live-aws-ec2-two-workers-only.png)
+![Live AWS EC2 Console Showing Only 2 Running Worker Instances](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/04-h1-live-aws-ec2-two-workers-only.png?v=2)
 
 *Figure 5: Live AWS EC2 Console (us-east-1) visually confirming that only 2 m5.xlarge worker instances bill in our AWS account (account ID masked to 123456789012), compared with ROSA Classic's 7–9 node floor.*
 
-![Live OpenShift Web Console Overview on ROSA HCP 4.22.25](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05a-h1-live-ocp-overview-hcp-healthy.png)
+![Live OpenShift Web Console Overview on ROSA HCP 4.22.25](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05a-h1-live-ocp-overview-hcp-healthy.png?v=2)
 
 *Figure 6: Live OpenShift Web Console (Home -> Overview) confirming Red Hat OpenShift Service on AWS, OpenShift 4.22.25, bundled SLA: Premium, and green Cluster, Dynamic Plugins, Operators, and Insights status. Both visible Day-0 amber warnings are expected immediately post-install: `AlertmanagerReceiversNotConfigured` clears once notification receivers are wired, and `TargetDown` reflects the transient `control-plane-metrics-forwarder` bootstrap scrape window (4 early pod restarts while all 22/22 ClusterOperators report Available with 0 Degraded).*
 
@@ -221,11 +221,11 @@ Before committing an enterprise roadmap to ROSA HCP, architects always ask two D
 
 The Software Catalog on our fresh `rosa-h1` cluster confirms both are first-class Red Hat offerings:
 
-![Live OpenShift Software Catalog Showing Red Hat OpenShift AI GA Tile](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05b-h1-live-ocp-operatorhub-rhoai-ga.png)
+![Live OpenShift Software Catalog Showing Red Hat OpenShift AI GA Tile](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05b-h1-live-ocp-operatorhub-rhoai-ga.png?v=2)
 
 *Figure 7: Live Software Catalog on `rosa-h1` confirming official Red Hat OpenShift AI availability — the foundation for our upcoming elastic GPU inference lab.*
 
-![Live OpenShift Software Catalog Showing OpenShift Virtualization and MTV GA Tiles](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05c-h1-live-ocp-operatorhub-virt-mtv-ga.png)
+![Live OpenShift Software Catalog Showing OpenShift Virtualization and MTV GA Tiles](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05c-h1-live-ocp-operatorhub-virt-mtv-ga.png?v=2)
 
 *Figure 8: Live Software Catalog on `rosa-h1` confirming official OpenShift Virtualization and Migration Toolkit for Virtualization (MTV) operators.*
 
