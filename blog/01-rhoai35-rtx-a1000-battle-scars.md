@@ -119,10 +119,7 @@ The upstream workshop launches Llama-3.2-3B-Instruct in FP16 with `--max-model-l
 
 1. **Model weights (3.21B × 2 bytes):** ~6.0 GiB
 2. **CUDA context & PyTorch overhead:** ~0.8 GiB (~6.8 GiB baseline before a single token)
-3. **KV cache per token** (28 layers, 8 KV heads, 128 `head_dim`, K+V, FP16):
-   ```text
-   KV per token = 2 x 28 x 8 x 128 x 2 bytes = 114,688 bytes = 112 KiB/token
-   ```
+3. **KV cache per token** (28 layers, 8 KV heads, 128 `head_dim`, K+V, FP16): `2 x 28 x 8 x 128 x 2 bytes = 114,688 bytes` (**112 KiB/token**)
 4. **CUDA Graph buffers:** ~0.8–1.0 GiB unless disabled with `--enforce-eager`
 
 At `--max-model-len=20000`, the upstream flags demanded 6.8 + 2.14 + 1.0 ≈ **10.0 GiB** — guaranteed OOM. Setting `--max-model-len=2048`, `--enforce-eager`, and `--gpu-memory-utilization=0.88` shrank the minimum per-sequence KV reservation by 89.8% (from 2,187.5 MiB down to **224 MiB**) and eliminated CUDA Graph buffers. Because `--gpu-memory-utilization=0.88` tells vLLM to pre-allocate the remaining safe KV pool up to ~7,205 MiB plus CUDA driver and context overhead, the live process settled cleanly at **7,462 MiB** (`VLLM::EngineCore`) inside **7,471 / 8,188 MiB (91.2%)** total VRAM while keeping `--chat-template` intact for MCP tool calling:
