@@ -7,7 +7,7 @@ Hands-on production blueprints for **Red Hat OpenShift Service on AWS with Hoste
 | # | Lab | Article & Highlights | Pages | Dev.to |
 | :-: | :--- | :--- | :--- | :--- |
 | 01 | Lab H1 | **Designing Your ROSA HCP Baseline** — Multi-AZ 2-worker floor, 0 master/infra VMs, 12m 59s stopwatch, ~94% CPU free, 3-year TCO, and KB 7137057 scars | [Part 01](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) | [Dev.to](https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo) |
-| 02 | Lab H2 | **Private ROSA HCP in an AWS SRA Perimeter** — 4-account separation, 0 public IPs in Workload, TGW Appliance Mode + Network Firewall, DMZ PrivateLink E2E TLS, live BYOK v1-to-v2 rotation, and Cognito OIDC | [Part 02](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h2-rosa-hcp-regulated-perimeter/) | Publishing |
+| 02 | Lab H2 | **Private ROSA HCP in an AWS SRA Perimeter** — 4-account separation, 0 public IPs in Workload, TGW Appliance Mode + Network Firewall, DMZ PrivateLink E2E TLS, live BYOK v1-to-v2 rotation, and Cognito OIDC | [Part 02](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h2-rosa-hcp-regulated-perimeter/) | [Dev.to](https://dev.to/michlin0825/the-only-version-regulated-enterprises-accept-private-rosa-hcp-inside-an-aws-sra-multi-account-3pkk) |
 
 ---
 

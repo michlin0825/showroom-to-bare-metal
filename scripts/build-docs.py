@@ -81,7 +81,7 @@ POSTS = [
     (
         "blog/h2-rosa-hcp-regulated-perimeter.md",
         "track-h/h2-rosa-hcp-regulated-perimeter.md",
-        "",
+        "https://dev.to/michlin0825/the-only-version-regulated-enterprises-accept-private-rosa-hcp-inside-an-aws-sra-multi-account-3pkk",
         "",
         "",
     ),

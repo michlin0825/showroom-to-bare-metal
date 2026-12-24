@@ -251,6 +251,6 @@ What drove your organization's platform decision between Amazon EKS Auto Mode an
 
 ---
 
-*Series Navigation: **Part 01 (You Are Here)** · Coming next in Part 02: Hardening this baseline into the regulated banking standard — Private-Only ROSA HCP inside a 3-VPC AWS Security Reference Architecture (SRA) NetOps perimeter with a zero-IGW **AWS Resource Access Manager (RAM)** Shared VPC, Transit Gateway Appliance Mode plus AWS Network Firewall inspected egress, PrivateLink DMZ ingress, Web Console and CLI Cognito External OIDC, and live **Bring Your Own Key (BYOK)** KMS rotation + CloudTrail decryption.*
+*Series Navigation: **Part 01 (You Are Here)** · [Part 02: Private ROSA HCP Inside an AWS SRA Multi-Account Perimeter →](https://dev.to/michlin0825/the-only-version-regulated-enterprises-accept-private-rosa-hcp-inside-an-aws-sra-multi-account-3pkk)*
 
 *Full Retina Edition & IaC Note: Read the [Full Retina Edition on GitHub Pages](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) to zoom any diagram or terminal capture cleanly. Key Terraform VPC and `rosa` CLI configurations are shown inline above; full turnkey Track H automation bundles stay private for live peer and hiring-manager walkthroughs on request, while our permanent open-source declarative IaC showcase remains available in [manifests/lab-a1 through lab-a5](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests).*
