@@ -216,7 +216,7 @@ Live external requests against `portal.h2.example-bank.com` prove both halves on
 
 *Figure 10: Live external HTTPS proof on `portal.h2.example-bank.com` — clean GET returns HTTP/2 200 with `"tls_pod": true`, while a SQL injection probe (`?id=1' OR '1'='1`) is blocked with HTTP/2 403 by NetOps WAFv2.*
 
-**Live Battle Scar — ALB IP-Target Health Checks Against OpenShift HAProxy:**
+### Live Battle Scar #3: ALB IP-Target Health Checks Against OpenShift HAProxy
 
 - **Symptom & Cause:** AWS ELBv2 ALBs strictly cap `health_check.matcher` to HTTP 200–499, rejecting 503. When our DMZ ALB probes OpenShift's `router-default` Internal NLB over PrivateLink using the ENI's IP as the HTTP `Host` header, HAProxy replies 503 because no Route matches a raw IP.
 - **Impact:** Although ALB fails open so valid `Host: portal.h2.example-bank.com` traffic still succeeds, fail-open only triggers when *all* targets are unhealthy — which disables automatic per-AZ unhealthy-target eviction.
@@ -317,7 +317,9 @@ We then tunneled to the private OpenShift Web Console through our zero-public-IP
 
 *Figure 15: Live private OpenShift 4.22.25 Web Console authenticated as `platform-eng@example-bank.com` via Amazon Cognito External OIDC SSO, displaying only the two private Multi-AZ Worker Nodes (10.0.10.36 and 10.0.11.100) in Ready state.*
 
-**Live Battle Scar #3 — Real Day-2 Break-Glass Expiry:** Right around the 3.5-hour mark during our build, our Day-0 break-glass X.509 certificate expired on schedule (`Unauthorized`). Instead of minting a second emergency credential, our Ingress DMZ deployment stage requested a fresh Cognito OIDC JWT for `platform-eng@example-bank.com` and completed every remaining `oc` operation under federated SSO — proving live that break-glass stays strictly for Day-0 bootstrap and emergencies while External OIDC owns Day-2 operations.
+### Live Battle Scar #4: Real Day-2 Break-Glass Expiry
+
+Right around the 3.5-hour mark during our build, our Day-0 break-glass X.509 certificate expired on schedule (`Unauthorized`). Instead of minting a second emergency credential, our Ingress DMZ deployment stage requested a fresh Cognito OIDC JWT for `platform-eng@example-bank.com` and completed every remaining `oc` operation under federated SSO — proving live that break-glass stays strictly for Day-0 bootstrap and emergencies while External OIDC owns Day-2 operations.
 
 > **Key Takeaway:** On-demand BYOK rotation eliminates the immutable-ARN objection to customer-owned etcd keys, while cert-free CLI and tunneled Web Console proofs verify External OIDC without silent X.509 fallback.
 
