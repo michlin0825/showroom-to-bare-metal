@@ -71,6 +71,7 @@ nav:
   - "Track H: AWS ROSA HCP":
       - track-h/index.md
       - "Part 01 · Lab H1: ROSA HCP Baseline & TCO": track-h/h1-rosa-hcp-day1-baseline-tco.md
+      - "Part 02 · Lab H2: AWS SRA Regulated Perimeter": track-h/h2-rosa-hcp-regulated-perimeter.md
   - "Lab Manifests":
       - "Lab A1 Manifests": manifests/lab-a1.md
       - "Lab A2 Manifests": manifests/lab-a2.md

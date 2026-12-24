@@ -23,13 +23,14 @@ See the [Track A Index](tracks/track-a.md) for the full Dev.to and Retina GitHub
 
 ---
 
-## Live Series — Track H: AWS ROSA HCP in Production (Part 01 Live)
+## Live Series — Track H: AWS ROSA HCP in Production (Parts 01–02 Live)
 
 See the [Track H Index](tracks/track-h.md) for the live AWS ROSA HCP series hub. Key Terraform VPC and `rosa` CLI snippets appear inline inside each article; Track A (`manifests/lab-a1` through `lab-a5`) remains our permanent open-source IaC showcase.
 
 | # | Lab | Focus | Article |
 | :-: | :--- | :--- | :--- |
 | 01 | Lab H1 | **Designing Your ROSA HCP Baseline** — Multi-AZ 2-worker floor, 0 master/infra VMs, 12m 59s stopwatch, ~94% CPU free, illustrative 3-year TCO, and KB 7137057 scars | [Part 01](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) |
+| 02 | Lab H2 | **Private ROSA HCP in an AWS SRA Perimeter** — 4-account separation, 0 public IPs in Workload, TGW Appliance Mode + Network Firewall, DMZ PrivateLink E2E TLS, live BYOK v1-to-v2 rotation, and Cognito OIDC | [Part 02](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h2-rosa-hcp-regulated-perimeter/) |
 
 ---
 

@@ -78,6 +78,13 @@ POSTS = [
         "",
         "",
     ),
+    (
+        "blog/h2-rosa-hcp-regulated-perimeter.md",
+        "track-h/h2-rosa-hcp-regulated-perimeter.md",
+        "",
+        "",
+        "",
+    ),
 ]
 
 MANIFEST_READMES = [
