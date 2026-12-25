@@ -85,6 +85,13 @@ POSTS = [
         "",
         "",
     ),
+    (
+        "blog/h3-rosa-hcp-karpenter-autonode-finops.md",
+        "track-h/h3-rosa-hcp-karpenter-autonode-finops.md",
+        "",
+        "",
+        "",
+    ),
 ]
 
 MANIFEST_READMES = [
