@@ -368,6 +368,6 @@ For regulated clusters in your organization, has InfoSec standardized on central
 
 ---
 
-*Series Navigation: [← Part 01: Designing Your ROSA HCP Baseline](https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo) · **Part 02 (You Are Here)** · [Part 03: Dual-Lane Karpenter AutoNode & FinOps →](https://dev.to/michlin0825/cutting-cloud-openshift-compute-bills-by-40-running-karpenter-autonode-side-by-side-with-cluster-4o0e)*
+*Series Navigation: [← Part 01: Designing Your ROSA HCP Baseline](https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo) · **Part 02 (You Are Here)** · [Part 03: Dual-Lane Karpenter AutoNode & FinOps →](https://dev.to/michlin0825/rosa-hcp-karpenter-autonode-vs-cluster-autoscaler-cutting-compute-40-44k6)*
 
 *Full Retina Edition & IaC Note: Read the [Full Retina Edition on GitHub Pages](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h2-rosa-hcp-regulated-perimeter/) to zoom any diagram, AWS Console screenshot, or CloudTrail JSON cleanly. Key Terraform, `rosa` CLI, and Kubernetes Service snippets are shown inline above; full turnkey Track H automation bundles stay private for live peer and hiring-manager walkthroughs on request, while our permanent open-source declarative IaC showcase remains available in [manifests/lab-a1 through lab-a5](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests).*

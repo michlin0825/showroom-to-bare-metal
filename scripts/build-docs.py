@@ -88,7 +88,7 @@ POSTS = [
     (
         "blog/h3-rosa-hcp-karpenter-autonode-finops.md",
         "track-h/h3-rosa-hcp-karpenter-autonode-finops.md",
-        "https://dev.to/michlin0825/cutting-cloud-openshift-compute-bills-by-40-running-karpenter-autonode-side-by-side-with-cluster-4o0e",
+        "https://dev.to/michlin0825/rosa-hcp-karpenter-autonode-vs-cluster-autoscaler-cutting-compute-40-44k6",
         "",
         "",
     ),
