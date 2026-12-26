@@ -18,7 +18,7 @@ Modular, declarative, zero-secret manifests and Python ingestion/evaluation pipe
 | **Document Parser & OCR** | Docling 2.x TableFormer + Tesseract 5 (`chi_tra+eng`) | IBM / Red Hat (MIT) + Google (Apache 2.0) |
 | **Vector + Lexical Store** | Milvus v2.5.27 standalone (HNSW Cosine + native Unicode ICU BM25 + RRF) | LF AI & Data, Apache 2.0 |
 
-*(Strictly excludes PRC weights and non-commercial licenses: zero Qwen, zero DeepSeek, zero BAAI BGE, zero RapidOCR / PaddleOCR, and zero CC-BY-NC rerankers. Note: IBM Research trained `docling-layout-heron` weights from scratch on IBM datasets, while its underlying `RT-DETRv2` architecture originated from Baidu — hence described precisely as Non-PRC model weights and OCR engines.)*
+*(Strictly excludes PRC-published LLMs, embedders, rerankers, OCR engines, and non-commercial licenses: zero Qwen, zero DeepSeek, zero BAAI BGE, zero RapidOCR / PaddleOCR, and zero CC-BY-NC rerankers. Model-BOM lineage note per `arXiv:2509.11720`: IBM Research trained `docling-layout-heron`'s detection heads and final MIT layout checkpoint on 150K IBM/DocLayNet documents, while its `RT-DETRv2` architecture and pre-trained ResNet-vd SSLD ImageNet vision-backbone initialization trace to Baidu/PekingU — strict procurement policies banning even inherited ImageNet backbone initialization require either an offline Model-BOM waiver or swapping to a pure non-RT-DETR parser such as `PyMuPDF`/`pdfplumber` + Tesseract 5.)*
 
 ---
 
