@@ -95,7 +95,7 @@ POSTS = [
     (
         "blog/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md",
         "track-h/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md",
-        "",
+        "https://dev.to/michlin0825/elastic-ai-on-rosa-hcp-rhoai-35-keda-karpenter-gpus-zero-drop-sse-375k",
         "",
         "",
     ),
