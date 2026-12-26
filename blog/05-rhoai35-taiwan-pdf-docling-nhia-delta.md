@@ -23,7 +23,7 @@ To test our ingestion plane honestly without manual hand-cleanup, we dropped **2
 
 > **Testbed & Context at a Glance**
 > - **Hardware & Lab Scope:** One ~$3K Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 inside Free ESXi 8 (Intel i9-13900HK, 8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000) — chosen strictly as a compact proving ground to validate the same declarative ingestion pipeline and VRAM discipline deployed on enterprise L40S, H100, and H200 clusters.
-> - **Non-PRC Model Weights & OCR Stack:** Built on the **Non-PRC-weight** *(excluding PRC-origin OCR and weights such as PaddleOCR and Qwen)* **KFP v2** *(Kubeflow Pipelines v2)* and **Milvus 2.5.27** plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), pairing Docling 2.x (IBM-trained `TableFormer` and `docling-layout-heron` layout checkpoint, MIT; per `arXiv:2509.11720`, `heron`'s `RT-DETRv2` architecture and pre-trained ResNet-vd ImageNet backbone initialization trace to Baidu/PekingU — see Post #04 §4 Model-BOM note), Tesseract 5 OCR (Apache 2.0), IBM Granite 278M embeddings (Apache 2.0), and local Llama-3.2-3B-Instruct.
+> - **Non-PRC Model Weights & OCR Stack:** Built on the **Non-PRC-weight** *(excluding PRC-origin OCR and weights such as PaddleOCR and Qwen)* **KFP v2** *(Kubeflow Pipelines v2)* and **Milvus 2.5.27** plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), pairing Docling 2.x (IBM-trained TableFormer and `docling-layout-heron` layout checkpoint, MIT; per `arXiv:2509.11720`, `heron`'s `RT-DETRv2` architecture and pre-trained ResNet-vd ImageNet backbone initialization trace to Baidu/PekingU — see Post #04 §4 Model-BOM note), Tesseract 5 OCR (Apache 2.0), IBM Granite 278M embeddings (Apache 2.0), and local Llama-3.2-3B-Instruct.
 > - **Public Corpus (292 Untouched Pages + 1 Synthetic 0-Byte Scan):** TSMC (ticker 2330, 92 pages), Cathay Financial Holding Company (FHC, ticker 2882, 82 pages plus our 1-page 200-DPI rasterized 0-byte CPA scan of p.48), and NHIA Chapter 9 (第9節 抗癌瘤藥物, 109 pages plus 9 pages of Dec 2026 live amendment bulletins).
 
 Working from raw PDFs through live queries revealed **10 distinct enterprise hurdles (C1–C10)** across two architectural planes. **Plane 1 (Offline Ingestion)** parses, chunks, and indexes raw documents whenever filings arrive, while **Plane 2 (Online Retrieval & Inference)** searches and answers live queries within strict latency and VRAM budgets.
@@ -34,20 +34,15 @@ Below, this two-plane map separates our **five ingestion-led document challenges
 
 _Figure 1: Visual map of all 10 real-world Taiwan RAG hurdles across our 293-page corpus (292 untouched public pages + 1 synthetic 0-byte CPA scan) — isolating Plane 1 ingestion challenges (**C1–C4, C7**, covered in this post) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**, benchmarked in Part 3)._
 
-| ID | Taiwan Enterprise RAG Challenge | Primary Plane | Exact Technique Used | Where Covered |
-| :-: | :--- | :---: | :--- | :---: |
-| **C1** | **Multi-Header & Double-Page FSC Financial Spreads** | Plane 1 | Docling 2.x TableFormer + `compact_md()` (54.6% fewer chunks) | **Part 2 (§2)** |
-| **C2** | **ROC** *(Republic of China)* **Years (民國114年), Accounting Parentheses (2,969,734), & Detached Units (單位：新台幣仟元)** | Plane 1 + 2 | Static FSC unit header + 6-field zh-TW metadata + Same-Page Companion (< 3 ms) | **Part 2 (§3) & Part 3** |
-| **C3** | **0-Byte Scanned CPA Audit Reports (會計師查核報告)** | Plane 1 | `download_and_triage` (`len(txt) < 40`, `scan_ratio >= 0.5`) -> Docling + Tesseract 5 (`chi_tra+eng`) | **Part 2 (§4)** |
-| **C4** | **Deeply Nested NHIA Clinical Rules & Adjacent-Drug Bleed** | Plane 1 | Clause-aware NHIA regex (`^(9\.\d+(?:\.\d+)?)\.`) + contextual `clause_id` header | **Part 2 (§5)** |
-| **C5** | **CJK Word Segmentation & Exact Codes (41000, BC27269100, 9.67)** | Plane 2 | Milvus 2.5 native Unicode ICU BM25 + IBM Granite 278M Dense + `RRFRanker` | **Part 3 (Post #06)** |
-| **C6** | **Cross-Entity & Subsidiary Leakage (2330 vs. 2882 / 越南國泰)** | Plane 2 | Strict Milvus scalar filter (`status == "active" and company_code == "..."`) + mMARCO | **Part 3 (Post #06)** |
-| **C7** | **Borderless 2-Col NHIA 修訂對照表 & Partial Clause Superseding** | Plane 1 | **Docling spatial `bbox.l < 0.48 * pg_w` cut** + Milvus `status="superseded"` + Price Row Lock | **Part 2 (§6)** |
-| **C8** | **Out-of-Scope Hallucination & Unfunded Prompt Burn** | Plane 2 | mMARCO Cross-Encoder confidence gate (`top_score < 2.5` -> abstain, 0 GPU tokens) | **Part 3 (Post #06)** |
-| **C9** | **8 GB VRAM 2,048-Token Crash & Latency Waterfall** | Plane 2 | Precision top-3 (1,411.5 avg tok) + vLLM `--enable-prefix-caching` (4.80× TTFT) + 59.7% CPU rerank cut | **Part 3 (Post #06)** |
-| **C10** | **10-Digit Multi-Row Financial Arithmetic (3B Boundary)** | Plane 2 (→ Agentic Tool) | Honest boundary (3B 58.73% vs. exact 58.66%, +7 bps) -> deterministic MCP tool in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp) | **Part 3 (Post #06)** |
+| ID | Plane 1 Ingestion Trap (Covered in This Post) | Exact Technique Used | Section |
+| :-: | :--- | :--- | :-: |
+| **C1** | **Multi-Header & Double-Page FSC Financial Spreads** | Docling 2.x TableFormer + `compact_md()` (54.6% fewer chunks) | **§2** |
+| **C2** | **ROC** *(Republic of China)* **Years (民國114年), Accounting Parentheses (2,969,734), & Detached Units (單位：新台幣仟元)** | Static FSC unit header + 6-field zh-TW metadata + Same-Page Companion (< 3 ms in Plane 2) | **§3** |
+| **C3** | **0-Byte Scanned CPA Audit Reports (會計師查核報告)** | `download_and_triage` (`len(txt) < 40`, `scan_ratio >= 0.5`) -> Docling + Tesseract 5 (`chi_tra+eng`, 3.55% CER) | **§4** |
+| **C4** | **Deeply Nested NHIA Clinical Rules & Adjacent-Drug Bleed** | Clause-aware NHIA regex (`^(9\.\d+(?:\.\d+)?)\.`) + contextual `clause_id` header | **§5** |
+| **C7** | **Borderless 2-Col NHIA 修訂對照表 & Partial Clause Superseding** | **Docling spatial `bbox.l < 0.48 * pg_w` cut** + Milvus `status="superseded"` + Price Row Lock | **§6** |
 
-*(Quick glossary for the Part 3 Plane 2 terms previewed above: **ICU** = Unicode CJK word tokenizer; **BM25** = lexical keyword search; **RRFRanker** = Reciprocal Rank Fusion combiner; **mMARCO** = Cross-Encoder reranker; **TTFT** = Time-to-First-Token; **bps** = basis points; **MCP** = Model Context Protocol.)*
+Plane 2's five online retrieval and GPU challenges (**C5–C6, C8–C10**) — hybrid Chinese search, cross-entity filtering, out-of-scope abstention, 8 GB prefix caching, and 10-digit arithmetic — are benchmarked end-to-end in **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**.
 
 ---
 
@@ -88,7 +83,9 @@ Solving this cleanly took a matched **Ingestion + Retrieval pair**. During inges
 
 *(Lab-vs.-production note: stamping the standard Taiwan FSC default unit works cleanly across NT$-thousand statements, while production pipelines handling multi-currency subsidiaries or mixed per-share tables should override that default with a per-page unit-extraction regex.)*
 
-Rather than blindly merging headings and full multi-row tables into oversized chunks (which would overflow both our 384-token embedder and 2,048-token 8 GB GPU budget), our Plane 2 retrieval layer runs a < 3 ms **Same-Page Companion Lookup** (`source_file` + `page_num`). That lookup stitches sibling table chunks back onto heading hits selectively, turning our Cathay p.51 Code 41000 query (FSC-05) from an initial miss straight into verbatim **新台幣337,809,583仟元**. Meanwhile, Cathay Life Vietnam on p.59 (FSC-06) exposed a 1-page printed-vs.-PDF offset outside same-page scope — a real residual miss we track transparently in Part 3 (Post #06) and close with a bounded 2-hop lookup in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp).
+Rather than blindly merging headings and full multi-row tables into oversized chunks (which would overflow both our 384-token embedder and 2,048-token 8 GB GPU budget), our Plane 2 retrieval layer runs a < 3 ms **Same-Page Companion Lookup** (`source_file` + `page_num`). That lookup stitches sibling table chunks back onto heading hits selectively, turning our Cathay p.51 Code 41000 query (FSC-05) from an initial miss straight into verbatim **新台幣337,809,583仟元**.
+
+*Known Boundary:* Cathay Life Vietnam on p.59 (FSC-06) exposed a 1-page printed-vs.-PDF offset outside same-page scope — a residual miss we track transparently in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) and close with a bounded 2-hop lookup in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp).
 
 ---
 
@@ -106,7 +103,7 @@ Stage 2 (`docling_parse_normalize`) then computes `scan_ratio = len(scan_pages) 
 
 *(Lab-vs.-production note: for production pipelines ingesting mixed PDFs where 2–3 scanned CPA pages sit inside an 80-page digital report, we recommend splitting out and OCRing only the flagged `scan_pages` subset per page rather than gating the entire PDF on `scan_ratio >= 0.5`.)*
 
-Because we synthesized `cathay-2882-cpa-scanned-ocr.pdf` directly from digital p.48 (`1,916` non-whitespace ground-truth chars via `pdftotext`, `1,997` raw), we measured exact OCR quality directly against the original text: Tesseract 5 (`chi_tra+eng`) recovered **`1,909` non-whitespace chars** (`1,968` raw) with a **Character Error Rate (CER) of `3.55%`** whitespace-normalized (`68 / 1,916` Levenshtein edits; `4.76%` raw including whitespace) — producing **8 active Milvus chunks totaling 3,379 raw indexed characters** (reflecting Docling's inter-CJK word-box spacing plus our 6-field metadata headers) in 10.85 seconds where PyPDF returned 0 characters, while preserving 會計師查核報告, 查核意見, and 關鍵查核事項.
+Because we synthesized `cathay-2882-cpa-scanned-ocr.pdf` directly from digital p.48 (1,916 non-whitespace ground-truth chars via `pdftotext`, 1,997 raw), we measured exact OCR quality directly against the original text: Tesseract 5 (`chi_tra+eng`) recovered **1,909 non-whitespace chars** (1,968 raw) with a **Character Error Rate (CER) of 3.55%** whitespace-normalized (68 / 1,916 Levenshtein edits; 4.76% raw including whitespace) — producing **8 active Milvus chunks totaling 3,379 raw indexed characters** (reflecting Docling's inter-CJK word-box spacing plus our 6-field metadata headers) in 10.85 seconds where PyPDF returned 0 characters, while preserving 會計師查核報告, 查核意見, and 關鍵查核事項.
 
 ---
 
@@ -129,6 +126,8 @@ To keep neighboring drugs isolated, our NHIA chunker splits strictly on statutor
 ---
 
 ## 6. C7 (The Crown Jewel) — Borderless 2-Col NHIA Amendments (bbox.l < 48%) & Live Superseding
+
+*(Note on numbering: **C5** and **C6** live in Plane 2 online retrieval and are benchmarked in Part 3 — here we jump straight to **C7**, our final Plane 1 ingestion trap.)*
 
 This final document-engineering hurdle is the one no out-of-the-box cloud or open-source RAG pipeline handles automatically. On **December 11, 2026**, Taiwan's NHIA issued official bulletin **健保審字第1150058724號** updating **Clause 9.67 Ponatinib (Iclusig)** effective **116/01/01 (Jan 1, 2027)**. The amendment expanded reimbursement to newly diagnosed **Ph+ ALL** *(Philadelphia chromosome-positive acute lymphoblastic leukemia)* adult patients combined with chemotherapy, paired with a price-change table (BC27269100 15 mg: NT$1,674 -> NT$1,215).
 
@@ -172,7 +171,7 @@ for cid in stats.get("supersede_clauses", []):
         client.insert(collection_name=collection_name, data=[{**{k: v for k, v in r.items() if k != "id"}, "status": "superseded"} for r in old_rows])
 ```
 
-**Critical Production Staging Caveat (Dec 2026 vs. Effective Date 116/01/01):** Because our lab immediately marked the prior active rows `status="superseded"` upon uploading the Dec 11, 2026 bulletin, the Jan 1, 2027 (`116/01/01`) rule went active three weeks early and retired the clause still legally in force during December. Our lab proves the spatial cut and Milvus mutation mechanic — **not** production cutover timing. In live hospital deployments, pipelines must assign deterministic primary keys (avoiding `auto_id=True` delete-then-insert non-atomicity), **insert new rows first**, and pair `status == "active"` with an **`effective_date <= query_date`** filter so pre-published bulletins activate precisely on 116/01/01.
+**Critical Production Staging Caveat (Dec 2026 vs. Effective Date 116/01/01):** Because our lab immediately marked the prior active rows `status="superseded"` upon uploading the Dec 11, 2026 bulletin, the Jan 1, 2027 (116/01/01) rule went active three weeks early and retired the clause still legally in force during December. Our lab proves the spatial cut and Milvus mutation mechanic — **not** production cutover timing. In live hospital deployments, pipelines must assign deterministic primary keys (avoiding `auto_id=True` delete-then-insert non-atomicity), **insert new rows first**, and pair `status == "active"` with an **`effective_date <= query_date`** filter so pre-published bulletins activate precisely on 116/01/01.
 
 Dropping `nhia-amend-967-v2-1160101.pdf` into S3 produced this exact live Milvus verification:
 
@@ -180,7 +179,7 @@ Dropping `nhia-amend-967-v2-1160101.pdf` into S3 produced this exact live Milvus
 
 _Figure 7: Live terminal proof — Milvus 2.5 (1,970 total chunks across our 293 PDF pages plus 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3) immediately flipped the 2 legacy 9.67 chunks inside the 109-page base PDF to **SUPERSEDED** while leaving 316 chunks **ACTIVE** (demonstrating the immediate supersede mechanic; production requires the `effective_date <= query_date` staging filter above), with zero 原給付規定 contamination and Tesseract 5 CPA OCR recovery (3.55% CER)._
 
-Two authentic details visible in Figure 7 are worth calling out directly: the 3 superseded rows under `nhia-amend-967-v2-1160101.pdf` come from an earlier pre-spatial-cut test pass cleanly retired by our final `bbox.l < 48%` run, and `nhia-price-967-v2-1160101.pdf` shows NHIA's `115/11/23` fallback metadata date because the tabular price sheet omits the prose `自 116 年 1 月 1 日生效` header while preserving `116/01/01` verbatim inside each extracted price row.
+Two authentic details visible in Figure 7 are worth calling out directly: the 3 superseded rows under `nhia-amend-967-v2-1160101.pdf` come from an earlier pre-spatial-cut test pass cleanly retired by our final `bbox.l < 48%` run, and `nhia-price-967-v2-1160101.pdf` shows NHIA's 115/11/23 fallback metadata date because the tabular price sheet omits the prose `自 116 年 1 月 1 日生效` header while preserving 116/01/01 verbatim inside each extracted price row.
 
 > **Key Takeaway:** Pairing PDF bounding-box geometry (`bbox.l < 48%`) with clause-level `status="superseded"` metadata lets regulated teams ingest live policy amendments safely without losing historical auditability.
 

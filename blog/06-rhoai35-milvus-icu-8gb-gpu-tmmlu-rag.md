@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 When enterprise RAG answers drift, scaling up to a larger model is often the first reflex, even when broken Chinese tokenization, split financial tables, or bloated prompts are the real culprit. Under tight VRAM limits where prompt waste fails fast instead of hiding behind cloud headroom, default chunking crashed **12 out of 12 times** with HTTP 400 context overflows.
 
-Tightening retrieval and inference engineering on on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** lifted Recall@3 from **40% to 90%**, raised compliance accuracy on our 12-question development bank from **16.7% (No-RAG) to 83.3% (Hero RAG)** — while Naive `top_k=10` crashed **12/12 times** with HTTP 400 context overflows before generating a single answer — and cut Time-to-First-Token (TTFT) by **79.2%** (4.80× faster). The same tests also drew an honest boundary where a 40× larger 120B cloud model and deterministic tool calling still win.
+Tightening retrieval and inference engineering on an on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** testbed lifted Recall@3 from **40% to 90%**, raised compliance accuracy on our 12-question development bank from **16.7% (No-RAG) to 83.3% (Hero RAG)** — while Naive `top_k=10` crashed **12/12 times** with HTTP 400 context overflows before generating a single answer — and cut Time-to-First-Token (TTFT) by **79.2%** (4.80× faster). The same tests also drew an honest boundary where a 40× larger 120B cloud model and deterministic tool calling still win.
 
 *(Part 06 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 3 of our 3-part Sovereign RAG deep dive, written to stand completely on its own.)*
 
@@ -39,11 +39,11 @@ _Figure 2: All four live Plane 2 empirical proofs measured against our 293-page 
 
 ---
 
-## 2. C5 — 4-Stage Milvus 2.5 Retrieval Breakdown (40% -> 90% Recall@3)
+## 2. Hybrid Retrieval: Lifting Milvus 2.5 Recall@3 from 40% to 90%
 
-Taiwan compliance queries blend **continuous Traditional Chinese prose** (which has no spaces between words) with **exact alphanumeric codes** like accounting code 41000, drug code BC27269100, or clause 9.67. Neither default whitespace keyword search nor dense semantic vectors alone handle both reliably.
+Taiwan compliance queries blend **continuous Traditional Chinese prose** (which has no spaces between words) with **exact alphanumeric codes** like accounting code 41000, drug code BC27269100, or clause 9.67 (hurdle **C5**). Neither default whitespace keyword search nor dense semantic vectors alone handle both reliably.
 
-To measure each layer's marginal value on the exact same 293-page corpus, we evaluated a **12-question compliance development bank**: 6 FSC financial probes (FSC-01–FSC-06), 4 NHIA oncology probes (NHIA-01–NHIA-04), and 2 unanswerable abstention traps (ABST-01–ABST-02). Retrieval quality (**Recall@3** and **MRR**) is measured across the **10 answerable questions** (6 FSC + 4 NHIA). *(Methodology caveat: Iteration 1 -> Iteration 2 retrieval tuning — specifically adding the FSC Same-Page Companion Lookup and shrinking the mMARCO rerank window — was developed and evaluated on this same 12-question bank rather than a separate unseen held-out split. Treat these scores as in-sample diagnostic engineering benchmarks; production release gates require freezing an unseen held-out test set.)*
+To measure each layer's marginal value on the exact same 293-page corpus, we evaluated a **12-question compliance development bank**: 6 FSC financial probes (FSC-01–FSC-06), 4 NHIA oncology probes (NHIA-01–NHIA-04), and 2 unanswerable abstention traps (ABST-01–ABST-02), measuring **Recall@3** and **MRR** across the **10 answerable questions**. *(In-sample tuning note: Iteration 1 -> Iteration 2 retrieval tuning was developed and tested on this same 12-question bank rather than an unseen held-out split; production releases require freezing an unseen held-out test set.)*
 
 - **Recall@3:** Whether the ground-truth chunk appeared anywhere inside the top 3 retrieved results.
 - **MRR (Mean Reciprocal Rank):** How close to rank #1 the right chunk landed (1.0 = always #1, 0.5 = #2).
@@ -56,7 +56,7 @@ To measure each layer's marginal value on the exact same 293-page corpus, we eva
 | **Stage 3: Milvus 2.5 Native ICU Hybrid** | Unicode ICU BM25 + Granite 278M + `RRFRanker` (`status == "active"`) | 80.0% | 0.750 | Combines lexical codes and semantic recall inside one 4.3 ms query (+0.183 MRR jump). |
 | **Stage 4: Hero (Filter + mMARCO + Companion)** | `domain` / `company_code` pre-filter -> ICU Hybrid -> mMARCO reranker -> < 3 ms FSC companion | **90.0%** | **0.850** | **2.25× Recall@3** and **2.13× MRR** over default BM25. |
 
-*(Stage-by-stage comparison note: Stages 2 and 3 searched across all active rows including the 617 MOJ law articles with `status == "active"` only, whereas Stage 4 combines `domain` / `company_code` scalar pre-filtering, mMARCO neural reranking, and FSC Same-Page Companion Lookup. Cloud parallel from Part 1: Amazon OpenSearch Serverless also defaults to Lucene's `standard` analyzer, and enabling its prepackaged `analysis-icu` plugin unlocks the same CJK precision lift.)*
+*(Scope note: Stages 2–3 queried all active rows including the 617 MOJ law articles, whereas Stage 4 adds `domain`/`company_code` pre-filtering, mMARCO reranking, and Same-Page Companion Lookup. Cloud parallel: Amazon OpenSearch Serverless defaults to Lucene `standard` and unlocks the same CJK lift with its prepackaged `analysis-icu` plugin.)*
 
 In our live Hero configuration (Stage 4), every incoming query therefore runs through a **three-stage retrieval funnel** before a single token reaches vLLM:
 
@@ -66,11 +66,11 @@ In our live Hero configuration (Stage 4), every incoming query therefore runs th
 
 ---
 
-## 3. C6 & C8 — Scalar Pre-Filtering (and User-ACL Extension), Companion Lookup, & Zero-GPU Abstention
+## 3. Pre-Filtering, Companion Lookup, & Zero-GPU Abstention
 
-In our Hero retrieval path — `retrieve_hero()` in `13-run-plane1-and-plane2-proofs.py` — every Milvus search enforces **scalar pre-filtering** *before* BM25 or vector scoring: `status == "active"` plus `domain`, and for FSC financial filings an additional `company_code` filter (`status == "active" and domain == "fsc" and company_code == "2882"`). That guarantees TSMC chunks cannot leak into Cathay FHC queries and superseded NHIA rules never surface alongside newly effective clauses.
+In our Hero retrieval path — `retrieve_hero()` in `13-run-plane1-and-plane2-proofs.py` — every Milvus search enforces **scalar pre-filtering** *before* BM25 or vector scoring (hurdle **C6**): `status == "active"` plus `domain`, and for FSC financial filings an additional `company_code` filter (`status == "active" and domain == "fsc" and company_code == "2882"`). That guarantees TSMC chunks cannot leak into Cathay FHC queries and superseded NHIA rules never surface alongside newly effective clauses.
 
-*Lab-vs.-production note: in our bare-metal benchmark, `domain` and `company_code` come from the test-case metadata. In production, a lightweight query router or UI scope selector supplies domain and entity filters, while verified server-side OIDC/JWT claims supply user-permission RBAC and **Attribute-Based Access Control (ABAC)** filters — tagging chunks with an `acl_groups` array during KFP v2 ingestion and injecting `array_contains_any(acl_groups, [<user_groups>])` as a mandatory Milvus pre-filter so unauthorized records never enter `top_k`.*
+*Lab-vs.-production note: our benchmark passes `domain` and `company_code` from test metadata; in production, a query router supplies scope filters while verified OIDC/JWT claims inject mandatory `array_contains_any(acl_groups, [<user_groups>])` RBAC/ABAC pre-filters so unauthorized chunks never enter `top_k`.*
 
 Tracking our runs inside MLflow also caught a revealing **Iteration 1** behavior: adding mMARCO reranking alone temporarily dipped MRR from 0.750 to **0.683**, because the cross-encoder favored clean detached statement headings over raw numeric tables. On FSC-05 (*Cathay p.51 Code 41000 Interest Income*), the heading ranked #1 while the numeric table below it dropped outside the top 3.
 
@@ -110,9 +110,9 @@ _Figure 3: Live C8 Abstention & Hallucination Proof — **Left (ABST-01):** mMAR
 
 ---
 
-## 4. C9 — 8 GB GPU Physics: Naive 12/12 HTTP 400, 4.80× Prefix Caching, & CPU Rerank Tuning
+## 4. 8 GB GPU Physics: Naive 12/12 HTTP 400, 4.80× Prefix Caching, & CPU Rerank Tuning
 
-Here is the exact KServe `InferenceService` argument profile (`06-llama32-vllm-prefix-cache.yaml`) and live `nvidia-smi` inside our vLLM v0.24.0 pod on bare metal:
+Here is the exact KServe `InferenceService` argument profile (`06-llama32-vllm-prefix-cache.yaml`) and live `nvidia-smi` inside our vLLM v0.24.0 pod on bare metal (hurdle **C9**):
 
 ```yaml
 # Excerpt from manifests/lab-a3/06-llama32-vllm-prefix-cache.yaml
@@ -131,7 +131,7 @@ _Figure 4: Live `nvidia-smi` inside `llama-32-3b-instruct` (vLLM v0.24.0, CUDA 1
 
 Three concrete performance lessons came straight out of those 8 GB constraints:
 
-1. **Why Naive RAG Scored 0% (12 / 12 HTTP 400 Context Overflows — Not a Retrieval-Quality Comparison):** Because Traditional Chinese tokenizes at roughly 1.3–1.8 tokens per character in Llama 3, stuffing `top_k=10` PyPDF chunks into vLLM blew past our 2,048-token ceiling on every single query — so Naive RAG's `0%` reflects 12/12 `HTTP 400` context-window crashes rather than an equal-token-budget quality test. By contrast, our **Precision top-3 (Hero RAG)** averaged **1,411.5 prompt tokens** across the 11 queries reaching vLLM (excluding ABST-01's 0-token gate short-circuit) with 0 overflows and **83.3%** accuracy (NHIA 4/4, ABST 2/2). On a 200K-window cloud API, sloppy `top_k=10` would not crash — it would quietly inflate monthly token spend, whereas moving from 10 chunks down to 3 trims retrieved-context token volume by roughly 70%.
+1. **Why Naive RAG Scored 0% (12 / 12 HTTP 400 Context Overflows — Not a Retrieval-Quality Comparison):** Because Traditional Chinese tokenizes at roughly 1.3–1.8 tokens per character in Llama 3, stuffing `top_k=10` PyPDF chunks into vLLM blew past our 2,048-token ceiling on every single query — so Naive RAG's 0% reflects 12/12 HTTP 400 context-window crashes rather than an equal-token-budget quality test. By contrast, our **Precision top-3 (Hero RAG)** averaged **1,411.5 prompt tokens** across the 11 queries reaching vLLM (excluding ABST-01's 0-token gate short-circuit) with 0 overflows and **83.3%** accuracy (NHIA 4/4, ABST 2/2). On a 200K-window cloud API, sloppy `top_k=10` would not crash — it would quietly inflate monthly token spend, whereas moving from 10 chunks down to 3 trims retrieved-context token volume by roughly 70%.
 2. **vLLM `--enable-prefix-caching` (4.80× Faster TTFT):** Analysts rarely ask one isolated question; they interrogate the same financial table or NHIA bulletin repeatedly under the same zh-TW system prompt. Enabling prefix caching let vLLM hash and reuse prefilled KV-cache blocks directly in VRAM, cutting TTFT from **383.5 ms (cold) down to 79.9 ms (warm, 79.2% lower)**.
 3. **Instrumenting the Latency Waterfall (59.7% CPU Rerank Cut):** Run-1 profiling showed embedding (65.1 ms) and Milvus hybrid search (4.3 ms) were tiny, while CPU mMARCO reranking (top-15 candidates × 1,000 chars) on our Intel i9-13900HK consumed **2,606.2 ms — 43.6% of total end-to-end latency and 97.4% of pre-LLM retrieval time**. Tightening the rerank window to **top-8 × 550 chars** cut CPU reranking to **1,049.8 ms (2.48× faster)** with zero accuracy loss, and paired with Companion Lookup, MRR reached 0.850.
 
@@ -144,22 +144,31 @@ Returning to our open cliffhanger from [Post #03](https://dev.to/michlin0825/pro
 What followed was one of the most revealing lessons of the entire series:
 
 - **Ungated RAG Dropped 3B Below Baseline (Context Poisoning):** Inspecting the 10 TMMLU+ exam items showed the benchmark mixes in Criminal Law (Q04, `top_score = -4.13`) and Civil Code inheritance (Q08, `top_score = 0.16`). Forcing irrelevant Administrative Law text into a 3B model's prompt dropped exploratory ungated accuracy from 40% to **20%** (and Iteration 1's partially tuned run logged **30%** in MLflow, visible in Figure 6 below).
-- **Adaptive Confidence-Gated RAG (`top_score < 2.0 -> skip retrieval`) Restored 40%:** Gating eliminated Context Poisoning while drawing an honest architectural line. On **lookup-heavy enterprise compliance** (FSC + NHIA), data engineering drove a **+66.6 pt jump (16.7% -> 83.3%)** on 3B, whereas on **multi-hop legal bar-exam hypotheticals**, a 3B model still hits its reasoning ceiling — validating why [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)'s hybrid cloud burst (120B = 70%) remains valuable alongside sovereign RAG.
+- **Adaptive Confidence-Gated RAG (`top_score < 2.0 -> skip retrieval`) Restored 40%:** Unlike regulated FSC/NHIA compliance queries — where low confidence (< 2.5) must hard-abstain rather than guess — general legal reasoning on TMMLU+ uses a slightly looser gate (< 2.0) to bypass noisy retrieval and fall back safely to the LLM's parametric knowledge. Gating eliminated Context Poisoning while drawing an honest architectural line: on **lookup-heavy enterprise compliance** (FSC + NHIA), data engineering drove a **+66.6 pt jump (16.7% -> 83.3%)** on 3B, whereas on **multi-hop legal bar-exam hypotheticals**, a 3B model still hits its reasoning ceiling — validating why [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)'s hybrid cloud burst (120B = 70%) remains valuable alongside sovereign RAG. It also reinforces why public exams like TMMLU+ serve only as an illustrative regional screening floor — production release gates belong on a private golden-answer dataset tailored to internal workflows (like our FSC and NHIA compliance bank), never mistaking a passing public benchmark for production sign-off.
 
 ---
 
-## 6. C10 & Live MLflow 3.14 Audit: Why 83.3% Is Not Production-Ready Yet
+## 6. Live MLflow 3.14 Audit & Why 83.3% Is Not Production-Ready Yet
 
-Across our 10-challenge Taiwan RAG rubric (C1–C10), single-pass RAG fully closed 7 hurdles (C1, C3, C4, C5, C6, C8, C9), partially closed 2 (C2 unit scale on `FSC-01` and cross-page offset on `FSC-06`, plus C7 effective-date staging per [Post #05](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) §6), and left 1 (C10 10-digit arithmetic) outside 3B single-pass RAG. An **83.3% (10 / 12)** in-sample single-pass RAG score is a useful diagnostic proof, **not a production sign-off bar** for regulated banking or oncology — where a single 1,000× unit drop, silent "$ 0" page miss, or 7-bps math drift creates direct compliance exposure.
-
-Closing those specific residual failure modes is why enterprise architectures layer **deterministic boundary guardrails** ([Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)) and **agentic LangGraph + Model Context Protocol (MCP) tool calling with bounded multi-hop lookup** ([Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)) on top of RAG:
+An **83.3% (10 / 12)** in-sample single-pass RAG score proves our retrieval foundation, yet three specific edge cases keep it short of regulated banking or oncology sign-off — motivating deterministic boundary guardrails ([Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)) and agentic LangGraph + **Model Context Protocol (MCP)** tool calling ([Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)):
 
 1. **10-Digit Mental Arithmetic (+7 basis points, or 0.07 percentage points — Separate C10 Stress Probe):** Given TSMC's exact 2025 Standalone Net Revenue of 3,784,388,760 仟元 and Cost of Goods Sold (COGS) of 1,564,313,067 仟元, Llama-3.2-3B calculated Gross Profit accurately at 2,220,075,693 仟元, then computed the gross margin as **58.73%** instead of deterministic Python's **58.66%**. For CFO-grade arithmetic, delegating math to deterministic **Agentic Tool Calling** ([Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)) is essential.
 2. **Unit & Page-Offset Edges Inside the 12-Question Showdown (FSC-01 & FSC-06):** On FSC-01 (TSMC Standalone Net Revenue), 3B echoed 3,784,388,760 verbatim while dropping "仟" (*thousands*, a 1,000× scale slip guarded deterministically in [Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)). On FSC-06, targeting Cathay Life Vietnam's negative operating cost of (2,969,734) 仟元 on p.59, a 1-page printed-vs.-PDF offset left the p.59 table outside same-page scope; the query cleared our confidence gate (`top_score = 5.11`), retrieved p.58, and emitted *"$ 0 (未有明確數據)"* (*no explicit data*) — a silent-zero edge case we eliminate with a bounded 2-hop lookup in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp).
 
+### End-to-End 3-Part Sovereign RAG Scorecard (C1–C10)
+
+| Challenge Group | Hurdles | Plane | Measured Status Across Posts #04–#06 |
+| :--- | :---: | :---: | :--- |
+| **Ingestion & Layout Taming** | **C1, C3, C4** | Plane 1 | **Closed:** 54.6% TSMC chunk cut, 3.55% CER CPA OCR, zero NHIA adjacent-drug bleed |
+| **Units & Temporal Amendments** | **C2, C7** | Plane 1 + 2 | **Partially Closed:** FSC-05 fixed (< 3 ms companion) & `bbox.l < 48%` cut proven; FSC-01 unit guard -> Post #07, FSC-06 2-hop -> Post #08, `effective_date` staging -> Post #05 §6 |
+| **Precision Retrieval & 8 GB VRAM** | **C5, C6, C8, C9** | Plane 2 | **Closed:** 40% -> 90% Recall@3 (0.850 MRR), entity pre-filter, 2/2 abstention (0 GPU tok on ABST-01), 4.80× TTFT prefix cache |
+| **10-Digit Financial Arithmetic** | **C10** | Agentic Tool | **Delegated:** 3B 58.73% vs. exact 58.66% (+7 bps) -> deterministic MCP tool in Post #08 |
+
 ![Real dark WSL2 terminal printout of lab_a3_results.json showing 4-Stage Milvus 2.5 Retrieval Breakdown 40 to 90 percent Recall@3, verbatim C8 ABST-01 0 GPU tokens and ABST-02 refusal vs No-RAG fabrication, Naive 12/12 HTTP 400 vs Hero 83.3 percent, 4.80x TTFT, and 58.66 vs 58.73 percent arithmetic](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/09-plane2-live-scorecard-terminal.png)
 
 _Figure 5: Live terminal printout of `lab_a3_results.json` (RTX A1000 8 GB) — verifying all four retrieval stages (40% -> 90%), ABST-01 (-0.71, 0 GPU tok), 4.80× prefix-cached TTFT, and the honest 58.66% vs. 58.73% arithmetic boundary._
+
+Recording every run directly into OpenShift AI's embedded **MLflow 3.14** ledger turns those raw JSON numbers into an auditable Iteration 1 -> Iteration 2 progression across all three baselines (Figure 6):
 
 ![Live Red Hat OpenShift AI 3.5.6 MLflow 3.14 Evaluation runs screen showing lab-a3-sovereign-rag-eval comparing Iteration 2 eval-hero_rag at 83.33 percent accuracy, 90 percent recall_at_3, 0.85 mrr vs eval-naive_rag 0 percent with 12 HTTP 400 overflows vs eval-no_rag 16.67 percent, plus Iteration 1 at 66.67 percent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/03-mlflow-rag-evals.png)
 
