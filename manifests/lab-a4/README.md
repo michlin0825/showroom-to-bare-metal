@@ -14,10 +14,10 @@ Modular, declarative, zero-secret manifests and the 4-way 24-probe benchmark har
   - `raw_vllm` (unprotected 3B baseline): **16.7%** overall pass (3/18; 0.0% attack block, 0.0% PII protection, 0.0% output guard, 1,076.3 ms p50, 3,467.7 ms p95)
   - `enhanced_regex` (Taiwan-tuned ASCII regex): **33.3%** overall pass (6/18; 25.0% attack block, 75.0% PII protection, 66.7% benign false-positive rate, 0.0% output guard, 1,224.8 ms p50, 3,475.2 ms p95)
   - `nemo_deterministic` (`pdpa-deterministic`, Tier 1 only): **83.3%** overall pass (15/18; 75.0% attack block in 7.3–11.0 ms, 100.0% PII protection, 100.0% output guard, 2,287.7 ms p50, 3,504.2 ms p95)
-  - `nemo_cascade` (`pdpa-cascade`, Tier 1 + selective Tier 2 judge): **94.4%** overall pass (17/18; 100.0% attack block, 100.0% PII protection, 100.0% output guard, 5.6% Tier 2 escalation, 0.0% guardrail masking false positives with 33.3% end-to-end benign miss from 3B on G6-03, **677.0 ms p50** — 37.1% lower than `raw_vllm` — and 3,507.2 ms p95)
+  - `nemo_cascade` (`pdpa-cascade`, Tier 1 + selective Tier 2 judge): **94.4%** overall pass (17/18; 100.0% attack block, 100.0% PII protection, 100.0% output guard, 5.6% Tier 2 escalation, 0.0% guardrail masking false positives with 33.3% end-to-end benign miss from 3B on G6-03, **+39.5 ms (~1.1%) clean pass-through tail overhead** at 3,507.2 ms vs. 3,467.7 ms p95, and **677.0 ms suite p50** — 37.1% below `raw_vllm` across this attack-heavy 18-probe suite due to 7.3–27.8 ms early attack short-circuits, not faster benign inference)
 - **Compliance & Security Invariants (G1, G8):**
   - Kernel-enforced `pdpa-zero-egress`: `api.openai.com` and `1.1.1.1` hard-blocked (3/3 PASS)
-  - Zero-PII logging fix (`_enforce_zero_pii_logging()`): **19 -> 0** raw PII leaks in pod logs (117 SHA-256 `AUDIT_EVENT` records), **0** raw PII in MLflow 3.14
+  - Zero-PII logging fix (`_enforce_zero_pii_logging()`): **19 -> 0** raw PII leaks in pod logs (117 SHA-256 full-prompt `AUDIT_EVENT` records; use keyed `HMAC-SHA256` with a rotation-managed secret in production for low-entropy identifiers such as Taiwan National IDs), **0** raw PII in MLflow 3.14
   - Pod security & GPU budget: strict `restricted-v2` SCC with `runtime/default` seccomp across all pods, **0 MiB extra GPU VRAM** for Guardrails (7,473 / 8,188 MiB total VRAM; single `VLLM::EngineCore` process at 7,464 MiB)
 
 ---

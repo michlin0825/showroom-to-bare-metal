@@ -1,7 +1,7 @@
 ---
 title: "Elastic AI on ROSA HCP: RHOAI 3.5, KEDA, Karpenter GPUs & Zero-Drop SSE"
 published: true
-description: "Live 2-layer GPU autoscaling benchmark on hardened AWS ROSA HCP 4.22.25 with Red Hat OpenShift AI 3.5, KEDA, Karpenter GPU AutoNode, Customer-Managed Key encrypted private ECR, and External OIDC: 2.25x faster 24.58 GB cold pulls (4m 29s vs. 10m 04s), 54/54 zero-drop SSE streams across scale-in, 69.9% off-hours GPU spend reduction, and 5 real production battle scars."
+description: "Live 2-layer GPU autoscaling benchmark on hardened AWS ROSA HCP 4.22.25 with Red Hat OpenShift AI 3.5, KEDA, Karpenter GPU AutoNode, CMK private ECR, and External OIDC: 2.25x faster 24.58 GB cold pulls (4m 29s vs. 10m 04s), 54/54 zero-drop SSE streams across scale-in, 69.9% off-hours GPU spend reduction (26.8% total vs. 1x / 47.1% total vs. 2x), and 5 real production battle scars."
 tags: aws, openshift, ai, finops
 series: "AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h4-cover.png
@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 Scaling an LLM inference service like a standard CPU microservice either stalls user prompts behind silent queues or burns thousands of dollars a month on idle cloud GPUs. Even when teams add queue-based autoscaling, stock container pulls over a NAT Gateway and default pod drains turn a clean architecture diagram into a 20-minute cold start and truncated responses.
 
-In this walkthrough, we chain **Kubernetes Event-driven Autoscaling (KEDA)** with hosted **Red Hat build of Karpenter (AutoNode)** live on private **ROSA HCP** 4.22.25 and **Red Hat OpenShift AI (RHOAI)** 3.5. Private Customer-Managed Key (CMK) Amazon ECR and 750 MB/s gp3 storage cut our 24.58 GB cold pull **2.25×** to **4m 29s**, a three-part drain holds **54/54** streaming responses with zero drops across scale-in, and scheduled off-hours shutdown cuts Dev/UAT GPU spend by **69.9%**.
+In this walkthrough, we chain **Kubernetes Event-driven Autoscaling (KEDA)** with hosted **Red Hat build of Karpenter (AutoNode)** live on private **ROSA HCP** 4.22.25 and **Red Hat OpenShift AI (RHOAI)** 3.5. Private Customer-Managed Key (CMK) Amazon ECR and 750 MB/s gp3 storage cut our 24.58 GB cold pull **2.25×** to **4m 29s**, a three-part drain held **54/54** streaming responses with zero drops across scale-in, and scheduled off-hours shutdown cut Dev/UAT GPU pool spend by **69.9%** (**26.8%** lower total cluster spend vs. 1× 24×7, or **47.1%** lower total vs. 2× peak).
 
 *(Part 04 of our **AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet** series — written to stand completely on its own, covering queue-driven GPU elasticity, private ModelCar mirroring, zero-drop Server-Sent Events draining, and honest cloud AI FinOps.)*
 
@@ -27,7 +27,7 @@ Three physical realities break standard Kubernetes autoscaling the moment LLM in
 
 > **Live Build Context at a Glance**
 > - **Hardened Baseline Inherited From Part 02:** Private Red Hat OpenShift Service on AWS with Hosted Control Planes (ROSA HCP) 4.22.25 on Kubernetes v1.35.10 in us-east-1 (VPC 10.2.0.0/16, zero public load balancers), provisioned in 12m 37s with Amazon Cognito External OIDC, one Customer-Managed Key (CMK) encrypting etcd, EBS, and ECR, Instance Metadata Service v2 (IMDSv2) required, and private S3/ECR VPC endpoints.
-> - **Controlled A/B Evidence:** Every optimization below was measured live on the same ROSA HCP 4.22.25 stack (RHOAI 3.5.7, NVIDIA GPU Operator v26.7.3, and KEDA v2.20.2) against our archived stock-default run (public NAT pull, 125 MB/s gp3, default drain), using identical Llama-3.2-3B ModelCar weights (`@sha256:86547525...`) on an untainted 2× m5.2xlarge platform base.
+> - **Controlled A/B Evidence:** Every optimization below was measured live on the same ROSA HCP 4.22.25 stack (RHOAI 3.5.7, NVIDIA GPU Operator v26.7.3, and KEDA v2.20.2) against our archived stock-default run (public NAT pull, 125 MB/s gp3, default drain), using identical Llama-3.2-3B ModelCar weights (`@sha256:86547525...`) on an untainted 2× m5.2xlarge platform base. Each posture reflects a **single live run (`n = 1`)** proving deterministic pull, PDB, and graceful-drain mechanics rather than multi-run statistical confidence.
 
 Figure 1 maps the full two-layer architecture inside our private VPC. Notice the clean separation of responsibility: **KEDA and Karpenter never communicate directly.** Their sole handshake is a Pending GPU pod requesting `nvidia.com/gpu: 1` with a matching toleration:
 
@@ -43,7 +43,7 @@ Figure 1 maps the full two-layer architecture inside our private VPC. Notice the
 
 Before walking through each production control, Figure 2 pairs our measured cold-start telemetry (before and after hardening) with an auditable monthly FinOps model at public us-east-1 On-Demand rates ($0.8048/hour g6.xlarge EC2 + $0.1710/hour ROSA 4-vCPU license + $0.0816/hour tuned 120 GiB gp3 8000 IOPS / 750 MB/s = **$1.0574/hour** per active GPU node):
 
-![Live ROSA HCP 4.22.25 GPU Cold-Start Telemetry and Monthly FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/01-h4-gpu-coldstart-and-finops-chart.png)
+![Live ROSA HCP 4.22.25 GPU Cold-Start Telemetry and Monthly FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/01-h4-gpu-coldstart-and-finops-chart.png?v=2)
 
 *Figure 2: Panel A compares live end-to-end boot times across stock NAT/125 MB/s defaults (19m 44s) versus private CMK ECR + 750 MB/s gp3 (14m 57s burst with g6 → g5 failover; 13m 17s 0 → 1 wake-up); Panel B reconciles monthly GPU pool spend against the fixed platform floor.*
 
@@ -65,10 +65,10 @@ A common cloud AI FinOps pitfall is quoting headline GPU percentage cuts without
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Static Peak 24×7** (2× g6.xlarge, 1,460h) | $1,242 | $1,544 | **$2,786/mo** | Baseline | Baseline |
 | **Interactive Prod Elastic** (1 warm + 110h burst) | $1,242 | **$888** | **$2,131/mo** | **42.5% lower** | **23.5% lower** |
-| **Dev / UAT Scheduled** (10h/day × 22d, 0 off-hrs) | $1,242 | **$233** | **$1,475/mo** | **69.9% lower** vs. 1× ($772) / **84.9% lower** vs. 2× | **47.1% lower** vs. 2× Peak |
+| **Dev / UAT Scheduled** (10h/day × 22d, 0 off-hrs) | $1,242 | **$233** | **$1,475/mo** | **69.9% lower** vs. 1× ($772) / **84.9% lower** vs. 2× | **26.8% lower** vs. 1× ($2,014) / **47.1% lower** vs. 2× Peak |
 
-- **Where Fixed-Floor Dilution Matters:** On a small 2-GPU lab cluster, the $1,242/month base accounts for nearly half of peak spend, compressing a 42.5% GPU cut to 23.5% total savings.
-- **Where Enterprise Scale Multiplies the Payoff:** On an 8-GPU production inference pool ($6,175/month static GPUs vs. the same $1,242/month platform base), GPUs represent over 83% of compute spend — so scheduled off-hours shutdowns and queue-driven bursting translate directly into **60%+ total cluster savings**.
+- **Where Fixed-Floor Dilution Matters:** On a small 1–2 GPU lab cluster, the $1,242/month base accounts for roughly half of peak spend, compressing a 69.9% GPU cut vs. 1× 24×7 to **26.8% total cluster savings** (and compressing the 42.5% elastic GPU cut vs. 2× peak to **23.5% total savings**).
+- **Where Enterprise Scale Multiplies the Payoff:** On an 8-GPU Dev/UAT inference pool ($6,175/month static GPUs + $1,242/month base = $7,417/month), GPUs represent 83.3% of compute spend — so a 220-hour/month off-hours schedule ($1,861/month GPUs + $1,242 base = $3,103/month) translates directly into **~58% total cluster savings** (crossing **60%+** at 10+ GPUs).
 
 > **Key Takeaway:** Private ECR plus tuned gp3 slashes cold image pulls by 2.25×, yet a 13m 17s cold GPU boot still far exceeds 60-second HTTP timeouts and 2-minute Spot reclamation notices — proving that `minReplicas: 1` for interactive production and On-Demand GPU capacity remain non-negotiable.
 
@@ -279,7 +279,7 @@ lifecycle:
 
 ### Live Proof: 54/54 SSE Streams With Zero Drops Across 2 → 1 Scale-In
 
-Right as we stopped the 28-way burst, we launched a continuous streaming canary (`h4-sse-canary`) firing multi-hundred-token SSE requests across the entire 12-minute scale-in and GPU consolidation window. Once burst `waiting` dropped to 0, KEDA honored its 300-second scale-down stabilization window — with the canary's 1–3 active running requests computing `ceil(3/16) = 1` desired replica — retiring replica #2 cleanly at **204s** of the post-burst window while keeping replica #1 protected, and letting Karpenter terminate GPU node #2 at **759s (12m 39s)** with **`SSE_CANARY_DONE=True STREAMS_OK=54 (0 drops)`**!
+Right as we stopped the 28-way burst, we launched a continuous streaming canary (`h4-sse-canary`) firing multi-hundred-token SSE requests across the entire 12-minute scale-in and GPU consolidation window. Once burst `waiting` dropped to 0, KEDA honored its 300-second scale-down stabilization window — with the canary's 1–3 active running requests computing `ceil(3/16) = 1` desired replica — retiring replica #2 cleanly at **204s** of the post-burst window while keeping replica #1 protected, and letting Karpenter terminate GPU node #2 at **759s (12m 39s)** with **`SSE_CANARY_DONE=True STREAMS_OK=54 (0 drops)`**! *(Scope note: `54/54` vs. `40/42` comes from one live scale-in run each — not a statistically powered sample — while the underlying 145-second zero-pod blackout without a PDB and mid-stream SIGTERM aborts without `preStop`/`--shutdown-timeout` reflect deterministic Kubernetes termination mechanics.)*
 
 In OpenShift's live **Observe → Metrics** view below (captured over the full 1-hour window with both PromQL queries visible), we can trace the entire lifecycle left-to-right: 16 running + 12 waiting at burst start, waiting dropping as GPU #2 joins (with a brief 2:14–2:20 PM dip back to 16 running / 12 waiting as Karpenter rebalanced g5.xlarge back to g6.xlarge before peaking near 30 running), and the gentle 1–3 running canary tail completing cleanly during scale-in:
 
@@ -358,7 +358,7 @@ No single minimum-GPU policy fits every enterprise AI workload. Matching `minRep
 | Workload Tier | Recommended GPU Policy | Live Timing / SLA | Monthly GPU Cost (g6.xlarge) |
 | :--- | :--- | :--- | :---: |
 | **Option A: Interactive Prod (Chat, RAG, Agents)** | `minReplicas: 1` warm On-Demand GPU + KEDA burst (1 → N) + 3-part SSE drain | **0s** baseline latency; **13–15m** burst capacity; **0** SSE drops | **$888/mo** (1 warm + 110h burst, 42.5% lower vs. 2× Peak) |
-| **Option B: Dev, UAT, & Business-Hours Internal AI** | CronJob toggling `serving.kserve.io/stop="true"` at 19:00 and `"false"` at 08:30 | **0s** during business hours (after 13m 17s pre-shift wake); **$0/hr** nights/weekends | **$233/mo** (220h/mo, 69.9% lower vs. 1× 24×7) |
+| **Option B: Dev, UAT, & Business-Hours Internal AI** | CronJob toggling `serving.kserve.io/stop="true"` at 19:00 and `"false"` at 08:30 | **0s** during business hours (after 13m 17s pre-shift wake); **$0/hr** nights/weekends | **$233/mo** GPU pool (220h/mo: 69.9% lower GPU spend / 26.8% lower total cluster vs. 1× 24×7) |
 | **Option C: Async / Offline Batch Inference** | Scale-to-zero (min=0) behind an async queue (SQS/KEDA) or AI Gateway request-holding proxy | **13–15m** cold start absorbed transparently by async queue | Pay strictly per batch job minute |
 
 - **Where Option A Fits Best:** Fits customer-facing portals, internal copilots, and real-time RAG APIs where a 13-minute cold start breaks user SLAs, yet paying 24×7 for peak afternoon burst concurrency wastes over 40% of GPU spend.

@@ -1,15 +1,15 @@
 ---
 title: "Running Red Hat OpenShift AI 3.5 on an 8 GB Testbed: 6 Bare-Metal Battle Scars Cloud Sandboxes Hide"
 published: true
-description: "Llama-3.2-3B at 70 tok/s (117 ms TTFT) with OGX Playground and llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, and RHOAI 3.5.6 fixes."
+description: "Llama-3.2-3B at ~27-28 output tok/s (117 ms TTFT) with OGX Playground and llm-d ClusterIP Gateway on an 8 GB RTX A1000 — KV-cache math, 8 vCPU OLM tuning, and RHOAI 3.5.6 fixes."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=2
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=3
 ---
 
 Cloud AI workshops give small 3B demo models generous headroom — a 24 GB GPU, dozens of vCPUs, and an automatic cloud load balancer. That safety net hides the exact memory sizing, scheduling, and ingress traps that surface when enterprise teams pack larger models onto finite on-premises GPU clusters.
 
-In this walkthrough, we rebuilt Red Hat's flagship OpenShift AI 3.5 workshop declaratively on a constrained bare-metal testbed with 8 vCPUs, 8 GB of GPU memory, and no cloud load balancer. After working through the exact KV-cache physics and solving six real platform surprises, Llama-3.2-3B-Instruct ran at **70 tokens/sec** with **117 ms Time-to-First-Token (TTFT)** inside **7,471 / 8,188 MiB** of VRAM.
+In this walkthrough, we rebuilt Red Hat's flagship OpenShift AI 3.5 workshop declaratively on a constrained on-premises `platform: none` testbed (PCIe-passthrough GPU on ESXi 8) with 8 vCPUs, 8 GB of GPU memory, and no cloud load balancer. After working through the exact KV-cache physics and solving six real platform surprises, Llama-3.2-3B-Instruct delivered **~27–28 output tokens/sec** (matching the RTX A1000's ~30 tok/s GDDR6 memory-bandwidth ceiling) with **117 ms Time-to-First-Token (TTFT)** inside **7,471 / 8,188 MiB** of VRAM.
 
 *(Part 01 of our "Showroom to Bare Metal" series — written to stand completely on its own.)*
 
@@ -32,11 +32,11 @@ Production enterprise clusters run on multi-GPU L40S, H100, H200, or B200 server
 
 Once we respected those VRAM and scheduling bounds, even this 50 W single-user testbed GPU delivered clean interactive inference:
 
-![RHOAI 3.5.6 Gen AI Playground running Llama-3.2-3B-Instruct at 70 tokens per second and 117 ms TTFT on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/01-playground-50tps-hero.png)
+![RHOAI 3.5.6 Gen AI Playground running Llama-3.2-3B-Instruct at 117 ms TTFT and 1.46 s total on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/01-playground-50tps-hero.png)
 
-_Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving Llama-3.2-3B-Instruct at **70 T/s**, **117 ms TTFT**, and **1.46 s total** on an 8 GB RTX A1000 — showing that Settings -> Model exposes only Temperature and Streaming, with no Max tokens slider._
+_Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving Llama-3.2-3B-Instruct at **117 ms TTFT** and **1.46 s total** on an 8 GB RTX A1000 — showing that Settings -> Model exposes only Temperature and Streaming, with no Max tokens slider. **Playground Telemetry Gotcha:** Notice the UI badge reads `T: 102` and `70 T/s` (`102 / 1.46 s`), because RHOAI Playground divides **total tokens** (~67 prompt and chat-template tokens plus ~35 completion tokens) by wall time. True output decode speed for that 174-byte reply is **~26–28 output tok/s** — matching both our CLI test (27.8 tok/s) and Post #03's C = 1 sweep (27.2 tok/s) under the RTX A1000's ~30 tok/s GDDR6 bandwidth roofline._
 
-> **Key Takeaway:** Our constrained bare-metal lab did more than save cloud bills — it surfaced the exact vLLM memory math, Kubernetes scheduling budgets, and Gateway API mechanics that show up in real on-premises deployments.
+> **Key Takeaway:** Our constrained on-premises `platform: none` lab did more than save cloud bills — it surfaced the exact vLLM memory math, Kubernetes scheduling budgets, and Gateway API mechanics that show up in real on-premises deployments.
 
 ---
 
@@ -44,7 +44,7 @@ _Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving Llama-3.2-3
 
 Putting the complete request path on one page shows how both ingress planes — OpenShift AI's `data-science-gateway` for the Playground UI and the bare-metal ClusterIP llm-d Gateway for API clients — converge onto the single PCIe-passthrough RTX A1000:
 
-![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=2)
+![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=3)
 
 _Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both `data-science-gateway` (Gen AI Playground via OGXServer, TrustyAI CRD, and MCP) and the bare-metal ClusterIP llm-d Gateway path down to the PCIe DirectPath RTX A1000._
 
@@ -135,9 +135,9 @@ At `--max-model-len=20000`, the upstream flags demanded 6.8 + 2.14 + 1.0 ≈ **1
         - --chat-template=/opt/app-root/template/tool_chat_template_llama3.2_json.jinja
 ```
 
-![KV-Cache and 8 GB GPU VRAM Budget Chart contrasting the ~10.0 GiB OOM default against the 7,471 of 8,188 MiB tuned fit on an NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=2)
+![KV-Cache and 8 GB GPU VRAM Budget Chart contrasting the ~10.0 GiB OOM default against the 7,471 of 8,188 MiB tuned fit on an NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=3)
 
-_Figure 3: Exact 8 GB GPU VRAM budget breakdown in binary GiB/MiB — the upstream 20,000-token default demands ~10.0 GiB and crashes with CUDA OOM, while right-sizing to 2,048 tokens with eager execution holds total VRAM steady at **7,471 / 8,188 MiB (91.2%)** at 70 tok/s and 58°C._
+_Figure 3: Exact 8 GB GPU VRAM budget breakdown in binary GiB/MiB — the upstream 20,000-token default demands ~10.0 GiB and crashes with CUDA OOM, while right-sizing to 2,048 tokens with eager execution holds total VRAM steady at **7,471 / 8,188 MiB (91.2%)** at ~27–28 output tok/s and 58°C._
 
 ### 3. The Hidden Playground HTTP 500 (TrustyAI CRD Dependency)
 
@@ -278,7 +278,7 @@ _Figure 4: RHOAI 3.5.6 Projects -> `my-first-model` -> Deployments showing `llam
 
 ![RHOAI 3.5.6 Gen AI Playground MCP tab showing GitHub-MCP-Server discovered](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/03-playground-mcp-settings.png)
 
-_Figure 5: Gen AI Playground Settings -> MCP discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **70 T/s (117 ms TTFT)** response (Lab A1 verifies zero-secret discovery; invoking remote `api.githubcopilot.com/mcp` tools requires supplying a GitHub PAT in the lock prompt)._
+_Figure 5: Gen AI Playground Settings -> MCP discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **117 ms TTFT** response (UI badge reports 70 total prompt+completion tok/s; real output decode is ~26–28 tok/s; Lab A1 verifies zero-secret discovery, while invoking remote `api.githubcopilot.com/mcp` tools requires supplying a GitHub PAT in the lock prompt)._
 
 ![nvidia-smi output showing total GPU VRAM at 7,471 of 8,188 MiB with VLLM::EngineCore at 7,462 MiB and 58C on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png)
 
@@ -290,9 +290,9 @@ _Figure 7: Live verification of `openshift-ai-inference` (ClusterIP, Programmed 
 
 | Metric | Live Measured Value | Context / Notes |
 | :--- | :--- | :--- |
-| **Playground Throughput** | **70 tok/s** (102 tokens in 1.46 s) | Streaming via OGXServer -> vLLM v0.24.0 (50–70 tok/s across runs) |
+| **True Single-Stream Decode (CLI)** | **27.8 tok/s** (60 output tokens in 2.16 s) | Matches the RTX A1000 ~30 tok/s GDDR6 roofline (`192 GB/s / 6.4 GB FP16`) and Post #03's C = 1 sweep (27.2 tok/s) |
+| **Playground UI Badge (Total Tokens)** | **70 T/s UI badge** (`T: 102` in 1.46 s -> **~26–28 real output tok/s**) | OGX Playground divides total tokens (prompt + template + ~35 completion tokens) by wall time — always check completion tokens, not total-token UI badges |
 | **Time to First Token (TTFT)** | **117 ms** (67–117 ms across runs) | Single-user 3B lab verification on a 50 W testbed GPU |
-| **CLI Timed `/v1/chat/completions`** | **27.8 tok/s** (60 tokens in 2.16 s) | Includes ephemeral `oc run` container startup + non-streaming round-trip |
 | **VRAM & Thermals** | **7,471 / 8,188 MiB (91.2%) · 58°C** | `VLLM::EngineCore` at 7,462 MiB; 30% fan; 224 MiB min KV slot at `--max-model-len=2048` |
 | **Cold Pull vs. Cached Restart** | **~26 min cold · ~45 s cached** | First boot pulls ~6 GB OCI ModelCar + ~8 GB vLLM image |
 | **Security Context (SCC)** | **`restricted-v2`** (non-root UID, e.g., 1000860000) | Zero `anyuid`, zero root, `HF_HOME=/tmp/hf_home` |
@@ -326,7 +326,7 @@ Every workaround we used on this single node also maps cleanly onto a full enter
 
 ## What's Next & Join the Conversation
 
-We now have a clean, single-model inference node running at 70 tok/s on bare metal — which immediately raises the next enterprise question: **how do we turn one unprotected model into a governed, multi-tenant platform with token rate limits and cloud-burst failover?**
+We now have a clean, single-model inference node running at ~27–28 output tok/s on our on-premises `platform: none` testbed — which immediately raises the next enterprise question: **how do we turn one unprotected model into a governed, multi-tenant platform with token rate limits and cloud-burst failover?**
 
 If you've run OpenShift AI or vLLM on constrained edge or bare-metal GPUs, what was the trickiest memory or Gateway API surprise your team hit? We'd love to compare notes in the comments.
 

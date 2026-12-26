@@ -1,15 +1,15 @@
 ---
 title: "Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Cloud-Burst Routing"
 published: true
-description: "Multi-tenant Model-as-a-Service (MaaS) on bare-metal OpenShift AI 3.5.6: Free 429/403 containment vs. isolated Gold 200 tiers, Local 3B + External NVIDIA NIM 120B behind one Gateway, IPP secret label fix, & 4-second EOL model hot-swap."
+description: "Multi-tenant Model-as-a-Service (MaaS) on on-prem OpenShift AI 3.5.6: Free 429/403 containment vs. isolated Gold 200 tiers, Local 3B + External NVIDIA NIM 120B behind one Gateway, IPP secret label fix, & 4-second EOL control-plane swap."
 tags: openshift, ai, kubernetes, devops
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png?v=2
 ---
 
 Serving one unauthenticated model on a local GPU is a fine demo, not an enterprise AI platform. The moment multiple teams share a cluster, platform engineers have to stop noisy-neighbor saturation, cap token spend per tier, and prevent vendor model retirements from breaking internal apps.
 
-In this walkthrough, we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)** gateway on bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** serving a local 3B model and an external 120B cloud model behind one governed endpoint. Across live adversarial tests, we enforced a 100 token-per-minute Free cap (HTTP 429/403) alongside uninterrupted Gold routing, and turned a live cloud model retirement into a **4-second** declarative swap with zero app changes.
+In this walkthrough, we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)** gateway on on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** serving a local 3B model and an external 120B cloud model behind one governed endpoint. Across live adversarial tests, we enforced a 100 token-per-minute Free cap (HTTP 429/403) alongside uninterrupted Gold routing, and turned a live cloud model retirement into a **4-second** declarative control-plane swap with zero pod restarts or client URL/credential changes.
 
 *(Part 02 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -234,13 +234,13 @@ spec:
     name: nvidia-nim-api-key
 ```
 
-Within **four seconds**, the controller reconciled the route and IPP refreshed its upstream mapping with zero pod restarts — traffic immediately returned **HTTP 200 OK**, and `MaaSModelRef` reported `GovernancePaired` *(confirming the external model is actively bound to its MaaS subscription policies)*:
+Within **four seconds**, the controller reconciled the route and IPP refreshed its upstream mapping with zero pod restarts — our next test request immediately returned **HTTP 200 OK**, and `MaaSModelRef` reported `GovernancePaired` *(confirming the external model is actively bound to its MaaS subscription policies)*. *(Scope note: this verified 4-second control-plane reconciliation with zero pod restarts or client URL/credential changes rather than continuous live production traffic during the apply — and API compatibility does not mean behavioral drop-in compatibility. As we caught live in [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel), swapping a non-reasoning model for a reasoning model like `nemotron-3.5-super-vl-120b-a12b` causes callers sending tight caps like `max_tokens=750` to receive `content: null` because internal chain-of-thought consumes the full token budget. Production swaps across model classes still require canary token-budget validation before full cutover.)*
 
 ![Live terminal verification showing Secret nvidia-nim-api-key with inference.llm-d.ai/ipp-managed=true label, ExternalModel targetModel hot-swapped to nvidia/nemotron-3.5-super-vl-120b-a12b, and MaaSModelRef GovernancePaired](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png)
 
-_Figure 5: Live cluster proof of both cloud-burst fixes — `Secret/nvidia-nim-api-key` carrying `inference.llm-d.ai/ipp-managed=true` (zero secret echo), `ExternalModel/nvidia-llama-33-70b` (reconciled `inference.opendatahub.io/v1alpha1` view) hot-swapped cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`, and `MaaSModelRef` reporting `GovernancePaired`._
+_Figure 5: Live cluster proof of both cloud-burst fixes — `Secret/nvidia-nim-api-key` carrying `inference.llm-d.ai/ipp-managed=true` (zero secret echo), `ExternalModel/nvidia-llama-33-70b` (reconciled `inference.opendatahub.io/v1alpha1` view) updated cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`, and `MaaSModelRef` reporting `GovernancePaired`._
 
-> 💡 **Key Takeaway:** Decoupling internal client model aliases (`ExternalModel/metadata.name`) from upstream provider IDs (`spec.targetModel`) turned an unexpected cloud End-of-Life (HTTP 410) into a 4-second declarative fix with zero application downtime.
+> 💡 **Key Takeaway:** Decoupling internal client model aliases (`ExternalModel/metadata.name`) from upstream provider IDs (`spec.targetModel`) turned an unexpected cloud End-of-Life (HTTP 410) into a 4-second declarative route update with zero pod restarts or client URL/credential rewrites — while reminding us to still canary-test token budgets whenever swapping from a non-reasoning model to a reasoning model.
 
 With both local and external models live behind one gateway, only one proof remained: proving our governance policies actually hold when noisy-neighbor traffic, unauthorized cloud probes, and forged credentials hit the cluster at the same time.
 
@@ -281,7 +281,7 @@ Every governance policy above transfers unchanged to multi-node OpenShift cluste
 | **Bare-Metal Ingress** | OpenShift `reencrypt` `Route` + Service `status` shim | **MetalLB** (L2/BGP) or external **F5 / HAProxy** populating `status.loadBalancer.ingress` declaratively |
 | **Tenant Identity & Keys** | Local OpenShift `Group`s + 30-day UI API keys | Corporate **OIDC / SSO** (Microsoft Entra ID / LDAP) syncing tier groups automatically |
 | **Model Naming Contract** | `nvidia-llama-33-70b` alias preserved across swap | Capability-based aliases (e.g., `tier-gold-flagship`) decoupled from vendor model versions |
-| **Token Bucket Sizing** | Tight 100 tok/1m Free test cap | Burst-aware per-team quotas sized for post-response (trailing-edge) token debiting |
+| **Token Bucket Sizing** | Tight 100 tok/1m Free test cap | Burst-aware per-tenant quotas sized for post-response (trailing-edge) token debiting |
 | **Control-Plane & GPU Sizing** | 25m/50m lab-only operator requests + 1× 8 GB testbed GPU | Default HA Kuadrant/Authorino/Limitador sizing fronting multi-node L40S / H100 / H200 / B200 pools |
 
 > 💡 **Key Takeaway:** Enforcing identity, per-tier token budgets, and upstream cloud-key injection at the Envoy edge contained noisy neighbors and blocked unauthorized cloud spend before a single extra GPU cycle or cloud dollar was burned.
@@ -292,7 +292,7 @@ Every governance policy above transfers unchanged to multi-node OpenShift cluste
 
 Our hybrid MaaS gateway now governs every token cleanly — which raises the next critical gate before promoting any model to production: **how do we prove our models are actually accurate on regional languages and fast enough under concurrent load?**
 
-In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug GA EvalHub v1 and embedded MLflow 3.14 directly into this governed gateway, pitting our local 3B model against the 40× larger 120B cloud model on Taiwan's Traditional Chinese TMMLU+ law benchmark. We then run a live concurrency sweep on our 50 W testbed GPU (reaching 520.5 tok/s) to pinpoint the exact interactive SLA knee before translating that sizing methodology to 8-GPU and 16+-GPU enterprise clusters.
+In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug GA EvalHub v1 and embedded MLflow 3.14 directly into this governed gateway, pitting our local 3B model against the 40× larger 120B cloud model on an illustrative N = 10 Taiwan Traditional Chinese TMMLU+ law smoke probe. We then run a live concurrency sweep on our 50 W testbed GPU (**372.2 tok/s at C = 16** under our 500 ms p95 TTFT SLA, before **520.5 tok/s** peak breached SLA at C = 24) to pinpoint the interactive SLA knee before translating that sizing methodology to 8-GPU and 16+-GPU enterprise clusters.
 
 How is your team enforcing model-level token budgets and handling upstream model retirements today — via application-layer proxies like LiteLLM, Kubernetes Gateway API / Envoy policies, or separate vendor workspaces? We'd love to compare field notes in the comments.
 

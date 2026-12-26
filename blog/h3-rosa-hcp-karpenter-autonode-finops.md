@@ -1,15 +1,15 @@
 ---
-title: "Cutting Cloud OpenShift Compute Bills by 40%: Running Karpenter AutoNode Side-by-Side With Cluster Autoscaler on ROSA HCP"
+title: "Cutting Elastic OpenShift Burst Spend by 45%: Running Karpenter AutoNode Side-by-Side With Cluster Autoscaler on ROSA HCP"
 published: true
-description: "Live 50-pod dual-lane autoscaling benchmark on AWS ROSA HCP 4.22.25 comparing Cluster Autoscaler (453s across 5 On-Demand m5.xlarge nodes) against hosted Red Hat build of Karpenter AutoNode (210s across 2 Spot 2xlarge nodes, 138s PDB-safe consolidation, 144s burst drain, and 2.1 TB of combined root EBS reclaimed at idle) — plus live CLUSTERS-MGMT-400 scale-to-zero floor proof and 4 real AutoNode and autoscaler battle scars."
+description: "Live 50-pod dual-lane autoscaling benchmark on AWS ROSA HCP 4.22.25 comparing Cluster Autoscaler (453s across 5 On-Demand m5.xlarge nodes) against hosted Red Hat build of Karpenter AutoNode (210s across 2 Spot 2xlarge nodes, 45% lower burst spend / 17.2% lower total vs. CA / 53% lower total vs. static peak, 138s PDB-safe consolidation, 144s drain, 2.1 TB EBS reclaimed) — plus CLUSTERS-MGMT-400 proof and 4 real AutoNode traps."
 tags: aws, kubernetes, openshift, finops
 series: "AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h3-cover.png
 ---
 
-Fixed OpenShift node pools force platform teams into an expensive trade-off: pay for peak compute 24/7, or wait more than seven minutes while fixed-size Auto Scaling Groups catch up to sudden bursts. Even when teams add dynamic autoscalers, running two controllers without strict scheduling boundaries triggers duplicate EC2 launches and wasted cloud spend.
+Fixed OpenShift node pools force platform teams into an expensive trade-off: pay for peak compute 24/7, or wait more than seven minutes while fixed-shape Cluster API MachinePools catch up to sudden bursts. Even when teams add dynamic autoscalers, running two controllers without strict scheduling boundaries triggers duplicate EC2 launches and wasted cloud spend.
 
-In this walkthrough, we race **Cluster Autoscaler** and hosted **Red Hat build of Karpenter (AutoNode)** side by side during a live 50-pod burst on private **Red Hat OpenShift Service on AWS with Hosted Control Planes (ROSA HCP)** 4.22.25. Karpenter AutoNode finishes in **3m 30s (210s)** on 2 Spot instances versus **7m 33s (453s)** across 5 On-Demand nodes, drains idle burst compute to zero in **144s** while releasing **2.1 TB** of root EBS, and exposes the live **OpenShift Cluster Manager (OCM)** minimum 2-worker rule.
+In this walkthrough — building on the dual-lane coexistence pattern introduced in Steve Mirman's October 1, 2026 [AWS Containers Blog](https://aws.amazon.com/blogs/containers/) walkthrough (*"Running Cluster Autoscaler and Karpenter side by side on ROSA with HCP"*) — we race **Cluster Autoscaler** and hosted **Red Hat build of Karpenter (AutoNode)** head-to-head during a live 50-pod burst on private **Red Hat OpenShift Service on AWS with Hosted Control Planes (ROSA HCP)** 4.22.25, adding wall-clock race telemetry, `50 → 10 → 0` PDB consolidation timings, flat-vCPU ROSA Spot billing math, and a live **OpenShift Cluster Manager (OCM)** 2-worker floor proof. In our single-run live capture, Karpenter AutoNode finished in **3m 30s (210s)** on 2 Spot instances versus **7m 33s (453s)** across 5 On-Demand nodes, drained idle burst compute to zero in **144s** while releasing **2.1 TB** of root EBS, and cut elastic burst-lane spend **45.4%** below Cluster Autoscaler (**17.2%** lower total cluster bill vs. CA; **53%** lower total vs. 24×7 static peak).
 
 *(Part 03 of our **AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet** series — written to stand completely on its own, detailing dual-lane elastic compute, live Spot bin-packing math, and real scale-to-zero boundaries on AWS.)*
 
@@ -17,7 +17,7 @@ In this walkthrough, we race **Cluster Autoscaler** and hosted **Red Hat build o
 
 ## 1. Why Fixed Node Pools Overbill — and Why Hosted AutoNode Changes the Math
 
-Traditional OpenShift clusters on AWS rely on MachinePools backed by AWS Auto Scaling Groups (ASGs) driven by Cluster Autoscaler. Each pool maps to a single Availability Zone and one fixed EC2 instance shape such as m5.xlarge. That rigidity creates two recurring FinOps leaks:
+Traditional ROSA HCP MachinePools reconcile under the hood through **Cluster API (CAPI) `MachineDeployment` and `AWSMachineTemplate` resources** managed by HyperShift (launching individual EC2 instances per AZ rather than EKS-style AWS Auto Scaling Groups), driven by Cluster Autoscaler. Each pool maps to a single Availability Zone and one fixed EC2 instance shape such as m5.xlarge. That rigidity creates two recurring FinOps leaks:
 
 - **Headroom Stranding on Fixed Shapes:** Once OpenShift DaemonSets and **Red Hat Enterprise Linux CoreOS (RHCOS)** kubelet reservations take their slice of a 4-vCPU m5.xlarge node, leftover capacity rarely aligns neatly with incoming pod requests — forcing sequential scale-up waves and extra On-Demand nodes.
 - **Locked Cooldown and Idle Burn:** Cluster Autoscaler waits roughly 10 minutes before retiring an unneeded node, and on ROSA HCP Red Hat marks `--scale-down-unneeded-time` as Classic-only — keeping On-Demand compute and OpenShift worker subscriptions ticking long after a spiky batch or CI job finishes.
@@ -26,13 +26,13 @@ Starting in **OpenShift 4.22.0** — requiring `rosa` CLI 1.2.61 or later per [R
 
 > **Live Build Context at a Glance**
 > - **Cloud Footprint:** Private ROSA HCP 4.22.25 running Kubernetes v1.35.10 in Workload member account 222222222222 (us-east-1, VPC 10.2.0.0/16 across us-east-1a and us-east-1b), accessed via a zero-public-IP SSM Bastion (`--private --default-ingress-private`). Control plane provisioned in 13m 02s with 2× m5.xlarge untainted baseline workers (workers-0 and workers-1).
-> - **Controlled Benchmark & Scope Honesty:** Both lanes ran identical UBI 9 Minimal Deployments requesting 250m CPU and 256Mi memory per pod (12.5 vCPU total for 50 pods), guarded by PodDisruptionBudgets (`maxUnavailable: 1`) and soft zone spread. Spot resilience was exercised live through 4-family Spot diversification and On-Demand fallback, with remaining production hardening guardrails detailed in Section 6.
+> - **Controlled Benchmark & Scope Honesty:** Both lanes ran identical UBI 9 Minimal Deployments requesting 250m CPU and 256Mi memory per pod (12.5 vCPU total for 50 pods), guarded by PodDisruptionBudgets (`maxUnavailable: 1`) and soft zone spread. Timings below are from a **single live benchmark run (`n = 1`)** — exact EC2 launch seconds vary across AZs and time of day, while the 4-minute divergence stems deterministically from the `4 × 12 = 48 < 50` fixed-shape bin-packing wave math shown in Section 3. Spot resilience was exercised live through 4-family Spot diversification and On-Demand fallback, with remaining production hardening guardrails detailed in Section 6.
 
 Figure 1 maps how the Hosted Control Plane orchestrates three strictly isolated compute lanes inside our private VPC without cross-lane scheduling collisions:
 
-![ROSA HCP 4.22.25 Dual-Lane Compute Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/00-h3-karpenter-lanes-hcp-arch.png)
+![ROSA HCP 4.22.25 Dual-Lane Compute Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/00-h3-karpenter-lanes-hcp-arch.png?v=2)
 
-*Figure 1: Three-lane compute architecture on ROSA HCP 4.22.25 — Red Hat's Hosted Control Plane runs both Cluster Autoscaler and Karpenter AutoNode with zero worker overhead, cleanly separating Lane 0 (untainted platform base), Lane 1 (fixed m5.xlarge ASGs), and Lane 2 (right-sized Karpenter Spot/On-Demand instances).*
+*Figure 1: Three-lane compute architecture on ROSA HCP 4.22.25 — Red Hat's Hosted Control Plane runs both Cluster Autoscaler and Karpenter AutoNode with zero worker overhead, cleanly separating Lane 0 (untainted platform base), Lane 1 (fixed m5.xlarge CAPI MachineDeployments), and Lane 2 (right-sized Karpenter Spot/On-Demand instances).*
 
 > **Key Takeaway:** Hosting Karpenter AutoNode inside the ROSA HCP control plane eliminates controller node overhead and upgrade toil while giving burst workloads direct, multi-family EC2 Fleet bin-packing.
 
@@ -42,7 +42,7 @@ Figure 1 maps how the Hosted Control Plane orchestrates three strictly isolated 
 
 Before diving into controller mechanics and live terminal proofs, Figure 2 puts our measured 50-pod telemetry side by side with an auditable monthly FinOps model at public us-east-1 list rates ($0.25/hour HCP, $0.192/hour m5.xlarge EC2, $0.171 per 4 vCPU/hour ROSA On-Demand license, and a 60% Spot EC2 discount):
 
-![Live 50-Pod Burst Telemetry and Monthly ROSA HCP FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/01-h3-burst-latency-and-finops-chart.png)
+![Live 50-Pod Burst Telemetry and Monthly ROSA HCP FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/01-h3-burst-latency-and-finops-chart.png?v=2)
 
 *Figure 2: Panel A summarizes live measured timings across all four benchmark phases; Panel B models monthly cluster compute and ROSA spend for an 8-hour/day business burst (240 hours/month active, 490 hours/month idle) across four operating postures.*
 
@@ -52,21 +52,21 @@ Before diving into controller mechanics and live terminal proofs, Figure 2 puts 
 | **All 50/50 Pods Ready** | 453s (7m 33s) | **210s (3m 30s)** | **2.16× faster end-to-end** |
 | **Peak EC2 Footprint & Pricing** | 5× m5.xlarge On-Demand (20 vCPU) | **m6i.2xlarge + m5.2xlarge Spot (16 vCPU)** | **20% fewer vCPUs + Spot EC2** |
 | **Cross-Lane Pod Leaks** | 0 | 0 | 100% clean taint isolation |
-| **PDB-Safe Shrink (50 → 10 Pods)** | ~10m+ ASG cooldown | **138s (2m 18s) · 10/10 PDB healthy** | 16 → 8 vCPU with 0 drops |
+| **PDB-Safe Shrink (50 → 10 Pods)** | ~10m+ CA cooldown | **138s (2m 18s) · 10/10 PDB healthy** | 16 → 8 vCPU with 0 drops |
 | **Drain to Zero (10 → 0 Pods)** | ~10–12m idle wait | **144s (2m 24s) · 0 nodes · 0 EBS** | Fast reclamation of compute & disk |
 
 One FinOps nuance separates ROSA HCP from raw EKS and deserves explicit attention: **AWS Spot discounts the EC2 half of the bill by roughly 60%, while Red Hat's $0.171 per 4 vCPU/hour OpenShift subscription stays flat on Spot instances.** That billing reality makes Karpenter AutoNode doubly valuable: packing 50 pods onto 16 vCPUs instead of 20 vCPUs cuts OpenShift subscription spend on the burst lane by **20%** immediately, and draining back to zero in 144 seconds stops both AWS EC2 and Red Hat hourly meters together.
 
 Modeling an 8-hour/day business burst (240 hours/month active, 490 hours/month idle) at public us-east-1 list rates reconciles the monthly economics across both the elastic burst lane and the full cluster:
 
-| Operating Posture (us-east-1 List Rates) | Fixed 2-Worker Base | Elastic Burst Lane | Monthly Total | Savings vs. Static Peak |
+| Operating Posture (us-east-1 List Rates) | Fixed 2-Worker Base | Elastic Burst Lane | Monthly Total | Savings vs. Static Peak / vs. CA |
 | :--- | :---: | :---: | :---: | :--- |
 | **Static Peak 24×7** (7× m5.xlarge OD, 730h) | $712 ($0.98/hr) | $1,325 (5 OD × 730h) | **$2,037/mo** | Baseline |
-| **Cluster Autoscaler Burst** (2 base + 5 OD × 240h) | $712 ($0.98/hr) | $436 (20 vCPU OD) | **$1,148/mo** | **44% lower** total |
-| **Karpenter AutoNode Spot** (2 base + 16 vCPU Spot × 240h) | $712 ($0.98/hr) | **$238** (45% lower vs. CA) | **$950/mo** | **53% lower** total |
-| **AutoNode Spot + 3-Yr Commit** (3-yr ROSA + EC2 SP on base) | ~$442 | **$238** (16 vCPU Spot) | **~$680/mo** | **67% lower** total |
+| **Cluster Autoscaler Burst** (2 base + 5 OD × 240h) | $712 ($0.98/hr) | $436 (20 vCPU OD) | **$1,148/mo** | **44% lower** total vs. Static Peak |
+| **Karpenter AutoNode Spot** (2 base + 16 vCPU Spot × 240h) | $712 ($0.98/hr) | **$238** (**45.4% lower** vs. CA) | **$950/mo** | **53% lower** total vs. Static Peak (**17.2% lower** total vs. CA) |
+| **AutoNode Spot + 3-Yr Commit** (3-yr ROSA + EC2 SP on base) | ~$442 | **$238** (16 vCPU Spot) | **~$680/mo** | **67% lower** total vs. Static Peak |
 
-*Excludes fixed VPC networking such as 3-AZ NAT Gateways (~$99/month), which stays identical across all always-on rows. Adding an arm64 AWS Graviton NodePool trims hourly EC2 spend up to 20% further for multi-arch images; for dedicated 220-hour/month Dev/Test clusters, overnight IaC teardown drops spend to **$215/month** base-only or **~$304/month** with 90 hours of Spot bursts (Section 5).*
+*Denominator clarity: Cluster Autoscaler alone captures **44%** total savings relative to 24×7 static peak (`$2,037 → $1,148`); switching the burst lane from CA On-Demand to Karpenter Spot trims elastic burst-lane spend by **45.4%** (`$436 → $238`) and total cluster spend by **17.2%** (`$1,148 → $950`), with fixed 2-worker base dilution shrinking on larger burst ratios.* *Excludes fixed VPC networking such as 3-AZ NAT Gateways (~$99/month), which stays identical across all always-on rows. Adding an arm64 AWS Graviton NodePool trims hourly EC2 spend up to 20% further for multi-arch images; for dedicated 220-hour/month Dev/Test clusters, overnight IaC teardown drops spend to **$215/month** base-only or **~$304/month** with 90 hours of Spot bursts (Section 5).*
 
 > **Key Takeaway:** On ROSA HCP, Spot discounts EC2 compute while OpenShift licensing tracks total vCPUs — so Karpenter's tighter vCPU bin-packing and 144-second scale-down save both AWS and Red Hat dollars simultaneously.
 
@@ -78,7 +78,7 @@ To understand why two autoscalers running inside the same Hosted Control Plane f
 
 ### How Each Controller Provisions Capacity
 
-1. **Cluster Autoscaler (`steady-1a` and `steady-1b`):** Scans Pending pods, checks which OCM MachinePool labels and taints match, and increments the backing AWS Auto Scaling Group desired capacity in steps of fixed m5.xlarge nodes. Because each pool is locked to one 4-vCPU shape, any mismatch between nominal vCPU and post-DaemonSet allocatable capacity forces a second scale-up cycle after the first batch boots.
+1. **Cluster Autoscaler (`steady-1a` and `steady-1b`):** Scans Pending pods, checks which OCM MachinePool labels and taints match, and increments the backing Cluster API `MachineDeployment` (`AWSMachineTemplate`) desired replica count in steps of fixed m5.xlarge nodes. Because each pool is locked to one 4-vCPU shape, any mismatch between nominal vCPU and post-DaemonSet allocatable capacity forces a second scale-up cycle after the first batch boots.
 2. **Hosted Karpenter AutoNode (`burst-spot`):** Evaluates the aggregate CPU, memory, and topology constraints of all 50 Pending pods in one pass, queries real-time EC2 Spot availability across our 4 allowed instance families (`c6i`, `m6i`, `m5`, `r6i`) and sizes (`xlarge`, `2xlarge`), and calls the AWS EC2 Fleet API directly to launch the cheapest right-sized nodes across both Availability Zones.
 
 ### Live 50-Pod Burst Results and the Per-Node Allocatable-Tax Math
@@ -86,7 +86,7 @@ To understand why two autoscalers running inside the same Hosted Control Plane f
 At t=0, we scaled both steady-app and burst-app from 0 to 50 replicas concurrently. The arithmetic behind the four-minute gap comes down to OpenShift's per-node allocatable tax:
 
 - **Total Workload Demand:** 50 pods × 250m CPU = **12.5 vCPU** requested in each lane.
-- **Fixed m5.xlarge Lane (4 vCPU/node):** After RHCOS kubelet reservations and OpenShift DaemonSets take roughly 1 vCPU per node, each m5.xlarge fits only **12** workload pods. Paying that per-node tax 4 times across 4 nodes yields **4 × 12 = 48** pods — stranding pods #49 and #50 and forcing a second ASG launch wave for node #5 (20 vCPU total).
+- **Fixed m5.xlarge Lane (4 vCPU/node):** After RHCOS kubelet reservations and OpenShift DaemonSets take roughly 1 vCPU per node, each m5.xlarge fits only **12** workload pods. Paying that per-node tax 4 times across 4 nodes yields **4 × 12 = 48** pods — stranding pods #49 and #50 and forcing a second CAPI MachineDeployment scale-up wave for node #5 (20 vCPU total).
 - **Karpenter 2xlarge Lane (8 vCPU/node):** Paying the same ~1 vCPU per-node tax only **twice** across one m6i.2xlarge and one m5.2xlarge leaves roughly 14 allocatable vCPUs — placing all 50 pods in a single wave on 16 Spot vCPUs.
 
 Watching the live second-by-second telemetry log (`h3-burst.log`) makes that divergence unmistakable:
@@ -94,7 +94,7 @@ Watching the live second-by-second telemetry log (`h3-burst.log`) makes that div
 - **t = 170s:** Karpenter's first Spot node joins and immediately starts scheduling (6/50 pods Ready).
 - **t = 186s:** Cluster Autoscaler's first m5.xlarge joins at **0/50 pods Ready** while Karpenter already has **2 Spot nodes and 27/50 pods Ready**.
 - **t = 210s (3m 30s):** Karpenter hits **50/50 pods Ready** across m6i.2xlarge (us-east-1a) and m5.2xlarge (us-east-1b), while Cluster Autoscaler sits at **12/50** on 1 node.
-- **t = 255s → 444s (189-second dead stall):** Cluster Autoscaler reaches 4 nodes and **48/50** Ready by 255s, then stalls for **3m 09s** waiting on the second ASG wave for node #5 before finally reaching **50/50 at 453s (7m 33s)**.
+- **t = 255s → 444s (189-second dead stall):** Cluster Autoscaler reaches 4 nodes and **48/50** Ready by 255s, then stalls for **3m 09s** waiting on the second MachineDeployment wave for node #5 before finally reaching **50/50 at 453s (7m 33s)**.
 
 In the peak-burst terminal capture below, verify the two heterogeneous Spot NodeClaims (m6i.2xlarge in us-east-1a and m5.2xlarge in us-east-1b) running cleanly alongside the five fixed steady nodes and two untainted platform baseline nodes:
 
@@ -127,7 +127,7 @@ In the aligned CSV telemetry below, confirm every phase across both autoscalers 
 
 ## 4. Pillar 2: Dual-Lane Isolation & Four Live AutoNode Battle Scars
 
-Running Cluster Autoscaler and Karpenter AutoNode in the same cluster without hard scheduling boundaries is a classic FinOps footgun. If a Pending pod carries no `nodeSelector` or toleration, **both** controllers observe the unschedulable pod simultaneously — Cluster Autoscaler increments its ASG while Karpenter calls EC2 Fleet, leaving the cluster paying for duplicate nodes.
+Running Cluster Autoscaler and Karpenter AutoNode in the same cluster without hard scheduling boundaries is a classic FinOps footgun. If a Pending pod carries no `nodeSelector` or toleration, **both** controllers observe the unschedulable pod simultaneously — Cluster Autoscaler increments its MachineDeployment while Karpenter calls EC2 Fleet, leaving the cluster paying for duplicate nodes.
 
 ### Activating AutoNode and Enforcing Zero Cross-Lane Races
 
@@ -223,11 +223,11 @@ During the peak 50+50 burst, our programmatic pod-to-node audit verified **0 cro
 - **Cause:** OCM MachinePools (`ec2_metadata_http_tokens: "required"`), upstream AWS Karpenter (`EC2NodeClass`), and Terraform (`aws_instance`) all accept lowercase `"required"`, whereas Red Hat's HyperShift CRD (`karpenter.hypershift.openshift.io/v1`) enforces PascalCase OpenAPI enums.
 - **Fix / Production Alternative:** We set `httpTokens: Required` — a quick `oc explain openshiftec2nodeclass.spec.metadataOptions` or `oc apply --dry-run=server` check catches this before deployment.
 
-### Live Battle Scar #2: The Two-CRD AutoNode Bridge
+### Live Battle Scar #2: Silent `--dry-run=server` Blind Spot on the Two-CRD AutoNode Bridge
 
-- **Symptom:** Even after burst-spot-class reached Ready=True, the burst-spot NodePool sat without a Ready status and emitted `Warning: Failed resolving NodeClass` whenever `nodeClassRef` pointed to `group: karpenter.hypershift.openshift.io` and `kind: OpenshiftEC2NodeClass`. Notice that `--dry-run=server` does not catch this because cloud-agnostic NodePool accepts arbitrary group strings at admission.
+- **Symptom:** Although Red Hat's official ROSA AutoNode docs specify `group: karpenter.k8s.aws` and `kind: EC2NodeClass` in `NodePool.spec.template.spec.nodeClassRef`, authoring `OpenshiftEC2NodeClass` by muscle memory passes `oc apply --dry-run=server` cleanly (because cloud-agnostic `NodePool` accepts arbitrary group strings at admission) and then stalls silently with `Warning: Failed resolving NodeClass` even after `burst-spot-class` reports `Ready=True`.
 - **Cause:** On ROSA HCP AutoNode, HyperShift's controller watches `OpenshiftEC2NodeClass` (`karpenter.hypershift.openshift.io/v1`) and **automatically mirrors it** into an upstream `EC2NodeClass` (`karpenter.k8s.aws/v1`) of the same name. Upstream Karpenter's NodePool reconciler resolves `karpenter.k8s.aws` / `EC2NodeClass`, not the HyperShift wrapper CRD.
-- **Fix / Production Alternative:** We author custom infrastructure settings in `OpenshiftEC2NodeClass`, verify the mirrored object via `oc get ec2nodeclass`, and point `nodeClassRef` to `group: karpenter.k8s.aws` and `kind: EC2NodeClass` matching the exact `metadata.name`.
+- **Fix / Production Alternative:** Author custom infrastructure settings in `OpenshiftEC2NodeClass`, verify the mirrored object via `oc get ec2nodeclass`, and ensure `nodeClassRef` points strictly to `group: karpenter.k8s.aws` and `kind: EC2NodeClass` matching `metadata.name` — never relying on `--dry-run=server` alone to catch a wrong `nodeClassRef` group.
 
 ### Live Battle Scar #3: Default NodeClass Tag Mismatch and Version Pinning
 

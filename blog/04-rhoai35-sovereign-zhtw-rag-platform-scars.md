@@ -1,15 +1,15 @@
 ---
 title: "Building Sovereign zh-TW RAG on OpenShift AI 3.5: AWS Bedrock Reality Check, 5 Bare-Metal Scars, & KFP v2 Burst Sizing"
 published: true
-description: "Adapting Red Hat Summit 2026 RAG to a 100% Non-PRC zh-TW stack on RHOAI 3.5.6 + Milvus 2.5.27: verified AWS Bedrock vs sovereign reality check, mariadb-dspa latin1 byte trace, AVX2 bfloat16 fix, and 1,800-company FSC burst math."
+description: "Adapting Red Hat Summit 2026 RAG to a Non-PRC-weight zh-TW stack on RHOAI 3.5.6 + Milvus 2.5.27: verified AWS Bedrock vs sovereign reality check, mariadb-dspa latin1 byte trace, AVX2 bfloat16 fix, and 1,800-company FSC burst math (parse vs. full DAG)."
 tags: openshift, ai, rag, kubernetes
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/04-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/04-cover.png?v=2
 ---
 
-Even scaling an LLM 40× from a local 3B model to a 120B cloud model still left a **30% error rate** on Taiwan statutory law (40% vs. 70%). Closing that accuracy gap with public cloud APIs runs straight into data sovereignty rules for regulated banks and hospitals.
+Even scaling an LLM 40× from a local 3B model to a 120B cloud model still missed **3 of 10** Taiwan statutory law cases on our N = 10 smoke probe (40% vs. 70%). Closing that accuracy gap with public cloud APIs runs straight into data sovereignty rules for regulated banks and hospitals.
 
-In this walkthrough, we validated an event-driven, **100% Non-PRC** *(non-People's Republic of China)* Sovereign RAG ingestion platform on a bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** testbed. Along the way, we resolved five control-plane surprises declaratively, cut table chunk bloat by **54.6%**, accelerated CPU embedding **1.42×**, and sized a **1,800-company Taiwan filing burst** down to **7.9–14.7 hours** on 20 ephemeral workers.
+In this walkthrough, we validated an event-driven Sovereign RAG ingestion platform using **Non-PRC** *(non-People's Republic of China)* model weights and OCR engines on an on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** testbed. Along the way, we resolved five control-plane surprises declaratively, cut table chunk bloat by **54.6%**, accelerated CPU embedding **1.42×**, and sized a **1,800-company Taiwan filing burst** at **7.9–14.7 hours** for Docling parsing (**17.6–21.9 hours** full end-to-end KFP v2 DAG including CPU embedding) on 20 ephemeral workers.
 
 *(Part 04 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 1 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -31,7 +31,7 @@ That leaves regulated Taiwan teams squeezed between two real walls:
 > **Testbed & Context at a Glance**
 > - **Hardware & OS:** One ~$3K Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 inside Free ESXi 8 (8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via PCIe passthrough) — a budget-constrained proving ground for disciplined GPU and capacity planning, not an enterprise production cluster.
 > - **Platform Stack:** RHOAI 3.5.6 (`eus-3.5`) with Kubeflow Pipelines v2 (KFP v2), embedded MLflow 3.14.0, standalone Milvus v2.5.27, MinIO S3, and local OpenShift Logical Volume Manager Storage (LVMS).
-> - **Public Taiwan Corpus:** 293 untouched real PDF pages (TSMC 2330, Cathay FHC 2882, a 0-byte scanned CPA audit page, NHIA Chapter 9, and Dec 2026 amendment bulletins) plus 617 official Taiwan Ministry of Justice (MOJ) administrative law articles.
+> - **Public Taiwan Corpus:** 292 untouched real PDF pages (TSMC 2330, Cathay FHC 2882, NHIA Chapter 9, and Dec 2026 amendment bulletins) plus 1 synthetic 200-DPI 0-byte scanned CPA audit page (293 pages total) and 617 official Taiwan Ministry of Justice (MOJ) administrative law articles.
 
 ---
 
@@ -39,16 +39,16 @@ That leaves regulated Taiwan teams squeezed between two real walls:
 
 Conceptually, enterprise RAG separates into two distinct planes. **Plane 1 (Offline Ingestion)** turns messy raw PDFs into clean, versioned searchable chunks whenever a new filing lands, while **Plane 2 (Online Retrieval & Inference)** answers live user questions within strict latency and VRAM budgets.
 
-Here in **Part 1**, we build the complete **Plane 1** platform — adapting Red Hat Summit 2026's English RAG workshops (`rhpds/intelligent-apps-python-rag-showroom` and `rhpds/lb1768-intelligent-apps-rag-automation`) into a 100% Non-PRC zh-TW stack on bare-metal OpenShift 4.20 and RHOAI 3.5.6. Two core OpenShift AI engines anchor this plane:
+Here in **Part 1**, we build the complete **Plane 1** platform — adapting Red Hat Summit 2026's English RAG workshops (`rhpds/intelligent-apps-python-rag-showroom` and `rhpds/lb1768-intelligent-apps-rag-automation`) into a Non-PRC-weight zh-TW stack on on-premises OpenShift 4.20 (`platform: none`) and RHOAI 3.5.6. Two core OpenShift AI engines anchor this plane:
 
 - **KFP v2** *(Kubeflow Pipelines / Data Science Pipelines)*: OpenShift AI's Kubernetes-native batch orchestrator that runs multi-step PDF parsing, OCR, and embedding jobs in isolated ephemeral pods.
 - **MLflow 3.14**: OpenShift AI's built-in experiment audit ledger, recording repeatable ingestion metrics and retrieval evaluations per OpenShift project.
 
-![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=3)
+![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=4)
 
 _Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI 3.5.6 — separating **Document Landing S3** (`s3://s3-a3-rag-docs`) from **KFP Artifact S3** (`s3://pipelines`) and isolating `mariadb-dspa` (`latin1` metadata) from native UTF-8 Milvus 2.5.27._
 
-Across our 3-part Sovereign RAG arc, **Part 1 (this post)** hardens the platform and burst sizing; **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** zooms into 293 real untouched Taiwan PDF pages; and **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** proves Plane 2 hybrid retrieval, 8 GB VRAM physics, and Taiwan **TMMLU+** *(Taiwan Massive Multitask Language Understanding Plus)* closure.
+Across our 3-part Sovereign RAG arc, **Part 1 (this post)** hardens the platform and burst sizing; **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** zooms into 292 real untouched Taiwan PDF pages plus our 1 synthetic 0-byte CPA scan; and **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** proves Plane 2 hybrid retrieval, 8 GB VRAM physics, and Taiwan **TMMLU+** *(Taiwan Massive Multitask Language Understanding Plus)* closure.
 
 ---
 
@@ -69,25 +69,24 @@ When regulated workloads move on-premises, enterprises tend to succeed fastest b
 
 ---
 
-## 4. Honesty Scorecard & Our 5-Layer Non-PRC Stack
+## 4. 10-Hurdle Status Ledger & Our 5-Layer Non-PRC-Weight Stack
 
-Stepping back across the ten real Taiwan enterprise RAG hurdles we benchmarked — multi-header financial spreads, detached table units, 0-byte scans, nested drug rules, Chinese lexical search, cross-entity isolation, 2-column amendments, abstention, 8 GB context limits, and 10-digit arithmetic (detailed individually in Part 2) — it helps to look honestly at how far open-source tooling has come:
+Rather than assigning subjective rubric grades, we tracked **ten concrete Taiwan enterprise RAG hurdles (C1–C10)** directly against measured Plane 1 and Plane 2 outcomes (detailed individually in Parts 2–3):
 
-| Era / Stack | Score on 10 Taiwan RAG Hurdles | Honest Engineering Reality |
-| :--- | :---: | :--- |
-| **2024 Baseline** (PyPDF + all-MiniLM + Dense-Only) | **~1–2 / 10** | Flattens tables, yields 0 bytes on scans, misses CJK codes, serves stale rules, and overflows an 8 GB context window. |
-| **Late 2025 Point Tools** | **~4–5 / 10** | Required hand-gluing standalone tools, and popular zh-TW stacks leaned on PRC weights (BAAI BGE, PaddleOCR, Qwen). |
-| **Out-of-the-Box RHOAI 3.5 English Showroom** | **~4–5 / 10** | Strong English KFP + Docling foundation, yet trips on zh-TW (MariaDB `latin1`, Milvus 2.3, all-MiniLM, borderless NHIA tables, CPU bfloat16). |
-| **Our Integrated Sovereign RAG Stack (LIVE)** | **9.5 / 10** | Validated end-to-end across nine of the ten enterprise hurdles on our constrained bare-metal testbed using 100% Non-PRC, commercial-safe open-source and open-weight components — ready to deploy onto enterprise L40S, H100, and H200 clusters. The honest 0.5 gap is 10-digit 3B mental arithmetic (58.73% estimated vs. 58.66% exact margin), which we close with deterministic Model Context Protocol (MCP) tool calling in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp). |
+| Hurdle Status in Our Live Sovereign RAG Build | Count | Exact Hurdles & Measured Outcome |
+| :--- | :-: | :--- |
+| **Fully Closed in Plane 1–2 RAG** | **7 / 10** | **C1** double-page spreads (`54.6%` chunk cut), **C3** 0-byte CPA OCR (`3.55%` CER), **C4** nested NHIA drug isolation, **C5** Milvus ICU hybrid (`40% -> 90%` Recall@3), **C6** entity pre-filtering, **C8** zero-GPU abstention (`2/2`), and **C9** 8 GB prefix caching (`4.80×` TTFT). |
+| **Partially Closed in RAG -> Production Guardrails** | **2 / 10** | **C2** detached units & multi-page tables (unit headers + same-page lookup fixed `FSC-05`, yet in [Post #06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) 3B still dropped 仟 on `FSC-01` — closed deterministically in [Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) — and missed the p.58 -> p.59 offset on `FSC-06` — closed via bounded 2-hop lookup in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)); and **C7** two-column clause delta (spatial `bbox.l < 48%` cut and immediate soft-supersede worked on Ponatinib 9.67, while production requires `effective_date <= query_date` staging per [Post #05](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) §6 so future-dated notices do not retire active rules early). |
+| **Outside Single-Pass 3B RAG -> Delegated to MCP** | **1 / 10** | **C10** 10-digit financial arithmetic: 3B calculated 58.73% vs. exact 58.66% (+7 bps drift), requiring deterministic **Model Context Protocol (MCP)** tool calling in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp). |
 
 Because Red Hat's upstream English workshop ships dense-only Milvus v2.3.10, we upgraded to **Milvus v2.5.27** — running at `100m` CPU request with a 2-vCPU limit on a local LVMS NVMe PVC under OpenShift's non-root `restricted-v2` Security Context Constraint (SCC). That single upgrade unlocked **native BM25 keyword scoring, built-in Unicode ICU tokenization, and server-side `RRFRanker`** *(Reciprocal Rank Fusion)* inside one pod.
 
-Every single layer of our stack passed a strict **Non-PRC + commercial-safe** audit:
+Every model weight and OCR engine in our stack passed a **Non-PRC weights + commercial-safe license** audit:
 
 1. **Generator LLM:** Llama-3.2-3B-Instruct — Meta US open weights (Meta Llama 3.2 Community License) packaged as a Red Hat OCI ModelCar container image, identical to [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) for apples-to-apples proof on our 8 GB testbed.
 2. **Multilingual Embedder:** `ibm-granite/granite-embedding-278m-multilingual` (IBM US, Apache 2.0, 768-dim).
 3. **Cross-Encoder Reranker:** `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (HuggingFace / UKPLab, Apache 2.0 — explicitly avoiding non-commercial CC-BY-NC-4.0 rerankers).
-4. **Document Parser & OCR Engine:** Docling 2.x TableFormer (IBM / Red Hat, MIT) paired with Tesseract 5 (`chi_tra` + `eng`, Apache 2.0 — replacing RapidOCR and PaddleOCR).
+4. **Document Parser & OCR Engine:** Docling 2.x (`TableFormer` + `docling-layout-heron`, IBM / Red Hat trained weights, MIT) paired with Tesseract 5 (`chi_tra` + `eng`, Apache 2.0 — replacing RapidOCR and PaddleOCR). *(Architecture lineage note: IBM Research trained `docling-layout-heron`'s open weights from scratch on IBM document datasets, while its underlying `RT-DETRv2` object-detection architecture originally came from Baidu — so we describe this stack precisely as **Non-PRC model weights and OCR engines** rather than claiming zero PRC-origin neural architectures.)*
 5. **CJK Lexical Tokenizer:** Milvus 2.5 native Unicode `icu` (`lowercase`, `removepunct`).
 
 ---
@@ -196,7 +195,7 @@ Pinning our worker image (`08-rag-worker-build.yaml`) to `fedora:40` (Python 3.1
 
 ## 7. Live Multi-Industry Proof & 1,800-Company Filing Burst Math
 
-With all five control-plane hurdles resolved, we dropped **all 293 untouched real pages** into `s3://s3-a3-rag-docs`. Every upload triggered `kfp-s3-webhook` -> KFP v2 -> Milvus 2.5 automatically:
+With all five control-plane hurdles resolved, we dropped **all 293 pages** (292 untouched public pages plus 1 synthetic 200-DPI 0-byte CPA scan) into `s3://s3-a3-rag-docs`. Every upload triggered `kfp-s3-webhook` -> KFP v2 -> Milvus 2.5 automatically:
 
 ![Live Red Hat OpenShift AI 3.5.6 KFP v2 DAG for TSMC 2025 92-page annual report showing green Complete status and right-hand Scalar Metrics drawer with docling_elapsed_sec 289.81, inserted_chunks 641, and pages 92](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/01-kfp-v2-tsmc-dag-metrics.png)
 
@@ -208,11 +207,14 @@ _Figure 5: Multi-industry **Pipelines -> Runs** dashboard showing all five corpu
 
 Notice an important capacity-planning nuance in **Figure 5**: Cathay FHC (82 pages, 482.4 s, 0.170 p/s) took **1.66× longer** in total Docling parse time than TSMC (92 pages, 289.81 s, 0.317 p/s) despite having 10 fewer pages — **1.87× slower per page**. Docling throughput tracks **table and visual density, not raw page count**: Cathay's report packs dense 40-row **IFRS-17** *(insurance-contract accounting)* tables and red corporate chop seals (印鑑).
 
-Anchored on our measured TSMC-density parse rate of 92 pages in 289.81 s (~0.317 p/s on 4 CPU cores), sizing Taiwan's annual **Apr–Jun 1,800-company (~180,000-page)** filing burst becomes pure arithmetic. Planning for Cathay-level IFRS-17 table density (0.170 p/s) scales 20-worker parse time to **~14.7 hrs**:
+Anchored on our measured TSMC-density parse rate of 92 pages in 289.81 s (~0.317 p/s on 4 CPU cores), sizing Taiwan's annual **Apr–Jun 1,800-company (~180,000-page)** filing burst requires tracking **both** Docling parsing and full end-to-end DAG wall time (which adds CPU Granite embedding and ephemeral pod scheduling from Figure 5: 648 s for TSMC 92p and 717 s for Cathay 82p):
+
+- **Docling Parsing Only (20 ephemeral 4-vCPU workers):** **7.9 hrs** at TSMC density (`0.317 p/s`) to **14.7 hrs** at Cathay IFRS-17 density (`0.170 p/s`).
+- **Full End-to-End KFP v2 DAG (Parse + CPU Granite Embed + Pod Scheduling, 20 workers):** **17.6 hrs** at TSMC density (`92p / 648 s`) to **21.9 hrs** at Cathay density (`82p / 717 s`) — still finishing within one 24-hour window on 20 ephemeral CPU workers, or dropping sharply once Granite embedding moves onto GPU nodes.
 
 ![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers 3.3 to 4.9h alongside compact_md 54.6 percent chunk bloat cut and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png?v=3)
 
-_Figure 6: Measured burst sizing (180,000 pages at live TSMC-density 92p / 289.81 s = ~0.317 p/s) — **1 CPU worker (4 vCPU) = 157.5 hrs (6.6 days)**, scaling horizontally to **20 ephemeral KFP v2 `ParallelFor` CPU workers (80 vCPU total burst) = 7.9 hrs (1 business day, scaling back to zero after June)**, or **4 GPU Docling workers = 3.3–4.9 hrs (est. at 8–12× per GPU)**._
+_Figure 6: Measured **Docling parse-only** burst sizing (180,000 pages at live TSMC-density 92p / 289.81 s = ~0.317 p/s) — **1 CPU worker (4 vCPU) = 157.5 hrs (6.6 days)**, scaling horizontally to **20 ephemeral KFP v2 `ParallelFor` CPU workers (80 vCPU total burst) = 7.9 hrs parse-only** (**14.7 hrs** at Cathay density; **17.6–21.9 hrs full end-to-end DAG** including CPU embedding and pod scheduling), or **4 GPU Docling workers = 3.3–4.9 hrs parse-only (est. at 8–12× per GPU)**._
 
 > **Key Takeaway:** Building on OpenShift AI KFP v2 let us validate the entire sovereign ingestion pipeline on a budget-constrained single-node testbed while keeping the exact same `ParallelFor` manifests ready to scale across enterprise CPU and GPU pools for seasonal 180,000-page bursts.
 

@@ -1,15 +1,15 @@
 ---
 title: "From Bare Metal to Managed Cloud Without Starting Over: Designing Your ROSA HCP Baseline"
 published: true
-description: "Why a $0.10/hr EKS control plane rarely tells the full enterprise story — building a live Multi-AZ AWS ROSA HCP 4.22.25 baseline (12m 59s control plane ready, 2 workers across 2 AZs, 0 master or infra VMs, ~94% CPU free after platform pods), exposing late-2026 onboarding scars (KB 7137057), and laying out a fact-grounded structural decision framework for Amazon EKS Auto Mode vs. ROSA HCP."
+description: "Why a $0.10/hr EKS control plane rarely tells the full enterprise story — building a live Multi-AZ AWS ROSA HCP 4.22.25 baseline (12m 59s control plane ready, 2 workers across 2 AZs, 0 master or infra VMs, ~94% idle CPU utilization / ~75% allocatable request headroom), exposing late-2026 onboarding scars (KB 7137057), and modeling Amazon EKS Auto Mode vs. ROSA HCP."
 tags: aws, kubernetes, openshift, devops
 series: "AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h1-cover.png?v=2
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/h1-cover.png?v=3
 ---
 
-A $0.10 per hour Amazon EKS control plane looks 60% cheaper than managed OpenShift on a slide deck. Once that comparison stretches past Month 15 across a regulated enterprise fleet, non-application virtual machines, a 6× Extended Support jump, and DIY platform engineering quickly flip the spreadsheet upside down.
+A $0.10 per hour Amazon EKS control plane looks 60% cheaper than managed OpenShift on a slide deck. Once that comparison stretches past Month 15 across a regulated enterprise fleet, non-application virtual machines, a 6× Extended Support jump, and DIY platform engineering headcount shift the total-cost equation sharply — even where raw AWS bills stay close.
 
-In this field walkthrough, we stood up a repeatable **Red Hat OpenShift Service on AWS with Hosted Control Planes (ROSA HCP)** Day-1 baseline on OpenShift 4.22.25 inside a 3-AZ AWS VPC. Our live build hit Control Plane Ready in **12m 59s** (both Multi-AZ workers ready at **15m 48s**, and all 22 cluster operators converged by **20m 59s**) with **only 2 workers across 2 AZs** and **0 master or infra VMs**. Even after Ingress, Monitoring, and Image Registry packed onto those workers, **~94% CPU and ~73.5% RAM** remained free.
+In this field walkthrough, we stood up a repeatable **Red Hat OpenShift Service on AWS with Hosted Control Planes (ROSA HCP)** Day-1 baseline on OpenShift 4.22.25 inside a 3-AZ AWS VPC. Our live build hit Control Plane Ready in **12m 59s** (both Multi-AZ workers ready at **15m 48s**, and all 22 cluster operators converged by **20m 59s**) with **only 2 workers across 2 AZs** and **0 master or infra VMs**. Even after Ingress, Monitoring, and Image Registry packed onto those workers, live idle utilization left **~94% CPU and ~73.5% RAM** unused (with roughly **~75% allocatable CPU request headroom** remaining for Kubernetes scheduling).
 
 *(Part 01 of our **AWS ROSA HCP in Production: Managed OpenShift & Hybrid Fleet** series — written to stand completely on its own, moving from on-premises bare-metal discipline into AWS without abandoning a unified OpenShift operating model.)*
 
@@ -70,7 +70,7 @@ Removing dedicated Infra nodes is not free magic — those platform pods still c
 | `ip-10-0-10-163.ec2.internal` | us-east-1a | `router-default`, `image-registry`, `prometheus-k8s-1`, `alertmanager-main-1` | **264m (7%)** | **4,050 MiB (27%)** | **~93% CPU / ~73% RAM** |
 | `ip-10-0-11-28.ec2.internal` | us-east-1b | `router-default`, `image-registry`, `prometheus-k8s-0`, `alertmanager-main-0`, `thanos-querier` | **202m (5%)** | **3,879 MiB (26%)** | **~95% CPU / ~74% RAM** |
 
-Total Day-0 platform overhead across both workers combined came to **466m CPU (~6%) and 7.74 GiB RAM (~26.5%)**, leaving **~94% CPU and ~73.5% RAM** free for application workloads. For small and mid-size clusters, trading ~7.7 GiB of worker RAM to eliminate 5 to 6 dedicated Master and Infra EC2 VMs per cluster is an easy win. Only on very high-ingress or heavy user-workload-monitoring production clusters do teams still add a dedicated tainted workload pool to isolate router and Prometheus bursts cleanly.
+Total Day-0 live utilization across both workers combined came to **466m CPU (~6%) and 7.74 GiB RAM (~26.5%)**, leaving **~94% live idle CPU and ~73.5% RAM** unused (`oc adm top nodes`). *(Important Kubernetes scheduling distinction: live utilization is not the same as scheduler CPU requests. On a 4-vCPU m5.xlarge node, RHCOS kubelet reservations plus OpenShift DaemonSets and platform pod CPU requests reserve roughly **~1 of 4 vCPUs (~25%)**, leaving **~75% allocatable CPU request headroom** for application pods — the exact per-node allocatable tax we measure live during our 50-pod burst in Part 03.)* For small and mid-size clusters, trading ~7.7 GiB of worker RAM and ~1 vCPU of request headroom to eliminate 5 to 6 dedicated Master and Infra EC2 VMs per cluster is an easy win. Only on very high-ingress or heavy user-workload-monitoring production clusters do teams still add a dedicated tainted workload pool to isolate router and Prometheus bursts cleanly.
 
 ---
 
@@ -85,6 +85,16 @@ When CFOs and VP Infrastructure leaders evaluate AWS Kubernetes, comparing $0.10
 ![AWS Kubernetes Decision Framework: EKS Auto Mode vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png?v=3)
 
 *Figure 2: Structural AWS Kubernetes decision framework separating verified public control-plane, lifecycle, and non-app node mechanics (Panel A) from the five contract- and team-dependent cost dimensions to model directly with your AWS and Red Hat account teams (Panel B).*
+
+### Worked Two-Layer Cost Reality: Raw AWS Fees vs. Fully-Loaded Fleet TCO
+
+To keep the Month-15 claim auditable rather than hand-waved, here is the exact arithmetic at public us-east-1 On-Demand list rates (excluding identical underlying EC2 instance spend, which both platforms pay equally):
+
+| Cost Layer (us-east-1 On-Demand List Rates, Month 15+) | Amazon EKS Auto Mode (Extended Support) | ROSA HCP (24-Mo EUS Term 1) | Honest Verdict |
+| :--- | :---: | :---: | :--- |
+| **Raw Service Fees — 2× m5.xlarge Cluster** | **$438/mo** CP (`$0.60/hr`) + ~$33 Auto Mode fee = **~$471/mo** | **$182.50/mo** CP (`$0.25/hr`) + **$249.66/mo** ROSA fee (8 vCPU) = **$432/mo** | Virtual parity on a 2-worker cluster once EKS hits Month 15. |
+| **Raw Service Fees — 3× m5.xlarge Cluster** | **$438/mo** CP + ~$50 Auto Mode fee = **~$488/mo** | **$182.50/mo** CP + **$374.49/mo** ROSA fee (12 vCPU) = **$557/mo** | **EKS still wins on raw AWS bill** (~$69–$119/mo lower per 3-node cluster before ROSA 1Y/3Y Private Offers). |
+| **10-Cluster Regulated Estate (3× m5.xlarge each, Annualized)** | **~$58.6K/yr** raw fees + external CloudWatch/AMP/ECR + **0.5–1.0 DIY platform FTE** (`~$80K–$180K/yr`) = **~$140K–$240K+/yr** | **~$66.8K/yr** On-Demand raw fees (lower with 1Y/3Y Private Offer) with integrated IDP & bundled Red Hat Premium Support | **Staffing & DIY platform assembly drive the crossover:** the ~$8K–$14K/yr raw fee gap is outweighed 5×–10× by even half a dedicated FTE building and maintaining a separate CNCF IDP. |
 
 ### Five Dimensions to Plug Into Your Own Quote (Without Guessing Drifting Rates)
 

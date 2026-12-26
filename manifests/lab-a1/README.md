@@ -5,7 +5,7 @@ Modular, declarative, zero-secret manifests deploying **RHOAI 3.5.6 (`eus-3.5`)*
 - **Deep Dive Article (Dev.to):** [Running Red Hat OpenShift AI 3.5 on an 8 GB Testbed: 6 Bare-Metal Battle Scars Cloud Sandboxes Hide](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) · [Markdown source](../../blog/01-rhoai35-rtx-a1000-battle-scars.md)
 - **Full Retina Edition (GitHub Pages):** [Track A · Post #01](https://michlin0825.github.io/showroom-to-bare-metal/track-a/01-rhoai35-rtx-a1000/)
 - **Live Verified Telemetry (NVIDIA RTX A1000 8 GB, OpenShift 4.20 SNO):**
-  - Playground throughput: **70 tok/s** · **117 ms TTFT** (102 tokens in 1.46 s; 50–70 tok/s across runs)
+  - Measured decode throughput: **~27–28 output tok/s** (27.8 tok/s CLI streaming; Playground UI badge shows 70 T/s across 102 total prompt+completion tokens / 1.46 s) · **117 ms TTFT**
   - VRAM & thermals: **7,471 / 8,188 MiB** total VRAM (91.2%; `VLLM::EngineCore` 7,462 MiB) · **58°C** (30% fan, 50 W cap)
   - Pod security: `openshift.io/scc: restricted-v2`, non-root UID, `HF_HOME=/tmp/hf_home`
 

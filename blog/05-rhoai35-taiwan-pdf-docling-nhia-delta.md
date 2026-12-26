@@ -1,15 +1,15 @@
 ---
 title: "Taming Real Taiwan PDFs for Sovereign RAG: Docling TableFormer, 0-Byte CPA OCR, & NHIA Clause Superseding"
 published: true
-description: "Zero pre-slicing across 293 real Taiwan FSC & NHIA PDF pages: 10-challenge map plus 250-DPI proofs for double-page spreads, 0-byte CPA scans, nested drug rules, and spatial NHIA clause superseding."
+description: "Zero pre-slicing across 292 untouched Taiwan FSC & NHIA PDF pages plus 1 synthetic 200-DPI 0-byte CPA scan (3.55% CER): 10-challenge map, 250-DPI proofs, and spatial NHIA clause superseding."
 tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=2
 ---
 
 Most RAG tutorials look effortless because the author hand-extracts two clean paragraphs before indexing. Real Taiwan corporate filings and healthcare reimbursement bulletins are far less forgiving, mixing double-page spreads, 0-byte scanned audit reports, and borderless two-column amendment tables that silently poison LLMs with repealed rules.
 
-Rather than pre-slicing toy pages, we dropped **all 293 untouched pages** of real Taiwan filings straight into our bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** pipeline. Five annotated 250-DPI proofs below show how layout-aware parsing, OCR triage, and spatial cutting trimmed table chunk bloat by **54.6%**, recovered **3,379 scanned characters**, and soft-superseded **2 legacy clause chunks** out of 318 cleanly.
+Rather than pre-slicing toy pages, we dropped **292 untouched public pages** of real Taiwan filings plus **1 synthetic 200-DPI 0-byte scanned CPA page** (293 pages total) straight into our on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** pipeline. Five annotated 250-DPI proofs below show how layout-aware parsing, OCR triage, and spatial cutting trimmed table chunk bloat by **54.6%**, recovered the 0-byte CPA scan at **3.55% whitespace-normalized Character Error Rate (CER)**, and exercised immediate clause-level soft-superseding on **2 legacy chunks** out of 318.
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -19,20 +19,20 @@ Rather than pre-slicing toy pages, we dropped **all 293 untouched pages** of rea
 
 When a financial analyst asks for a subsidiary's operating cost under Taiwan's Financial Supervisory Commission (**FSC**, 金管會) filings, or an oncologist checks whether a NT$100K/month cancer drug is reimbursed under Taiwan's **National Health Insurance Administration (NHIA)** *(健保署)* rules, a single scrambled table row or repealed amendment turns a slick AI demo into a compliance liability.
 
-To test our ingestion plane honestly without manual hand-cleanup, we dropped **293 untouched real Taiwan PDF pages** — including double-page financial spreads, a 0-byte scanned **Certified Public Accountant (CPA)** audit report, and live cancer-drug amendment bulletins — straight into object storage and tracked every breakdown end-to-end.
+To test our ingestion plane honestly without manual hand-cleanup, we dropped **292 untouched public Taiwan PDF pages** — including double-page financial spreads and live cancer-drug amendment bulletins — plus **1 synthetic 200-DPI 0-byte rasterized Certified Public Accountant (CPA) audit page** (293 pages total) straight into object storage and tracked every breakdown end-to-end.
 
 > **Testbed & Context at a Glance**
 > - **Hardware & Lab Scope:** One ~$3K Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 inside Free ESXi 8 (Intel i9-13900HK, 8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000) — chosen strictly as a compact proving ground to validate the same declarative ingestion pipeline and VRAM discipline deployed on enterprise L40S, H100, and H200 clusters.
-> - **100% Non-PRC Ingestion Stack:** Built on the **Non-PRC** *(non-People's Republic of China, excluding PRC-origin OCR and weights such as PaddleOCR)* **KFP v2** *(Kubeflow Pipelines v2)* and **Milvus 2.5.27** plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), pairing Docling 2.x (MIT), Tesseract 5 OCR (Apache 2.0), IBM Granite 278M embeddings (Apache 2.0), and local Llama-3.2-3B-Instruct.
-> - **Untouched Public Corpus (293 Pages):** TSMC (ticker 2330, 92 pages), Cathay Financial Holding Company (FHC, ticker 2882, 82 pages plus a 1-page 200-DPI 0-byte CPA scan), and NHIA Chapter 9 (第9節 抗癌瘤藥物, 109 pages plus 9 pages of Dec 2026 live amendment bulletins).
+> - **Non-PRC Model Weights & OCR Stack:** Built on the **Non-PRC-weight** *(excluding PRC-origin OCR and weights such as PaddleOCR and Qwen)* **KFP v2** *(Kubeflow Pipelines v2)* and **Milvus 2.5.27** plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), pairing Docling 2.x (IBM-trained `TableFormer` and `docling-layout-heron` weights, MIT; note `heron` uses the open `RT-DETRv2` architecture originally published by Baidu), Tesseract 5 OCR (Apache 2.0), IBM Granite 278M embeddings (Apache 2.0), and local Llama-3.2-3B-Instruct.
+> - **Public Corpus (292 Untouched Pages + 1 Synthetic 0-Byte Scan):** TSMC (ticker 2330, 92 pages), Cathay Financial Holding Company (FHC, ticker 2882, 82 pages plus our 1-page 200-DPI rasterized 0-byte CPA scan of p.48), and NHIA Chapter 9 (第9節 抗癌瘤藥物, 109 pages plus 9 pages of Dec 2026 live amendment bulletins).
 
 Working from raw PDFs through live queries revealed **10 distinct enterprise hurdles (C1–C10)** across two architectural planes. **Plane 1 (Offline Ingestion)** parses, chunks, and indexes raw documents whenever filings arrive, while **Plane 2 (Online Retrieval & Inference)** searches and answers live queries within strict latency and VRAM budgets.
 
 Below, this two-plane map separates our **five ingestion-led document challenges (C1–C4 and C7, with C2's companion lookup completed in Plane 2)** from **Plane 2's retrieval and GPU physics (C5–C6 and C8–C10)** covered in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):
 
-![Two-Plane Map of All 10 Taiwan Enterprise RAG Challenges splitting Plane 1 Offline Ingestion C1-C4 and C7 in Post 05 from Plane 2 Online Retrieval and GPU Physics C5-C6 and C8-C10 in Post 06](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00-taiwan-pdf-10challenges-map.png?v=2)
+![Two-Plane Map of All 10 Taiwan Enterprise RAG Challenges splitting Plane 1 Offline Ingestion C1-C4 and C7 in Post 05 from Plane 2 Online Retrieval and GPU Physics C5-C6 and C8-C10 in Post 06](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00-taiwan-pdf-10challenges-map.png?v=3)
 
-_Figure 1: Visual map of all 10 real-world Taiwan RAG hurdles across our 293 untouched pages — isolating Plane 1 ingestion challenges (**C1–C4, C7**, solved in this post) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**, benchmarked in Part 3)._
+_Figure 1: Visual map of all 10 real-world Taiwan RAG hurdles across our 293-page corpus (292 untouched public pages + 1 synthetic 0-byte CPA scan) — isolating Plane 1 ingestion challenges (**C1–C4, C7**, covered in this post) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**, benchmarked in Part 3)._
 
 | ID | Taiwan Enterprise RAG Challenge | Primary Plane | Exact Technique Used | Where Covered |
 | :-: | :--- | :---: | :--- | :---: |
@@ -102,11 +102,11 @@ _Figure 4: Real 250-DPI crop of `cathay-2882-cpa-scanned-ocr.pdf` (p.48 CPA Audi
 
 Running full-page OCR blindly across all 293 pages would waste 5× CPU unnecessarily. Instead, our Stage 1 triage step (`download_and_triage`) measures each page's embedded character count in under a second and appends any page with `len(txt) < 40` to `scan_pages`. Checking `< 40` rather than `== 0` is deliberate: many corporate scans still contain a 10–25 character digital header or footer that fools an `== 0` check.
 
-Stage 2 (`docling_parse_normalize`) then computes `scan_ratio = len(scan_pages) / n_pages` and activates `TesseractCliOcrOptions(lang=["chi_tra", "eng"], force_full_page_ocr=True)` whenever `scan_ratio >= 0.5`. That document-level gate prevents a single blank section divider inside a 92-page digital annual report from triggering full-document OCR, while immediately routing our 1-page CPA scan (`scan_ratio = 1.0`) through **Tesseract 5 (`chi_tra+eng`, Apache 2.0, 100% Non-PRC)** — replacing Docling's default RapidOCR/PaddleOCR to satisfy regulated procurement rules.
+Stage 2 (`docling_parse_normalize`) then computes `scan_ratio = len(scan_pages) / n_pages` and activates `TesseractCliOcrOptions(lang=["chi_tra", "eng"], force_full_page_ocr=True)` whenever `scan_ratio >= 0.5`. That document-level gate prevents a single blank section divider inside a 92-page digital annual report from triggering full-document OCR, while immediately routing our 1-page synthetic CPA scan (`scan_ratio = 1.0`) through **Tesseract 5 (`chi_tra+eng`, Apache 2.0, Non-PRC OCR engine)** — replacing Docling's default RapidOCR/PaddleOCR to satisfy regulated procurement rules.
 
 *(Lab-vs.-production note: for production pipelines ingesting mixed PDFs where 2–3 scanned CPA pages sit inside an 80-page digital report, we recommend splitting out and OCRing only the flagged `scan_pages` subset per page rather than gating the entire PDF on `scan_ratio >= 0.5`.)*
 
-Where PyPDF silently returned **0 characters**, Docling + Tesseract 5 recovered **3,379 Traditional Chinese characters into 8 active Milvus chunks in 10.85 seconds** — preserving 會計師查核報告, 查核意見, and 關鍵查核事項 verbatim.
+Because we synthesized `cathay-2882-cpa-scanned-ocr.pdf` directly from digital p.48 (`1,916` non-whitespace ground-truth chars via `pdftotext`, `1,997` raw), we measured exact OCR quality directly against the original text: Tesseract 5 (`chi_tra+eng`) recovered **`1,909` non-whitespace chars** (`1,968` raw) with a **Character Error Rate (CER) of `3.55%`** whitespace-normalized (`68 / 1,916` Levenshtein edits; `4.76%` raw including whitespace) — producing **8 active Milvus chunks totaling 3,379 raw indexed characters** (reflecting Docling's inter-CJK word-box spacing plus our 6-field metadata headers) in 10.85 seconds where PyPDF returned 0 characters, while preserving 會計師查核報告, 查核意見, and 關鍵查核事項.
 
 ---
 
@@ -172,13 +172,13 @@ for cid in stats.get("supersede_clauses", []):
         client.insert(collection_name=collection_name, data=[{**{k: v for k, v in r.items() if k != "id"}, "status": "superseded"} for r in old_rows])
 ```
 
-*(Lab-vs.-production note: because our lab collection uses `auto_id=True` and Milvus mutations are not multi-row ACID transactions — and NHIA bulletins often publish weeks ahead of their effective date — in production we recommend assigning deterministic primary keys, **inserting the new rows first** before marking old rows superseded, and pairing `status == "active"` with an `effective_date <= query_date` filter so pre-published rules activate precisely on 116/01/01.)*
+**Critical Production Staging Caveat (Dec 2026 vs. Effective Date 116/01/01):** Because our lab immediately marked the prior active rows `status="superseded"` upon uploading the Dec 11, 2026 bulletin, the Jan 1, 2027 (`116/01/01`) rule went active three weeks early and retired the clause still legally in force during December. Our lab proves the spatial cut and Milvus mutation mechanic — **not** production cutover timing. In live hospital deployments, pipelines must assign deterministic primary keys (avoiding `auto_id=True` delete-then-insert non-atomicity), **insert new rows first**, and pair `status == "active"` with an **`effective_date <= query_date`** filter so pre-published bulletins activate precisely on 116/01/01.
 
 Dropping `nhia-amend-967-v2-1160101.pdf` into S3 produced this exact live Milvus verification:
 
 ![Live WSL2 terminal output showing Milvus 2.5 taiwan_sovereign_rag with nhia-sec9-1151123 having 316 ACTIVE and 2 SUPERSEDED chunks, nhia-amend-967-v2-1160101 ACTIVE 116/01/01, C7 Docling Col 0 only diff vs PyPDF soup, and C3 PyPDF 0 chars vs Docling Tesseract chi_tra recovery](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png)
 
-_Figure 7: Live bare-metal terminal proof — Milvus 2.5 (1,970 total chunks across our 293 PDF pages plus 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3) cleanly flipped the 2 legacy 9.67 chunks inside the 109-page base PDF to **SUPERSEDED** while leaving 316 chunks **ACTIVE**, with zero 原給付規定 contamination and full Tesseract 5 CPA OCR recovery._
+_Figure 7: Live terminal proof — Milvus 2.5 (1,970 total chunks across our 293 PDF pages plus 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3) immediately flipped the 2 legacy 9.67 chunks inside the 109-page base PDF to **SUPERSEDED** while leaving 316 chunks **ACTIVE** (demonstrating the immediate supersede mechanic; production requires the `effective_date <= query_date` staging filter above), with zero 原給付規定 contamination and Tesseract 5 CPA OCR recovery (3.55% CER)._
 
 Two authentic details visible in Figure 7 are worth calling out directly: the 3 superseded rows under `nhia-amend-967-v2-1160101.pdf` come from an earlier pre-spatial-cut test pass cleanly retired by our final `bbox.l < 48%` run, and `nhia-price-967-v2-1160101.pdf` shows NHIA's `115/11/23` fallback metadata date because the tabular price sheet omits the prose `自 116 年 1 月 1 日生效` header while preserving `116/01/01` verbatim inside each extracted price row.
 
@@ -188,7 +188,7 @@ Two authentic details visible in Figure 7 are worth calling out directly: the 3 
 
 ## What's Next & Join the Conversation
 
-With Plane 1 turning 293 hostile Taiwan PDF pages into clean, version-governed UTF-8 chunks inside Milvus 2.5, **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** puts **Plane 2** to the test — proving 40% -> 90% Recall@3, Naive 12/12 HTTP 400 vs. Hero 83.3%, 4.80× vLLM prefix caching, and our honest Taiwan **TMMLU+** *(Traditional Chinese legal/academic benchmark)* Context-Poisoning discovery.
+With Plane 1 turning 292 untouched Taiwan PDF pages plus 1 synthetic 0-byte CPA scan into clean, version-governed UTF-8 chunks inside Milvus 2.5, **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** puts **Plane 2** to the test — proving 40% -> 90% Recall@3, Naive 12/12 HTTP 400 vs. Hero 83.3%, 4.80× vLLM prefix caching, and our honest Taiwan **TMMLU+** *(Traditional Chinese legal/academic benchmark)* Context-Poisoning discovery.
 
 What is the trickiest real-world PDF layout your team has had to parse for RAG — multi-column regulatory amendments, multi-page landscape financial tables, or scanned stamps? Drop your war stories in the comments.
 

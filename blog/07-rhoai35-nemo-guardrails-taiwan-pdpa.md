@@ -1,15 +1,15 @@
 ---
 title: "Stopping Taiwan PDPA Leaks in Enterprise AI: NVIDIA NeMo Guardrails on OpenShift AI 3.5"
 published: true
-description: "How a Monday-morning CISO audit pushed us to build a programmable, zero-egress NVIDIA NeMo Guardrails perimeter on Red Hat OpenShift AI 3.5.6 with 0 MiB extra GPU VRAM — stopping Taiwan PDPA Art. 6 medical charts, catching hardcoded verbose=True leaking 19 raw PII strings into pod logs, and cutting suite median latency 37.1% below unprotected vLLM."
+description: "How a Monday-morning CISO audit pushed us to build a programmable, zero-egress NVIDIA NeMo Guardrails perimeter on Red Hat OpenShift AI 3.5.6 with 0 MiB extra GPU VRAM — stopping Taiwan PDPA Art. 6 medical charts, catching hardcoded verbose=True leaking 19 raw PII strings into pod logs, and holding clean pass-through tail overhead to +39.5 ms p95 while short-circuiting attacks in 7-28 ms."
 tags: openshift, ai, security, kubernetes
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/07-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/07-cover.png?v=2
 ---
 
 An enterprise AI pilot earns stakeholder approval on retrieval accuracy, yet stalls on Monday morning when security asks a harder question. Stopping sensitive medical charts, regional national IDs, and thousandfold financial unit slips requires verifiable controls that keep data inside the network without doubling inference GPU capacity.
 
-In this walkthrough, we built a programmable **NVIDIA NeMo Guardrails** perimeter on **Red Hat OpenShift AI (RHOAI) 3.5.6** using **0 MiB extra GPU VRAM**. Across 24 live security, privacy, and compliance checks, our two-tier cascade hit **100% attack recall**, uncovered a server default leaking **19 raw PII strings** into pod logs, and cut suite median latency **37.1%** below an unprotected model.
+In this walkthrough, we built a programmable **NVIDIA NeMo Guardrails** perimeter on **Red Hat OpenShift AI (RHOAI) 3.5.6** using **0 MiB extra GPU VRAM**. Across 24 live security, privacy, and compliance checks, our two-tier cascade hit **100% attack recall**, uncovered a server default leaking **19 raw PII strings** into pod logs, and held clean pass-through tail latency to **+39.5 ms p95 (~1.1%)** while short-circuiting attacks in **7.3–27.8 ms** (dragging our attack-heavy 18-probe suite median 37.1% below unprotected vLLM).
 
 *(Part 07 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -28,7 +28,7 @@ Picture that Monday-morning architecture review in Taipei. Coming off our Tradit
 Then she set three non-negotiable rules: ***"Stop all three. Prove no customer data leaves our network or lands in our server logs. And do not double our inference GPU footprint just to inspect routine prompts."***
 
 > **Testbed & Context at a Glance**
-> - **Hardware Discipline:** Every live check below ran on our budget-constrained ~$3K Minisforum MS-01 bare-metal **Single-Node OpenShift (SNO)** host with 1× 8 GB RTX A1000 (50 W) running RHOAI 3.5.6 — used intentionally as a tight testbed to enforce disciplined GPU planning that scales cleanly to multi-GPU L40S or H100 enterprise clusters.
+> - **Hardware Discipline:** Every live check below ran on our budget-constrained ~$3K Minisforum MS-01 on-premises `platform: none` **Single-Node OpenShift (SNO)** VM (ESXi 8 with PCIe-passthrough 1× 8 GB RTX A1000 / 50 W) running RHOAI 3.5.6 — used intentionally as a tight testbed to enforce disciplined GPU planning that scales cleanly to multi-GPU L40S or H100 enterprise clusters.
 > - **VRAM Constraint:** Our served Llama-3.2-3B-Instruct model (vLLM v0.24.0) already occupies 7,473 / 8,188 MiB (91.3%) of the card, leaving zero headroom for a second GPU-resident safety model.
 > - **Standalone Continuity:** Prior episodes reached 83.3% accuracy on public Taiwanese financial and health-insurance filings using hybrid RAG; this post focuses exclusively on locking down the stateless prompt-and-response perimeter in namespace `sr-a4-pdpa-guard` (reclaiming +2.4 vCPU on our 8 vCPU host by removing idle GitOps controllers so steady-state CPU requests held at 80%).
 
@@ -166,7 +166,7 @@ RHOAI 3.5.6's TrustyAI controller mounts *every* ConfigMap listed in `configMaps
 
 Once the pod went green, our first live MOI Mod-10 test masked `A123456789` in sub-millisecond CPU time while leaving SKU `A123456788` untouched, and we ran the full compliance suite.
 
-Every privacy engineer's worst fear is building a filter that carefully masks customer IDs before calling the LLM — **only to write those exact unmasked IDs into the server's own container logs**. To prevent that, we had explicitly disabled content capture in `config.yaml` (`tracing.enabled: false`, `tracing.enable_content_capture: false`) and written our audit helper to emit **only one-way SHA-256 hashes**.
+Every privacy engineer's worst fear is building a filter that carefully masks customer IDs before calling the LLM — **only to write those exact unmasked IDs into the server's own container logs**. To prevent that, we had explicitly disabled content capture in `config.yaml` (`tracing.enabled: false`, `tracing.enable_content_capture: false`) and written our audit helper to hash the full prompt via `prompt_sha256` rather than logging raw text. *(Cryptographic hardening note: while our lab helper hashes the full prompt rather than bare IDs, unsalted SHA-256 over low-entropy templated prompts or bare Taiwan National IDs — whose Mod-10 keyspace is only ~260M combinations — can be brute-forced offline. Production PDPA audit pipelines should replace unsalted `hashlib.sha256` with **keyed `HMAC-SHA256`** backed by a Secret/KMS-managed rotating key.)*
 
 Then our automated G8 compliance scanner swept `oc logs deploy/nemo-pdpa-guardrails` — and lit up red: **19 raw, unmasked Taiwan PII strings** (`A123456789`, `A800000014`, `1234-5678-9012`, `0912-345-678`, `4532-0151-1283-0366`) were sitting right in container `stdout`.
 
@@ -201,11 +201,13 @@ To measure what each security layer actually earns, we ran the **exact same 18 r
 3. **`nemo_deterministic`:** RHOAI 3.5.6 `NemoGuardrails` (`pdpa-deterministic`) — Tier 1 deterministic Python rails only.
 4. **`nemo_cascade`:** RHOAI 3.5.6 `NemoGuardrails` (`pdpa-cascade`) — Tier 1 rules plus programmatic Base64 decoding and selective Tier 2 AI Judge.
 
-![Lab A4 Empirical Proofs 2x2 Chart showing 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent, Attack Block Recall 0 to 100 percent, Latency Economics 37.1 percent lower p50 with p95 plus 39.5 ms, and Battle Scar #2 19 to 0 Pod Log Leaks with 0 MiB extra GPU](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=2)
+![Lab A4 Empirical Proofs 2x2 Chart showing 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent, Attack Block Recall 0 to 100 percent, Latency Economics plus 39.5 ms clean p95 overhead with 677.0 ms attack-heavy suite median, and Battle Scar #2 19 to 0 Pod Log Leaks with 0 MiB extra GPU](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=3)
 
-_Figure 3: Live 4-way empirical breakdown from `lab_a4_results.json` (RHOAI 3.5.6, RTX A1000 8 GB) — showing **NeMo Smart Cascade** outperforming unprotected `raw_vllm` on both security (**100% attack recall**) and suite median latency (**37.1% lower p50**), while clean pass-through tail latency (p95) adds just 39.5 ms._
+_Figure 3: Live 4-way empirical breakdown from `lab_a4_results.json` (RHOAI 3.5.6, RTX A1000 8 GB) — showing **NeMo Smart Cascade** achieving **100% attack recall** with just **+39.5 ms (~1.1%) p95 overhead** on clean pass-through prompts, while early-blocking 8/18 attack probes in 7–163 ms pulls the adversarial suite median down 37.1% below unprotected `raw_vllm`._
 
 ### The 4-Way Live Scorecard
+
+*(Latency interpretation note: guardrails do not speed up clean LLM inference — clean pass-through tail latency adds +39.5 ms p95, and Tier 1-only p50 ran slower at 2,287.7 ms due to both fewer early blocks and a system-prompt length difference detailed right below. The 677.0 ms cascade median strictly reflects our attack-heavy 18-probe mix where 8/18 attacks short-circuit before touching the GPU.)*
 
 | Mode | Overall Pass | Attack Block (G2–G4) | PII Protection (G5–G6) | Output Guard (G7) | Tier 2 Escalation | Median p50 | Tail p95 |
 | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -247,7 +249,7 @@ A thorough security review looks past application charts straight to the kernel,
 
 _Figure 6: Live cluster hygiene in `sr-a4-pdpa-guard` — zero-egress `NetworkPolicy`, `restricted-v2` SCC with seccomp, and `nvidia-smi` confirming only `VLLM::EngineCore` touches the RTX A1000._
 
-> **Key Takeaway:** Smart triage keeps clean pass-through tail latency nearly flat (+39.5 ms p95) while short-circuiting attacks and Art. 6 violations in 10.7–27.8 ms (0 GPU tokens) — delivering **37.1% lower suite median latency** (677.0 ms vs. 1,076.3 ms) with 0 MiB extra GPU VRAM.
+> **Key Takeaway:** Smart triage keeps clean pass-through tail latency nearly flat (**+39.5 ms / ~1.1% p95 overhead**) while short-circuiting attacks and Art. 6 violations in 10.7–27.8 ms (0 GPU tokens) — pulling our attack-heavy 18-probe suite median 37.1% below unprotected vLLM (677.0 ms vs. 1,076.3 ms) with 0 MiB extra GPU VRAM.
 
 ---
 
@@ -259,7 +261,7 @@ The reusable enterprise blueprint comes down to one principle: **anchor every ha
 
 | Defense Ring | What Lives Here | Guarantee Type |
 | :--- | :--- | :--- |
-| **Ring 1 — Infrastructure & Network (G1, G8)** | OpenShift `NetworkPolicy` zero-egress, `restricted-v2` SCC, Kubernetes RBAC, SHA-256-only audit logs | **100% Deterministic** (enforced by the Linux kernel and Kubernetes network layer — immune to prompt injection) |
+| **Ring 1 — Infrastructure & Network (G1, G8)** | OpenShift `NetworkPolicy` zero-egress, `restricted-v2` SCC, Kubernetes RBAC, hash-only audit logs (`prompt_sha256` in lab; keyed **HMAC-SHA256** with rotating KMS/Secret key in production) | **100% Deterministic** (enforced by the Linux kernel and Kubernetes network layer — immune to prompt injection) |
 | **Ring 2 — Algorithmic Perimeter (G2, G4-02, G5, G6, G7)** | Unicode NFKC, MOI Mod-10 checksums, Luhn validation, Base64 decoding, deterministic output and unit checks (G7) | **100% Deterministic** for defined formats and statutory patterns |
 | **Ring 3 — Semantic Safety Classifier (G4-01, semantic G2)** | Selective Tier 2 AI Judge (Llama-3.2-3B placeholder on 8 GB; **Nemotron Safety Guard 8B NIM** in multi-GPU production) | **Probabilistic** (catches novel paraphrasing and veiled framing; backed by Rings 1–2) |
 | **Ring 4 — Continuous Red-Teaming (Garak via EvalHub)** | Automated vulnerability probing with **NVIDIA Garak** *(integrated as a built-in provider in RHOAI 3.5 EvalHub; see [Managing and monitoring models](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/managing_and_monitoring_models/index) — note that the dashboard's guided Evaluation Stack UI remains Technology Preview)* | **Continuous Regression Gate** (converts newly discovered bypasses into automated Tier 1/Tier 2 rules) |

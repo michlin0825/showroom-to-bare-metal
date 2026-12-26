@@ -1,15 +1,15 @@
 ---
 title: "Testing AI Readiness Gates on an 8 GB Testbed: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Concurrency SLAs"
 published: true
-description: "Live EvalHub v1 and MLflow 3.14 on OpenShift AI 3.5.6: Two-CA TLS fixes, Taiwan TMMLU+ law (3B 40% vs 120B 70%), and a C = 1 to 24 MaaS concurrency SLA sweep (520.5 tok/s)."
+description: "Live EvalHub v1 and MLflow 3.14 on OpenShift AI 3.5.6: Two-CA TLS fixes, Taiwan TMMLU+ N=10 smoke probe (3B 40% vs 120B 70%), and a C = 1 to 24 MaaS concurrency SLA sweep (372.2 tok/s at C=16; 520.5 tok/s peak)."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=2
 ---
 
 A green health check and working token quotas prove an AI gateway is online, not that its models pass local compliance exams or hold chat latency under concurrent load. Before an Enterprise Architect or AI Risk Committee signs off on production traffic, both accuracy and concurrency need hard, reproducible numbers.
 
-In this walkthrough, we wired **EvalHub v1** and **MLflow 3.14.0** into our governed **Red Hat OpenShift AI (RHOAI) 3.5.6** gateway on a constrained 8 GB bare-metal testbed. We uncovered a **30% Taiwan legal error rate** even on a 40× larger 120B cloud model, and swept our 50 W GPU to **520.5 tok/s** (19.1×) to illustrate the concurrency SLA knee methodology that scales directly onto enterprise L40S, H100, and H200 fleets.
+In this walkthrough, we wired **EvalHub v1** and **MLflow 3.14.0** into our governed **Red Hat OpenShift AI (RHOAI) 3.5.6** gateway on a constrained 8 GB on-premises `platform: none` testbed. Our illustrative `N = 10` Taiwan legal smoke probe surfaced a **30% error rate** even on a 40× larger 120B cloud model, and a single-run C = 1 to 24 sweep held **372.2 tok/s at C = 16** under our 500 ms p95 TTFT SLA (before peaking at **520.5 tok/s** at C = 24 and breaching SLA at 603.5 ms) to illustrate the concurrency SLA knee methodology that scales directly onto enterprise L40S, H100, and H200 fleets.
 
 *(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -149,11 +149,11 @@ Before a single valid score printed, two real-world evaluation traps nearly dera
 1. **Upstream Hugging Face `datasets >= 4.0` Supply-Chain Block:** Registering a custom TMMLU+ provider in EvalHub (`08-evalhub-tmmluplus-provider.json`) succeeded with HTTP 201 Created, yet executing the job inside RHOAI's official `lm-eval` container failed immediately with `Evaluation failed: Dataset scripts are no longer supported, but found tmmluplus.py`. Hugging Face `datasets >= 4.0` disabled arbitrary Python dataset loader scripts (`tmmluplus.py`) for supply-chain security — explaining why Red Hat omits `tmmluplus` from its 188 built-in tasks. To benchmark cleanly without loosening container security, we wrote a zero-dependency CSV evaluator (`eval-tmmluplus-csv.py`) that streams `administrative_law_test.csv` directly over HTTPS, routes both models through our governed MaaS Gateway, and wraps every call in **truncated exponential backoff with random jitter and `Retry-After` handling** so retries never hammer Limitador.
 2. **Reasoning-Model Token Truncation (The False 40% Tie):** Our first test against the 120B cloud reasoning model used `max_tokens=750`. The model burned all 750 tokens inside `reasoning_content` and emitted `content: null` (`finish_reason: "length"`), producing a deceptive **40% vs. 40% tie**. To keep the showdown controlled and fair, we locked `temperature=0.0` and the exact same zh-TW prompt template for both models, using `max_tokens=16` for non-reasoning Local 3B and `max_tokens=2500` for reasoning Cloud 120B so internal chain-of-thought never clipped its final answer.
 
-For our non-PRC frontier challenger, we routed our Gold-tier MaaS alias (`nvidia-llama-33-70b`) transparently to **NVIDIA NIM**'s *(NVIDIA Inference Microservices)* 100% US/NVIDIA Mixture-of-Experts flagship — `nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total / 12B active, **40× larger**) — across the same 10-question smoke split (N = 10):
+For our non-PRC frontier challenger, we routed our Gold-tier MaaS alias (`nvidia-llama-33-70b`) transparently to **NVIDIA NIM**'s *(NVIDIA Inference Microservices)* US/NVIDIA Mixture-of-Experts flagship — `nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total / 12B active, **40× larger**) — across the same **illustrative 10-question smoke split (N = 10)**. *(Statistical honesty note: at N = 10, a 4/10 vs. 7/10 gap is not statistically significant — Fisher's exact p ≈ 0.37, mirroring the ±0.13–0.16 stderr visible in Figure 3. Treat this smoke split strictly as a fast qualitative diagnostic surfacing concrete statutory failure modes; production release gates run the full TMMLU+ split for statistical power.)*
 
 ![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=2)
 
-_Figure 4: Live `eval-tmmluplus-csv.py` showdown on Taiwan **TMMLU+ (`administrative_law_test.csv`, zh-TW)** — **Cloud 120B** lifts accuracy **+30 percentage points (40% -> 70%)** over **Local 3B**, yet still misses 3/10 (30%) hyper-local statutory and municipal law questions (Q05, Q06, Q10)._
+_Figure 4: Live `eval-tmmluplus-csv.py` illustrative N = 10 smoke probe on Taiwan **TMMLU+ (`administrative_law_test.csv`, zh-TW)** — **Cloud 120B** scores **7/10 (70%)** vs. **Local 3B** at **4/10 (40%)** (not statistically powered at N = 10), yet even 120B still misses 3/10 hyper-local statutory and municipal law questions (Q05, Q06, Q10)._
 
 | Benchmark | Language / Focus | Model (via MaaS Gateway) | Live Score | Architectural Signal |
 | :--- | :--- | :--- | :---: | :--- |
@@ -169,7 +169,7 @@ Looking past the raw percentages into the actual questions printed in **Figure 4
 - **Where 40× parameter scale genuinely paid off (Sample #1 Q01 & Sample #2 Q07):** On **Q01** (ROC statutory hierarchy), the exam asks which legal rule is *false*. Local 3B wrongly flagged *"later law prevails over earlier law"*, whereas Cloud 120B correctly spotted *"statutes prevail over Presidential Emergency Decrees"* — a distinct Republic of China constitutional exception. On **Q07**, asked which item is *not* a formal source of administrative law, Local 3B eliminated local self-government ordinances while Cloud 120B nailed *individual-case court rulings*, reflecting Taiwan's civil-law tradition rather than US common-law precedent.
 - **Where even a 120B frontier model hit a 30% wall (Q05, Q06, Q10):** Both models failed **Q05** (a Taiwan Supreme Administrative Court precedent on whether publishing an administrative regulation online without official Government Gazette publication invalidates it), **Q06** (specific civil-servant conduct rules under Taiwan's Administrative Procedure Act), and **Q10** (a municipal tort case under Taiwan's State Compensation Law involving a citizen's finger injured by an elevator door at New Taipei City's Xinzhuang District Office).
 
-> 💡 **Key Takeaway:** Scaling parameters 40× (3B -> 120B) delivered a genuine +30-point gain — validating hybrid cloud burst — yet a 30% statutory error rate remains unacceptable for regulated workflows, proving quantitatively why grounded local RAG is indispensable.
+> 💡 **Key Takeaway:** Even on an illustrative N = 10 smoke probe (too small for statistical significance on the 4/10 vs. 7/10 delta alone), watching a 120B frontier model miss 3/10 concrete Taiwan statutory and municipal cases illustrates why grounded local RAG — evaluated on full production splits — is indispensable for regulated workflows.
 
 Knowing where a model is accurate is only half the readiness gate. Before inviting concurrent users onto the gateway, we need to find the exact load where interactive chat latency breaks.
 
@@ -234,7 +234,7 @@ Swapping a 50 W testbed card for enterprise H100 or H200 servers multiplies raw 
 
 ## What's Next & Join the Conversation
 
-Our Taiwan TMMLU+ evaluation left an unmistakable cliffhanger: even scaling parameters 40× from 3B to 120B still left a **30% accuracy gap** on local Taiwan statutory law. That brings us directly to our **3-part Sovereign Enterprise RAG** arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a 100% non-PRC Milvus 2.5 and **KFP v2** *(Kubeflow Pipelines)* ingestion plane on bare metal and size how those same manifests scale out for seasonal regulatory filing bursts.
+Our Taiwan TMMLU+ smoke probe left an unmistakable cliffhanger: even scaling parameters 40× from 3B to 120B still missed 3 of 10 local Taiwan statutory cases. That brings us directly to our **3-part Sovereign Enterprise RAG** arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a non-PRC-weight Milvus 2.5 and **KFP v2** *(Kubeflow Pipelines)* ingestion plane on our on-premises testbed and size how those same manifests scale out for seasonal regulatory filing bursts.
 
 When your team benchmarks LLMs for production, which metric caught your biggest surprise — a regional accuracy drop or a concurrency TTFT cliff? We'd love to hear your field numbers in the comments.
 
