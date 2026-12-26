@@ -317,6 +317,11 @@ We then tunneled to the private OpenShift Web Console through our zero-public-IP
 
 *Figure 15: Live private OpenShift 4.22.25 Web Console authenticated as `platform-eng@example-bank.com` via Amazon Cognito External OIDC SSO, displaying only the two private Multi-AZ Worker Nodes (10.0.10.36 and 10.0.11.100) in Ready state.*
 
+> **Day-2 Private Operator Access: How Engineers Reach the Private Console & API**
+> Moving both the OpenShift API (`api.<cluster>`) and default Ingress (`*.apps.rosa.<cluster>`) onto private VPC endpoints removes every public management IP — which raises a practical Day-2 question: how do SREs run `oc` and open the Web Console every morning?
+> - **Enterprise Production Norm (Zero Tunneling):** Operators on the corporate network connect over **AWS Direct Connect** or **AWS Client VPN** routed via Transit Gateway into Workload VPC, while an **Amazon Route 53 Inbound Resolver Endpoint** forwards private DNS lookups (`*.openshiftapps.com` and `*.apps.rosa.*`) straight to the cluster's private hosted zone. Engineers browse the Console and run `oc` natively with zero local proxies.
+> - **Zero-SSH Cloud Lab & Break-Glass Pattern (Used in Parts 02–05):** Without corporate Direct Connect, a zero-public-IP **AWS Systems Manager (SSM) Bastion** inside the private VPC provides IAM-audited port forwarding (`AWS-StartPortForwardingSessionToRemoteHost`, zero port 22, zero SSH keys) to the private API and Ingress NLB. One local Chromium flag (`--host-resolver-rules="MAP *.apps.rosa.<domain> 127.0.0.1"`) maps every private OpenShift Console, Metrics, and RHOAI Dashboard hostname cleanly over that single tunnel while keeping public Cognito OIDC redirects flowing natively to AWS.
+
 ### Live Battle Scar #4: Real Day-2 Break-Glass Expiry
 
 Right around the 3.5-hour mark during our build, our Day-0 break-glass X.509 certificate expired on schedule (`Unauthorized`). Instead of minting a second emergency credential, our Ingress DMZ deployment stage requested a fresh Cognito OIDC JWT for `platform-eng@example-bank.com` and completed every remaining `oc` operation under federated SSO — proving live that break-glass stays strictly for Day-0 bootstrap and emergencies while External OIDC owns Day-2 operations.

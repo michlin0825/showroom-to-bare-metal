@@ -92,6 +92,13 @@ POSTS = [
         "",
         "",
     ),
+    (
+        "blog/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md",
+        "track-h/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md",
+        "",
+        "",
+        "",
+    ),
 ]
 
 MANIFEST_READMES = [

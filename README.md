@@ -23,15 +23,16 @@ See the [Track A Index](tracks/track-a.md) for the full Dev.to and Retina GitHub
 
 ---
 
-## Live Series — Track H: AWS ROSA HCP in Production (Parts 01–03 Live)
+## Live Series — Track H: AWS ROSA HCP in Production (Parts 01–04 Live)
 
-See the [Track H Index](tracks/track-h.md) for the live AWS ROSA HCP series hub. Key Terraform VPC and `rosa` CLI snippets appear inline inside each article; Track A (`manifests/lab-a1` through `lab-a5`) remains our permanent open-source IaC showcase.
+See the [Track H Index](tracks/track-h.md) for the live AWS ROSA HCP series hub. Key Terraform VPC, `rosa` CLI, and KEDA/vLLM snippets appear inline inside each article; Track A (`manifests/lab-a1` through `lab-a5`) remains our permanent open-source IaC showcase.
 
 | # | Lab | Focus | Article |
 | :-: | :--- | :--- | :--- |
 | 01 | Lab H1 | **Designing Your ROSA HCP Baseline** — Multi-AZ 2-worker floor, 0 master/infra VMs, 12m 59s stopwatch, ~94% CPU free, illustrative 3-year TCO, and KB 7137057 scars | [Part 01](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h1-rosa-hcp-day1-baseline-tco/) |
 | 02 | Lab H2 | **Private ROSA HCP in an AWS SRA Perimeter** — 4-account separation, 0 public IPs in Workload, TGW Appliance Mode + Network Firewall, DMZ PrivateLink E2E TLS, live BYOK v1-to-v2 rotation, and Cognito OIDC | [Part 02](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h2-rosa-hcp-regulated-perimeter/) |
 | 03 | Lab H3 | **Dual-Lane Karpenter AutoNode & FinOps** — 50-pod burst (210s on 2 Spot nodes vs. 453s on 5 OD nodes), 138s PDB consolidation, 144s burst drain, 2.1 TB combined root EBS reclaimed, and live CLUSTERS-MGMT-400 2-worker floor | [Part 03](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h3-rosa-hcp-karpenter-autonode-finops/) |
+| 04 | Lab H4 | **Elastic Enterprise AI on ROSA HCP** — RHOAI 3.5 + KEDA + Karpenter GPU AutoNode, CMK private ECR + 750 MB/s gp3 (4m 29s vs. 10m 04s pull), 54/54 zero-drop SSE drain, live g6-to-g5 failover, and 69.9% off-hours GPU savings | [Part 04](https://michlin0825.github.io/showroom-to-bare-metal/track-h/h4-rosa-hcp-rhoai-keda-karpenter-gpu/) |
 
 ---
 

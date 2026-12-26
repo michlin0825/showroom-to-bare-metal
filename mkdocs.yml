@@ -73,6 +73,7 @@ nav:
       - "Part 01 · Lab H1: ROSA HCP Baseline & TCO": track-h/h1-rosa-hcp-day1-baseline-tco.md
       - "Part 02 · Lab H2: AWS SRA Regulated Perimeter": track-h/h2-rosa-hcp-regulated-perimeter.md
       - "Part 03 · Lab H3: Karpenter AutoNode & FinOps": track-h/h3-rosa-hcp-karpenter-autonode-finops.md
+      - "Part 04 · Lab H4: Elastic AI, KEDA & GPU AutoNode": track-h/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md
   - "Lab Manifests":
       - "Lab A1 Manifests": manifests/lab-a1.md
       - "Lab A2 Manifests": manifests/lab-a2.md
