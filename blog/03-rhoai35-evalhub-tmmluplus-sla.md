@@ -199,7 +199,7 @@ Three metrics anchor the sweep below:
 - **ITL *(Inter-Token Latency)*:** Gap between consecutive streaming tokens (<= 50 ms equals >= 20 tok/s, roughly 3× human reading speed).
 - **vLLM Continuous Batching:** Iteration-level scheduling that bundles active users together on every decode step so one VRAM weight read serves all concurrent streams simultaneously.
 
-![Bare-metal concurrency SLA sweep chart showing aggregate throughput scaling from 27.2 to 520.5 tokens per second and TTFT p95 crossing the 500ms SLA threshold between C=16 and C=24 on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=2)
+![Bare-metal concurrency SLA sweep chart showing aggregate throughput scaling from 27.2 to 520.5 tokens per second and TTFT p95 crossing the 500ms SLA threshold between C=16 and C=24 on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=3)
 
 _Figure 5: Live C = 1 -> 24 sweep on 1× RTX A1000 (8 GB / 50 W) — throughput scales **19.1×** while TTFT p95 pins the 500 ms SLA knee at **C = 16**._
 
