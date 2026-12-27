@@ -51,7 +51,7 @@ That is why RHOAI 3.5 adopts the Kubernetes **Gateway API** (`Gateway` + `HTTPRo
 
 On bare metal without a cloud load balancer, a standard OpenShift `Route` simply serves as the cluster front door forwarding traffic into Envoy (we unpack the exact bare-metal ingress wiring in Section 4).
 
-![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=4)
+![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=5)
 
 _Figure 2: End-to-end hybrid MaaS architecture on bare-metal OpenShift 4.20.43 SNO — one governed `maas-default-gateway` fronted by an OpenShift `reencrypt` Route enforces Authorino, Limitador, and Inference Payload Processing (IPP) policies across both local RTX A1000 (3B) and external NVIDIA NIM (120B)._
 
@@ -240,7 +240,7 @@ Within **four seconds**, the controller reconciled the route and IPP refreshed i
 
 > **Day-2 Swap Caveat (Scope & Reasoning-Model Budgets):** Our 4-second timing measured control-plane reconciliation with zero pod restarts or client URL/credential edits (not continuous in-flight production traffic during the apply). Equally important, API compatibility does not guarantee behavioral drop-in compatibility: as we caught live in [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel), swapping a non-reasoning model for a reasoning model like `nemotron-3.5-super-vl-120b-a12b` can return `content: null` when callers send tight caps like `max_tokens=750` because internal chain-of-thought consumes the budget. Production swaps across model classes still call for canary token-budget validation before cutover.
 
-![Live terminal verification showing Secret nvidia-nim-api-key with inference.llm-d.ai/ipp-managed=true label, ExternalModel targetModel hot-swapped to nvidia/nemotron-3.5-super-vl-120b-a12b, and MaaSModelRef GovernancePaired](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png)
+![Live terminal verification showing Secret nvidia-nim-api-key with inference.llm-d.ai/ipp-managed=true label, ExternalModel targetModel hot-swapped to nvidia/nemotron-3.5-super-vl-120b-a12b, and MaaSModelRef GovernancePaired](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png?v=2)
 
 _Figure 5: Live cluster proof of both cloud-burst fixes — `Secret/nvidia-nim-api-key` carrying `inference.llm-d.ai/ipp-managed=true` (zero secret echo), `ExternalModel/nvidia-llama-33-70b` (reconciled `inference.opendatahub.io/v1alpha1` view) updated cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`, and `MaaSModelRef` reporting `GovernancePaired`._
 
@@ -258,7 +258,7 @@ A governance diagram means nothing until we try to break it. To prove our polici
 2. **Test access-control boundaries (Probes 3–4):** Attempt to call our expensive 120B cloud model using the Free key, and then send a forged invalid Bearer token — proving neither unauthorized tenants nor leaked garbage tokens can reach any backend.
 3. **Prove Gold-tier isolation and hybrid cloud burst (Probes 5–6):** Moments after the Free tenant trips HTTP 429, fire Gold-tier requests to **both** the exact same local 3B GPU and the hot-swapped 120B NVIDIA NIM cloud model — proving Free-tier throttling never spills over onto production teams.
 
-![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=2)
+![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=3)
 
 _Figure 6: Live 6-probe enforcement run — Free tier exhausts its 100 tok/1m bucket on Call #1 with 106 tokens, trips **HTTP 429** on Call #2, and gets **HTTP 403** on both the external model and a forged key. Moments later on the exact same GPU, Gold tier gets **HTTP 200** locally (106 tokens) **and** bursts cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b` (39 tokens)._
 

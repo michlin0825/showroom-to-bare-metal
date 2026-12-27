@@ -49,7 +49,7 @@ _Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving Llama-3.2-3
 
 Putting the complete request path on one page shows how both ingress planes — OpenShift AI's `data-science-gateway` for the Playground UI and the bare-metal ClusterIP llm-d Gateway for API clients — converge onto the single PCIe-passthrough RTX A1000:
 
-![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=3)
+![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=4)
 
 _Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both `data-science-gateway` (Gen AI Playground via OGXServer, TrustyAI CRD, and MCP) and the bare-metal ClusterIP llm-d Gateway path down to the PCIe DirectPath RTX A1000._
 
@@ -140,7 +140,7 @@ At `--max-model-len=20000`, the upstream flags demanded 6.8 + 2.14 + 1.0 ≈ **1
         - --chat-template=/opt/app-root/template/tool_chat_template_llama3.2_json.jinja
 ```
 
-![KV-Cache and 8 GB GPU VRAM Budget Chart contrasting the ~10.0 GiB OOM default against the 7,471 of 8,188 MiB tuned fit on an NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=3)
+![KV-Cache and 8 GB GPU VRAM Budget Chart contrasting the ~10.0 GiB OOM default against the 7,471 of 8,188 MiB tuned fit on an NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=4)
 
 _Figure 3: Exact 8 GB GPU VRAM budget breakdown in binary GiB/MiB — the upstream 20,000-token default demands ~10.0 GiB and crashes with CUDA OOM, while right-sizing to 2,048 tokens with eager execution holds total VRAM steady at **7,471 / 8,188 MiB (91.2%)** at ~27–28 output tok/s and 58°C._
 
@@ -289,13 +289,13 @@ _Figure 5: Gen AI Playground Settings -> MCP discovering `GitHub-MCP-Server` fro
 
 Checking `nvidia-smi` directly inside the NVIDIA GPU Operator driver pod validated our KV-cache VRAM ceiling and 50 W thermal envelope between prompts (steady-state idle P8 / 0% GPU-Util with the full vLLM KV pool allocated):
 
-![nvidia-smi output showing total GPU VRAM at 7,471 of 8,188 MiB with VLLM::EngineCore at 7,462 MiB and 58C on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png)
+![nvidia-smi output showing total GPU VRAM at 7,471 of 8,188 MiB with VLLM::EngineCore at 7,462 MiB and 58C on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png?v=2)
 
 _Figure 6: Live `nvidia-smi` from inside the NVIDIA GPU Operator driver pod — total GPU memory holding steady at **7,471 / 8,188 MiB (91.2%)** with `VLLM::EngineCore` at **7,462 MiB** and a cool **58°C (30% fan, 50 W cap)** under CUDA 13.2 and Driver 595.91.07._
 
 Finally, inspecting the OpenShift control plane confirmed our bare-metal ClusterIP Gateway reached **Programmed True** behind its passthrough Route while vLLM ran strictly non-root under `restricted-v2`:
 
-![OpenShift terminal showing ClusterIP Gateway Programmed True, passthrough Route, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png)
+![OpenShift terminal showing ClusterIP Gateway Programmed True, passthrough Route, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png?v=2)
 
 _Figure 7: Live verification of `openshift-ai-inference` (ClusterIP, Programmed True, passthrough Route on `inference-gateway.apps.ai.lab.local`) and zero-root `openshift.io/scc: restricted-v2` with `HF_HOME=/tmp/hf_home`._
 

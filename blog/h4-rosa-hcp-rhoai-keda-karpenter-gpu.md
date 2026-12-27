@@ -31,7 +31,7 @@ Three physical realities break standard Kubernetes autoscaling the moment LLM in
 
 Figure 1 maps the full two-layer architecture inside our private VPC. Notice the clean separation of responsibility: **KEDA and Karpenter never communicate directly.** Their sole handshake is a Pending GPU pod requesting `nvidia.com/gpu: 1` with a matching toleration:
 
-![ROSA HCP 4.22.25 Two-Layer Elastic AI and Private ECR Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/00-h4-keda-karpenter-2layer-ai-arch.png)
+![ROSA HCP 4.22.25 Two-Layer Elastic AI and Private ECR Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/00-h4-keda-karpenter-2layer-ai-arch.png?v=2)
 
 *Figure 1: Two-layer GPU elasticity on ROSA HCP 4.22.25 — Layer 1 (KEDA on the untainted m5.2xlarge base) scales vLLM pods from verified-TLS Thanos PromQL metrics, while Layer 2 (hosted Karpenter AutoNode in Red Hat's control plane) provisions On-Demand g6.xlarge/g5.xlarge nodes backed by CMK-encrypted private ECR and tuned 750 MB/s gp3 storage.*
 
@@ -180,7 +180,7 @@ autoScaling:
 
 The live terminal proof below shows KEDA mounted `openshift-service-ca-bundle` cleanly and generated both `unsafeSsl=false` Prometheus triggers pointing at `thanos-querier:9092`:
 
-![Live KEDA Controller and Verified-TLS Thanos ScaledObject Proof](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/02-h4-live-keda-scaledobject-thanos.png)
+![Live KEDA Controller and Verified-TLS Thanos ScaledObject Proof](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/02-h4-live-keda-scaledobject-thanos.png?v=2)
 
 *Figure 3: Live `oc` verification showing KEDA "Installation Succeeded" with `openshift-service-ca-bundle`, `ScaledObject/llama-3-2-3b-predictor` READY=True, and both verified-TLS (`unsafeSsl=false`) triggers against `thanos-querier:9092`.*
 
@@ -205,7 +205,7 @@ During the live burst, AWS threw a real-world capacity curveball — and proved 
 
 In the peak-burst terminal capture below, the NODECLAIM table shows all three claims side by side — the stalled g6.xlarge (Unknown) and Karpenter's automatic g5.xlarge failover (True) serving alongside our warm g6.xlarge:
 
-![Live Peak 1-to-2 GPU Burst Showing KEDA Pods and Karpenter g6-to-g5 Multi-Family Failover](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/03-h4-live-keda-gpu-scaleout-1to2.png)
+![Live Peak 1-to-2 GPU Burst Showing KEDA Pods and Karpenter g6-to-g5 Multi-Family Failover](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/03-h4-live-keda-gpu-scaleout-1to2.png?v=2)
 
 *Figure 5: Live peak burst terminal proof (pods=2, gpus=2) capturing Karpenter's real-time multi-family failover from stalled g6.xlarge (`gpu-inference-w4t4d`, Unknown) to g5.xlarge (`gpu-inference-nt6l9`, True) across us-east-1a.*
 
@@ -240,7 +240,7 @@ reason: NotReady
 
 Figure 7 illustrates both authentication paths across the exact same private SSM tunnel so platform teams can wire RHOAI External OIDC cleanly on Day 1:
 
-![External OIDC on ROSA HCP Comparing OpenShift Console Auto-Wiring vs. RHOAI 3.5 GatewayConfig](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/00b-h4-cognito-oidc-console-vs-rhoai-gateway.png)
+![External OIDC on ROSA HCP Comparing OpenShift Console Auto-Wiring vs. RHOAI 3.5 GatewayConfig](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/00b-h4-cognito-oidc-console-vs-rhoai-gateway.png?v=2)
 
 *Figure 7: Side-by-side External OIDC flow — Path A (OpenShift Console `/auth/callback`) works automatically on creation, while Path B (RHOAI 3.5 Dashboard `/oauth2/callback`) requires three explicit wiring steps before returning HTTP 200.*
 
@@ -291,7 +291,7 @@ In OpenShift's live **Observe → Metrics** view below (captured over the full 1
 
 The matching terminal proof below shows the completed canary alongside our surviving warm g6.xlarge GPU node:
 
-![Live Safe 2-to-1 Scale-In Proof Showing 54 of 54 SSE Streams Completed With Zero Drops](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/04b-h4-live-safe-scalein-sse-zero-drops.png)
+![Live Safe 2-to-1 Scale-In Proof Showing 54 of 54 SSE Streams Completed With Zero Drops](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/04b-h4-live-safe-scalein-sse-zero-drops.png?v=2)
 
 *Figure 9: Live post-scale-in terminal proof showing `h4-sse-canary` Succeeded with `STREAMS_OK=54 (0 drops)` and 1 warm g6.xlarge surviving intact under the three-part SSE drain and PDB.*
 
@@ -311,7 +311,7 @@ oc annotate isvc llama-3-2-3b -n h4-ai serving.kserve.io/stop="false" --overwrit
 
 Patching `serving.kserve.io/stop="true"` scaled `llama-3-2-3b` to 0 pods immediately and triggered Karpenter's `consolidateAfter: 60s` drain; all GPU nodes and their ephemeral 120 GiB gp3 volumes vanished in **551s (9m 11s)**:
 
-![Live Off-Hours Scale-to-Zero Showing Zero vLLM Pods and Zero GPU Nodes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/05-h4-live-keda-gpu-scalein-to-zero.png)
+![Live Off-Hours Scale-to-Zero Showing Zero vLLM Pods and Zero GPU Nodes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/05-h4-live-keda-gpu-scalein-to-zero.png?v=2)
 
 *Figure 10: Live off-hours verification after setting `serving.kserve.io/stop="true"` — STOP=true, zero vLLM pods, and `No resources found` for GPU nodes.*
 
@@ -323,7 +323,7 @@ Refreshing the Workload AWS EC2 Console (222222222222) confirms the CFO proof di
 
 Finally, patching `serving.kserve.io/stop="false"` timed every stage of a realistic 08:30 morning wake-up from scratch on a brand-new g6.xlarge (us-east-1b):
 
-![Live Timed 0-to-1 Morning Wake-Up Cold-Start Waterfall](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/05b-h4-live-cron-wakeup-coldstart-waterfall.png)
+![Live Timed 0-to-1 Morning Wake-Up Cold-Start Waterfall](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/05b-h4-live-cron-wakeup-coldstart-waterfall.png?v=2)
 
 *Figure 12: Live timed 0 → 1 wake-up waterfall — EC2 running at 13s, NVIDIA GPU Operator advertising `nvidia.com/gpu=1` and pod scheduled at 405s (6m 45s), and vLLM serving Ready=True at 797s (13m 17s).*
 

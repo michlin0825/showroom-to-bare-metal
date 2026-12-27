@@ -49,7 +49,7 @@ Enterprise RAG breaks down when document processing and live Q&A share one monol
 - **KFP v2** *(Kubeflow Pipelines / Data Science Pipelines)*: OpenShift AI's Kubernetes-native batch orchestrator that runs multi-step PDF parsing, OCR, and embedding jobs in isolated ephemeral pods.
 - **MLflow 3.14**: OpenShift AI's built-in experiment audit ledger, recording repeatable ingestion metrics and retrieval evaluations per OpenShift project.
 
-![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=4)
+![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=5)
 
 _Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI 3.5.6 — separating **Document Landing S3** (`s3://s3-a3-rag-docs`) from **KFP Artifact S3** (`s3://pipelines`) and isolating `mariadb-dspa` (`latin1` metadata) from native UTF-8 Milvus 2.5.27, which sits at the right edge as the decoupled handoff boundary into Plane 2 (Post #06)._
 
@@ -113,7 +113,7 @@ To keep our 8 vCPU node lean, `07-kfp-s3-webhook.yaml` swaps a 4+ vCPU Kafka + K
 
 For edge, SMB, and departmental clusters, this bridge is lean and easy to audit. In multi-node production, swapping single-node MinIO for HA Red Hat OpenShift Data Foundation (ODF / Ceph) or enterprise S3 — and promoting to Red Hat Streams for Apache Kafka + **Kubernetes Event-Driven Autoscaling (KEDA)** once uploads exceed 100+/sec or need multi-consumer fan-out across RAG, Data Loss Prevention (DLP), and archival — requires zero changes to the KFP v2 pipeline itself.
 
-![Live terminal proof showing kfp-s3-webhook running at 1m CPU and 30Mi RAM with a 25m CPU request, separated MinIO buckets milvus, pipelines, and s3-a3-rag-docs, and the PDF-only webhook event rule](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/10-webhook-25m-and-s3-split-cli.png)
+![Live terminal proof showing kfp-s3-webhook running at 1m CPU and 30Mi RAM with a 25m CPU request, separated MinIO buckets milvus, pipelines, and s3-a3-rag-docs, and the PDF-only webhook event rule](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/10-webhook-25m-and-s3-split-cli.png?v=2)
 
 _Figure 2: Live bare-metal footprint and S3 split proof — `kfp-s3-webhook` idling at **1m CPU / 30 MiB RAM** (25m CPU request), cleanly separated MinIO buckets (`milvus/`, `pipelines/`, `s3-a3-rag-docs/`), and the `s3:ObjectCreated:*` webhook trigger scoped strictly to `suffix=".pdf"`._
 
@@ -219,7 +219,7 @@ Anchored on our measured TSMC-density parse rate of 92 pages in 289.81 s (~0.317
 - **Docling Parsing Only (20 ephemeral 4-vCPU workers):** **7.9 hrs** at TSMC density (0.317 p/s) to **14.7 hrs** at Cathay IFRS-17 density (0.170 p/s).
 - **Full End-to-End KFP v2 DAG (Parse + CPU Granite Embed + Pod Scheduling, 20 workers):** **17.6 hrs** at TSMC density (92p / 648 s) to **21.9 hrs** at Cathay density (82p / 717 s) — still finishing within one 24-hour window on 20 ephemeral CPU workers, or dropping sharply once Granite embedding moves onto GPU nodes.
 
-![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers 3.3 to 4.9h alongside compact_md 54.6 percent chunk bloat cut and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png?v=3)
+![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers 3.3 to 4.9h alongside compact_md 54.6 percent chunk bloat cut and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png?v=4)
 
 _Figure 6: Measured **Docling parse-only** burst sizing (180,000 pages at live TSMC-density 92p / 289.81 s = ~0.317 p/s) — **1 CPU worker (4 vCPU) = 157.5 hrs (6.6 days)**, scaling horizontally to **20 ephemeral KFP v2 `ParallelFor` CPU workers (80 vCPU total burst) = 7.9 hrs parse-only** (**14.7 hrs** at Cathay density; **17.6–21.9 hrs full end-to-end DAG** including CPU embedding and pod scheduling), or **4 GPU Docling workers = 3.3–4.9 hrs parse-only (est. at 8–12× per GPU)**._
 

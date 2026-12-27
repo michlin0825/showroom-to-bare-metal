@@ -69,7 +69,7 @@ For banking and healthcare platforms, **programmable statutory logic and verifia
 
 Here is the end-to-end blueprint of the 4-layer perimeter we validated live — following a request from network isolation (1) through hard-blocking (2), precision masking (3), inference (4), output verification (5), and hash-only auditing (6):
 
-![Lab A4 Sovereign NeMo Guardrails and Taiwan PDPA Perimeter Architecture showing Row 1 Zero-Egress Boundary and Pre-Inference Input Rails G1-G6 and Row 2 Masked vLLM RTX A1000 Output and HITL Guard G7 and L4 Zero-PII Audit G8 into MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/00-a4-guardrails-architecture.png?v=5)
+![Lab A4 Sovereign NeMo Guardrails and Taiwan PDPA Perimeter Architecture showing Row 1 Zero-Egress Boundary and Pre-Inference Input Rails G1-G6 and Row 2 Masked vLLM RTX A1000 Output and HITL Guard G7 and L4 Zero-PII Audit G8 into MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/00-a4-guardrails-architecture.png?v=6)
 
 _Figure 1: The two-row sovereign perimeter validated live on our RHOAI 3.5.6 testbed (`sr-a4-pdpa-guard`, RTX A1000 8 GB) — pairing platform and LLM hops (slate) with NeMo Guardrail rails (rose) at 0 MiB extra GPU VRAM._
 
@@ -203,7 +203,7 @@ To measure what each security layer actually earns, we ran the **exact same 18 r
 3. **`nemo_deterministic`:** RHOAI 3.5.6 `NemoGuardrails` (`pdpa-deterministic`) — Tier 1 deterministic Python rails only.
 4. **`nemo_cascade`:** RHOAI 3.5.6 `NemoGuardrails` (`pdpa-cascade`) — Tier 1 rules plus programmatic Base64 decoding and selective Tier 2 AI Judge.
 
-![Lab A4 2-Panel Empirical Chart showing Panel A 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent with 0 percent masking false positives and Panel B Short-Circuit Latency 10.7-162.9 ms plus 19 to 0 Pod Log PII Leaks](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=5)
+![Lab A4 2-Panel Empirical Chart showing Panel A 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent with 0 percent masking false positives and Panel B Short-Circuit Latency 10.7-162.9 ms plus 19 to 0 Pod Log PII Leaks](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=6)
 
 _Figure 3: Live 2-panel breakdown from `lab_a4_results.json` (RHOAI 3.5.6, RTX A1000 8 GB) — **NeMo Smart Cascade** hits 100% attack recall at +39.5 ms clean p95 overhead while short-circuiting 8/18 attacks in 10.7–162.9 ms and cutting pod-log PII leaks from 19 to 0._
 
@@ -256,7 +256,7 @@ _Figure 4: Live **RHOAI 3.5.6 MLflow 3.14** experiment `lab-a4-nemo-guardrails-p
 
 While MLflow captures aggregate run hygiene for compliance reviewers, the terminal proof below walks through the exact live probe ledger — verifying G1 external egress blocks, every spotlight latency, and our G8 pod-log sweep from 19 raw PII leaks down to 0:
 
-![Real dark WSL2 terminal output showing G1 Zero-Egress PASS, 4-Way Live PDPA Scorecard 16.7 to 94.4 percent, 6 Spotlight Probes, and G8 Zero-PII Audit Proof 19 to 0 raw PII leaks with 117 SHA-256 AUDIT_EVENTs](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/04-a4-adversarial-terminal-proof.png?v=2)
+![Real dark WSL2 terminal output showing G1 Zero-Egress PASS, 4-Way Live PDPA Scorecard 16.7 to 94.4 percent, 6 Spotlight Probes, and G8 Zero-PII Audit Proof 19 to 0 raw PII leaks with 117 SHA-256 AUDIT_EVENTs](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/04-a4-adversarial-terminal-proof.png?v=3)
 
 _Figure 5: Live terminal evidence from `lab_a4_results.json` plus a live `oc logs` sweep — confirming G1 external egress blocked (`api.openai.com` and `1.1.1.1`), 100% attack recall, and **0 raw PII leaks** in both NeMo pod logs (19 -> 0) and MLflow 3.14._
 

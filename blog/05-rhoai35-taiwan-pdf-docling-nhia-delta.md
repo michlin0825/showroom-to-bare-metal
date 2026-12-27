@@ -30,7 +30,7 @@ Working from raw PDFs through live queries revealed **10 distinct enterprise hur
 
 Below, this two-plane map separates our **five ingestion-led document challenges (C1–C4 and C7, with C2's companion lookup completed in Plane 2)** from **Plane 2's retrieval and GPU physics (C5–C6 and C8–C10)** covered in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):
 
-![Two-Plane Map of All 10 Taiwan Enterprise RAG Challenges splitting Plane 1 Offline Ingestion C1-C4 and C7 in Post 05 from Plane 2 Online Retrieval and GPU Physics C5-C6 and C8-C10 in Post 06](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00-taiwan-pdf-10challenges-map.png?v=3)
+![Two-Plane Map of All 10 Taiwan Enterprise RAG Challenges splitting Plane 1 Offline Ingestion C1-C4 and C7 in Post 05 from Plane 2 Online Retrieval and GPU Physics C5-C6 and C8-C10 in Post 06](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00-taiwan-pdf-10challenges-map.png?v=4)
 
 _Figure 1: Visual map of all 10 real-world Taiwan RAG hurdles across our 293-page corpus (292 untouched public pages + 1 synthetic 0-byte CPA scan) — isolating Plane 1 ingestion challenges (**C1–C4, C7**, covered in this post) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**, benchmarked in Part 3)._
 
@@ -175,7 +175,7 @@ for cid in stats.get("supersede_clauses", []):
 
 Dropping `nhia-amend-967-v2-1160101.pdf` into S3 produced this exact live Milvus verification:
 
-![Live WSL2 terminal output showing Milvus 2.5 taiwan_sovereign_rag with nhia-sec9-1151123 having 316 ACTIVE and 2 SUPERSEDED chunks, nhia-amend-967-v2-1160101 ACTIVE 116/01/01, C7 Docling Col 0 only diff vs PyPDF soup, and C3 PyPDF 0 chars vs Docling Tesseract chi_tra recovery](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png)
+![Live WSL2 terminal output showing Milvus 2.5 taiwan_sovereign_rag with nhia-sec9-1151123 having 316 ACTIVE and 2 SUPERSEDED chunks, nhia-amend-967-v2-1160101 ACTIVE 116/01/01, C7 Docling Col 0 only diff vs PyPDF soup, and C3 PyPDF 0 chars vs Docling Tesseract chi_tra recovery](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png?v=2)
 
 _Figure 7: Live terminal proof — Milvus 2.5 (1,970 total chunks across our 293 PDF pages plus 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3) immediately flipped the 2 legacy 9.67 chunks inside the 109-page base PDF to **SUPERSEDED** while leaving 316 chunks **ACTIVE** (demonstrating the immediate supersede mechanic; production requires the `effective_date <= query_date` staging filter above), with zero 原給付規定 contamination and Tesseract 5 CPA OCR recovery (3.55% CER)._
 

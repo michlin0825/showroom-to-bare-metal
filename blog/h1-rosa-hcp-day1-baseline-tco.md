@@ -43,7 +43,7 @@ Under ROSA Classic, every cluster runs its entire brain inside the customer's AW
 
 **ROSA HCP** uses **HyperShift** (OpenShift's hosted control plane architecture) to decouple the control plane cleanly:
 
-![ROSA Classic vs. ROSA HCP Day-1 Baseline Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/00-h1-rosa-hcp-baseline-arch.png?v=2)
+![ROSA Classic vs. ROSA HCP Day-1 Baseline Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/00-h1-rosa-hcp-baseline-arch.png?v=3)
 
 *Figure 1: ROSA Classic's 5–6 mandatory customer-account non-app VMs contrasted against our live ROSA HCP 4.22.25 baseline (0 master VMs, 0 infra VMs, 2 Multi-AZ workers).*
 
@@ -86,7 +86,7 @@ When CFOs and VP Infrastructure leaders evaluate AWS Kubernetes, comparing $0.10
 2. **Compute Management Fees & Support Plan Ownership:** Amazon EKS Auto Mode adds a per-instance compute management fee for automated node provisioning and patching, and AWS Support plans (such as tiered AWS Enterprise Support) are billed separately. ROSA bundles **Red Hat Premium Support** directly inside the OpenShift service fee, while underlying EC2 instances in a ROSA account remain subject to AWS Support if the account carries that plan.
 3. **Integrated Platform vs. DIY CNCF Assembly:** EKS Auto Mode genuinely simplifies node operations and core Kubernetes add-ons, yet enterprises still assemble, secure, upgrade, and operate their own Internal Developer Platform (GitOps, enterprise registry, integrated monitoring and alerting, SCC-equivalent admission guardrails, and hybrid parity with on-premises clusters). ROSA HCP ships that integrated platform out of the box using the exact same OpenShift operating model teams run on bare metal.
 
-![AWS Kubernetes Decision Framework: EKS Auto Mode vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png?v=3)
+![AWS Kubernetes Decision Framework: EKS Auto Mode vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png?v=4)
 
 *Figure 2: Structural AWS Kubernetes decision framework separating verified public control-plane, lifecycle, and non-app node mechanics (Panel A) from the five contract- and team-dependent cost dimensions to model directly with your AWS and Red Hat account teams (Panel B).*
 
@@ -229,7 +229,7 @@ A common marketing shortcut is quoting only the moment OCM flips `state=ready`, 
 
 Inspecting Kubernetes nodes and operators directly confirmed zero master or infra VMs and all 22 cluster operators converged cleanly:
 
-![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png?v=2)
+![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png?v=3)
 
 *Figure 4: Live `oc get nodes` and `rosa list machinepools` confirming two m5.xlarge worker pools (`workers-0` in us-east-1a, `workers-1` in us-east-1b), zero master or infra nodes, and 22/22 ClusterOperators available.*
 

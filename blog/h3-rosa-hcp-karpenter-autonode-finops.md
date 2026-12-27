@@ -32,7 +32,7 @@ Starting in **OpenShift 4.22.0** — requiring `rosa` CLI 1.2.61 or later per [R
 
 Figure 1 maps how the Hosted Control Plane orchestrates three strictly isolated compute lanes inside our private VPC without cross-lane scheduling collisions:
 
-![ROSA HCP 4.22.25 Dual-Lane Compute Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/00-h3-karpenter-lanes-hcp-arch.png?v=2)
+![ROSA HCP 4.22.25 Dual-Lane Compute Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/00-h3-karpenter-lanes-hcp-arch.png?v=3)
 
 *Figure 1: Three-lane compute architecture on ROSA HCP 4.22.25 — Red Hat's Hosted Control Plane runs both Cluster Autoscaler and Karpenter AutoNode with zero worker overhead, cleanly separating Lane 0 (untainted platform base), Lane 1 (fixed m5.xlarge CAPI MachineDeployments), and Lane 2 (right-sized Karpenter Spot/On-Demand instances).*
 
@@ -104,7 +104,7 @@ Watching the live second-by-second telemetry log (`h3-burst.log`) makes that div
 
 In the peak-burst terminal capture below, verify the two heterogeneous Spot NodeClaims (m6i.2xlarge in us-east-1a and m5.2xlarge in us-east-1b) running cleanly alongside the five fixed steady nodes and two untainted platform baseline nodes:
 
-![Live Peak 50-Pod Burst Showing Karpenter Spot NodeClaims Alongside Fixed Steady Nodes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/02-h3-live-karpenter-burst-nodeclaims.png)
+![Live Peak 50-Pod Burst Showing Karpenter Spot NodeClaims Alongside Fixed Steady Nodes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/02-h3-live-karpenter-burst-nodeclaims.png?v=2)
 
 *Figure 3: Live `oc get nodeclaims` and node summary at peak 50+50 pod burst — Karpenter AutoNode right-sized into m6i.2xlarge (us-east-1a) and m5.2xlarge (us-east-1b) Spot nodes, while Cluster Autoscaler launched 5 fixed m5.xlarge nodes across both zones.*
 
@@ -123,7 +123,7 @@ Fast scale-out solves only half the FinOps equation; retiring underutilized node
 
 In the aligned CSV telemetry below, confirm every phase across both autoscalers end-to-end:
 
-![Live Aligned Telemetry Table Across Burst, PDB Consolidation, and Drain to Zero](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03b-h3-live-karpenter-pdb-consolidation-50to10to0.png)
+![Live Aligned Telemetry Table Across Burst, PDB Consolidation, and Drain to Zero](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03b-h3-live-karpenter-pdb-consolidation-50to10to0.png?v=2)
 
 *Figure 5: Live telemetry summary from `h3-burst-latency.csv` verifying 453s (5 On-Demand nodes) vs. 210s (2 Spot nodes), 138s PDB-safe shrink (50 → 10 on 1 Spot node), and 144s full reclamation (10 → 0).*
 
@@ -219,7 +219,7 @@ spec:
 
 During the peak 50+50 burst, our programmatic pod-to-node audit verified **0 cross-lane leaks** in either direction alongside `burst-spot-class` (Ready=True) and the exact `karpenter.sh/discovery=rosa-h3` tags on both private subnets and the worker Security Group:
 
-![Live Dual-Lane Isolation Verification, OpenshiftEC2NodeClass Status, and Discovery Tags](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03-h3-live-dual-lane-isolation-and-tags.png)
+![Live Dual-Lane Isolation Verification, OpenshiftEC2NodeClass Status, and Discovery Tags](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03-h3-live-dual-lane-isolation-and-tags.png?v=2)
 
 *Figure 6: Live dual-lane isolation audit confirming zero cross-lane leaks across all 100 burst pods, custom `burst-spot-class` (4.22.25, Ready=True) vs. `default` (False), and explicit `karpenter.sh/discovery=rosa-h3` tags on both private subnets and the worker Security Group.*
 

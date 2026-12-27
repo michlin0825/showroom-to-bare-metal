@@ -41,7 +41,7 @@ Conceptually, enterprise LLM evaluation splits cleanly into two roles. One servi
 
 In RHOAI 3.5.6, Red Hat graduated **EvalHub** to GA (`trustyai.opendatahub.io/v1`) and embedded **MLflow 3.14.0** directly inside the OpenShift AI Dashboard:
 
-![EvalHub v1, Two-CA OpenShift TLS Trust, MaaS Gateway, and MLflow 3.14.0 Evaluation Architecture on Bare-Metal RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png)
+![EvalHub v1, Two-CA OpenShift TLS Trust, MaaS Gateway, and MLflow 3.14.0 Evaluation Architecture on Bare-Metal RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=2)
 
 _Figure 1: End-to-end EvalHub v1 and MLflow 3.14.0 evaluation pipeline on bare-metal OpenShift AI 3.5.6 — tracing the OpenShift Two-CA TLS split (`service-ca.crt` vs. `cm/default-ingress-cert` packed into `Secret/model-auth`) across local 3B and external 120B targets._
 
@@ -120,7 +120,7 @@ Notice one subtle schema quirk in the working job payload below: the `EvalHub` C
 
 With both traps resolved, we verified the live control plane, the `/mlflow` URI, and the `model-auth` Secret byte counts directly from the cluster:
 
-![Live terminal verification showing EvalHub CR Ready True with all 4 providers active, MLFLOW_TRACKING_URI with /mlflow prefix, and Secret model-auth containing api-key and ca_cert](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/08-evalhub-job-and-twoca-cli.png)
+![Live terminal verification showing EvalHub CR Ready True with all 4 providers active, MLFLOW_TRACKING_URI with /mlflow prefix, and Secret model-auth containing api-key and ca_cert](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/08-evalhub-job-and-twoca-cli.png?v=2)
 
 _Figure 2: Live bare-metal verification — GA `EvalHub` CR reporting PHASE Ready with all four providers active (`lm-evaluation-harness`, `garak`, `guidellm`, `lighteval`), `MLFLOW_TRACKING_URI` preserving its `/mlflow` subpath, and `Secret/model-auth` carrying both `api-key` (67 B) and the external Ingress CA `ca_cert` (2,348 B) with zero secret echo._
 
@@ -156,7 +156,7 @@ Before a single valid score printed, two real-world evaluation traps nearly dera
 
 For our non-PRC frontier challenger, we routed our Gold-tier MaaS alias (`nvidia-llama-33-70b`) transparently to **NVIDIA NIM**'s *(NVIDIA Inference Microservices)* US/NVIDIA Mixture-of-Experts flagship — `nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total / 12B active, **40× larger**) — across the same **illustrative 10-question smoke split (N = 10)**:
 
-![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=2)
+![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=3)
 
 _Figure 4: Live `eval-tmmluplus-csv.py` illustrative N = 10 smoke probe on Taiwan **TMMLU+ (`administrative_law_test.csv`, zh-TW)** — **Cloud 120B** scores **7/10 (70%)** vs. **Local 3B** at **4/10 (40%)** (not statistically powered at N = 10), yet even 120B still misses 3/10 hyper-local statutory and municipal law questions (Q05, Q06, Q10)._
 
