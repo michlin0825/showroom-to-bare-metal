@@ -1,0 +1,172 @@
+# Lab A5 — PostgreSQL 16 (EvalHub DB), MLflow 3.14 (GA), & RTX A1000 8 GB HardwareProfile
+# CRITICAL ORDERING (RHOAIENG-66068): Apply and verify MLflow Ready BEFORE 03-evalhub.yaml
+# so MLflow multi-tenant workspaces_enabled=true is active when EvalHub initializes.
+# NOTE: Postgres credentials below are throwaway lab-internal values only.
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-creds
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+stringData:
+  POSTGRES_USER: evalhub
+  POSTGRES_PASSWORD: evalhub-lab-internal
+  POSTGRES_DB: evalhub
+  POSTGRESQL_ADMIN_PASSWORD: evalhub-lab-internal
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          env:
+            - name: POSTGRESQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRES_USER
+            - name: POSTGRESQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRESQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRES_DB
+            - name: POSTGRESQL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRESQL_ADMIN_PASSWORD
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql/data
+          resources:
+            requests:
+              cpu: 25m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["/usr/libexec/check-container"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: evalhub-db-url
+  namespace: redhat-ods-applications
+type: Opaque
+stringData:
+  db-url: "postgresql://evalhub:evalhub-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/evalhub"
+---
+# RHOAI 3.5.6 MLflow 3.14 CR (SQLite SQL backend supports full MLflow 3 Span Tracing)
+apiVersion: mlflow.opendatahub.io/v1
+kind: MLflow
+metadata:
+  name: mlflow
+spec:
+  artifactsDestination: file:///mlflow/artifacts
+  backendStoreUri: sqlite:////mlflow/mlflow.db
+  replicas: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  serveArtifacts: true
+  serviceAccountName: mlflow-sa
+  storage:
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 10Gi
+  workers: 1
+---
+apiVersion: infrastructure.opendatahub.io/v1
+kind: HardwareProfile
+metadata:
+  name: nvidia-rtx-a1000-8gb
+  namespace: redhat-ods-applications
+  annotations:
+    opendatahub.io/display-name: "NVIDIA RTX A1000 8GB"
+    opendatahub.io/description: "Bare-metal MS-01 RTX A1000 8GB (50m CPU req for 8 vCPU SNO)"
+spec:
+  identifiers:
+    - displayName: CPU
+      identifier: cpu
+      minCount: "50m"
+      maxCount: 4
+      defaultCount: "50m"
+      resourceType: CPU
+    - displayName: Memory
+      identifier: memory
+      minCount: 2Gi
+      maxCount: 8Gi
+      defaultCount: 4Gi
+      resourceType: Memory
+    - displayName: NVIDIA GPU
+      identifier: nvidia.com/gpu
+      minCount: 1
+      maxCount: 1
+      defaultCount: 1
+      resourceType: Accelerator

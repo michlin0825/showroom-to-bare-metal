@@ -1,0 +1,49 @@
+# Lab A2 (redhat-ai-inference) — Lean 8 vCPU DataScienceCluster (RHOAI 3.5.6)
+# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.6:
+#   - aigateway.modelsAsAService: Managed (replaces deprecated kserve.modelsAsService)
+#   - trustyai.mcpGuardrailsMode: false (required so EvalHub service can be enabled)
+#   - mlflowoperator: Managed (EvalHub experiment tracking backend)
+#   - All unused heavy components (workbenches, ogx, ray, feast, pipelines, trainer) Removed
+---
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+spec:
+  components:
+    aigateway:
+      managementState: Managed
+      modelsAsAService:
+        managementState: Managed
+    aipipelines:
+      managementState: Removed
+    dashboard:
+      managementState: Managed
+    feastoperator:
+      managementState: Removed
+    kserve:
+      managementState: Managed
+      rawDeploymentServiceConfig: Headed
+    kueue:
+      managementState: Removed
+    llamastackoperator:
+      managementState: Removed
+    mlflowoperator:
+      managementState: Managed
+    modelregistry:
+      managementState: Removed
+    ogx:
+      managementState: Removed
+    ray:
+      managementState: Removed
+    sparkoperator:
+      managementState: Removed
+    trainer:
+      managementState: Removed
+    trainingoperator:
+      managementState: Removed
+    trustyai:
+      managementState: Managed
+      mcpGuardrailsMode: false
+    workbenches:
+      managementState: Removed

@@ -1,0 +1,47 @@
+# Lab A5 (Production AgentOps & MLflow 3.14 Tracing) — Lean 8 vCPU DataScienceCluster
+# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.6:
+#   - dashboard, kserve, trustyai (EvalHub GA), mlflowoperator (MLflow 3.14 GA) = Managed
+#   - All 13 unused components (including TP mcplifecycleoperator & ogx) Removed
+#     to stay safely under 7500m allocatable CPU on 8 vCPU bare-metal SNO.
+---
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+spec:
+  components:
+    aigateway:
+      managementState: Removed
+    aipipelines:
+      managementState: Removed
+    dashboard:
+      managementState: Managed
+    feastoperator:
+      managementState: Removed
+    kserve:
+      managementState: Managed
+      rawDeploymentServiceConfig: Headed
+    kueue:
+      managementState: Removed
+    llamastackoperator:
+      managementState: Removed
+    mcplifecycleoperator:
+      managementState: Removed
+    mlflowoperator:
+      managementState: Managed
+    modelregistry:
+      managementState: Removed
+    ogx:
+      managementState: Removed
+    ray:
+      managementState: Removed
+    sparkoperator:
+      managementState: Removed
+    trainer:
+      managementState: Removed
+    trainingoperator:
+      managementState: Removed
+    trustyai:
+      managementState: Managed
+    workbenches:
+      managementState: Removed

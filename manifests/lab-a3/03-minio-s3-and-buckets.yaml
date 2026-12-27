@@ -1,0 +1,199 @@
+# Lab A3 — MinIO S3 Object Store + Native Webhook Eventing to KFP v2 Trigger
+# Adapted from upstream lb1768-intelligent-apps-rag-automation/platform/minio/
+# Uses quay.io/rhpds/minio:RELEASE.2025-09-07T16-13-09Z (restricted-v2 SCC safe, includes mc)
+# NOTE: Throwaway lab-internal MinIO credentials only (never use in production).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: minio
+  labels:
+    showroom.lab.local/id: a3
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: minio-root-user
+  namespace: minio
+type: Opaque
+stringData:
+  MINIO_ROOT_USER: minio
+  MINIO_ROOT_PASSWORD: minio123
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minio
+  namespace: minio
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: minio
+  labels:
+    app: minio
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+        - name: minio
+          image: quay.io/rhpds/minio:RELEASE.2025-09-07T16-13-09Z
+          args:
+            - server
+            - /data
+            - --address
+            - :9000
+            - --console-address
+            - :9090
+          env:
+            - name: MINIO_API_SECURE
+              value: "off"
+            - name: MINIO_NOTIFY_WEBHOOK_ENABLE_RAG
+              value: "on"
+            - name: MINIO_NOTIFY_WEBHOOK_ENDPOINT_RAG
+              value: "http://kfp-s3-webhook.sr-a3-rag-zhtw.svc.cluster.local:8080/webhook"
+            - name: MINIO_NOTIFY_WEBHOOK_QUEUE_DIR_RAG
+              value: "/tmp/webhooks"
+            - name: MINIO_NOTIFY_WEBHOOK_QUEUE_LIMIT_RAG
+              value: "1000"
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minio-root-user
+                  key: MINIO_ROOT_USER
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minio-root-user
+                  key: MINIO_ROOT_PASSWORD
+          ports:
+            - name: api
+              containerPort: 9000
+            - name: console
+              containerPort: 9090
+          resources:
+            requests:
+              cpu: 25m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minio
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: minio
+spec:
+  selector:
+    app: minio
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+    - name: console
+      port: 9090
+      targetPort: 9090
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: minio-console
+  namespace: minio
+spec:
+  to:
+    kind: Service
+    name: minio
+  port:
+    targetPort: console
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: minio-api
+  namespace: minio
+spec:
+  to:
+    kind: Service
+    name: minio
+  port:
+    targetPort: api
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init-buckets
+  namespace: minio
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: quay.io/rhpds/minio:RELEASE.2025-09-07T16-13-09Z
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+          env:
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-root-user
+                  key: MINIO_ROOT_USER
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-root-user
+                  key: MINIO_ROOT_PASSWORD
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              MC="mc --config-dir /tmp/.mc"
+              until $MC alias set local http://minio.minio.svc.cluster.local:9000 \
+                "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"; do
+                echo "Waiting for MinIO..."; sleep 5
+              done
+              $MC mb local/pipelines --ignore-existing
+              $MC mb local/s3-a3-rag-docs --ignore-existing
+              $MC mb local/milvus --ignore-existing
+              ARN="arn:minio:sqs::RAG:webhook"
+              $MC event add local/s3-a3-rag-docs "$ARN" --event put --suffix .pdf --ignore-existing
+              $MC ls local/
+              $MC event list local/s3-a3-rag-docs

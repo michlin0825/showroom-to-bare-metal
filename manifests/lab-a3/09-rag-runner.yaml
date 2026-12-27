@@ -1,0 +1,66 @@
+# Lab A3 — Lightweight In-Cluster RAG Runner / Benchmark Pod (25m CPU, restricted-v2 SCC)
+# Uses our pre-built 100% Non-PRC rag-worker:latest image inside sr-a3-rag-zhtw
+# Bound to kfp-s3-webhook SA (already authorized for DSPA KFP v2 + MLflow)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-runner
+  namespace: sr-a3-rag-zhtw
+  labels:
+    app: rag-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rag-runner
+  template:
+    metadata:
+      labels:
+        app: rag-runner
+    spec:
+      serviceAccountName: kfp-s3-webhook
+      containers:
+        - name: runner
+          image: image-registry.openshift-image-registry.svc:5000/sr-a3-rag-zhtw/rag-worker:latest
+          command: ["sleep", "infinity"]
+          env:
+            - name: S3_ENDPOINT
+              value: "http://minio.minio.svc.cluster.local:9000"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-conn
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-s3-conn
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: MILVUS_URI
+              value: "http://milvus.sr-a3-rag-zhtw.svc.cluster.local:19530"
+            - name: VLLM_URL
+              value: "http://llama-32-3b-instruct-predictor.sr-a3-rag-zhtw.svc.cluster.local/v1"
+            - name: KFP_ENDPOINT
+              value: "https://ds-pipeline-dspa.sr-a3-rag-zhtw.svc.cluster.local:8443"
+            - name: MLFLOW_TRACKING_URI
+              value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
+            - name: MLFLOW_WORKSPACE
+              value: "sr-a3-rag-zhtw"
+            - name: REQUESTS_CA_BUNDLE
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
+            - name: SSL_CERT_FILE
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 512Mi
+            limits:
+              cpu: "4"
+              memory: 8Gi
+          volumeMounts:
+            - name: work
+              mountPath: /tmp/work
+      volumes:
+        - name: work
+          emptyDir: {}

@@ -1,0 +1,63 @@
+# Lab A3 — Sovereign Non-PRC RAG Worker Image (OpenShift Internal BuildConfig)
+# Builds once into image-registry.openshift-image-registry.svc:5000/sr-a3-rag-zhtw/rag-worker:latest
+# 100% Non-PRC + Commercial-Safe Core Stack (MIT / Apache 2.0; pymupdf optional offline crop helper):
+#   - Fedora 40 (RHEL-family, Python 3.12) + Tesseract 5 (chi_tra + eng)
+#   - CPU-only PyTorch (keeps image lean ~2 GB; leaves 100% of 8 GB RTX A1000 for vLLM!)
+#   - IBM Docling 2.x (TableFormer + HybridChunker + TesseractOcrOptions)
+#   - Pre-cached IBM Granite Multilingual Embedder + mMARCO Cross-Encoder Reranker
+#   - pymilvus (Milvus 2.5 native ICU BM25 + RRF), pypdf, pymupdf, mlflow, boto3, kfp
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: rag-worker
+  namespace: sr-a3-rag-zhtw
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: rag-worker
+  namespace: sr-a3-rag-zhtw
+spec:
+  output:
+    to:
+      kind: ImageStreamTag
+      name: rag-worker:latest
+  resources:
+    requests:
+      cpu: 200m
+      memory: 2Gi
+    limits:
+      cpu: "4"
+      memory: 8Gi
+  source:
+    type: Dockerfile
+    dockerfile: |
+      FROM registry.fedoraproject.org/fedora:40
+      ENV PYTHONDONTWRITEBYTECODE=1 \
+          PYTHONUNBUFFERED=1 \
+          PIP_NO_CACHE_DIR=1 \
+          HF_HOME=/opt/app-root/hf_cache \
+          DOCLING_ARTIFACTS_PATH=/opt/app-root/docling_cache \
+          TESSDATA_PREFIX=/usr/share/tesseract/tessdata \
+          HOME=/tmp
+      RUN dnf install -y --setopt=install_weak_deps=False \
+            python3 python3-pip tesseract tesseract-langpack-chi_tra \
+            tesseract-langpack-eng mesa-libGL glib2 poppler-utils ca-certificates \
+          && dnf clean all
+      RUN pip3 install --upgrade pip \
+          && pip3 install --index-url https://download.pytorch.org/whl/cpu torch torchvision \
+          && pip3 install \
+            "docling>=2.20.0" "pypdf>=5.0.0" "pymupdf>=1.24.0" \
+            "pymilvus>=2.5.0" "sentence-transformers>=3.3.0" \
+            "boto3>=1.35.0" "mlflow>=2.17.0" "kfp>=2.10.0" \
+            "pandas>=2.2.0" "requests>=2.32.0" "beautifulsoup4>=4.12.0"
+      RUN mkdir -p /opt/app-root/hf_cache /opt/app-root/docling_cache /opt/app-root/work \
+          && python3 -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('ibm-granite/granite-embedding-278m-multilingual'); CrossEncoder('cross-encoder/mmarco-mMiniLMv2-L12-H384-v1')" \
+          && docling-tools models download layout tableformer --output-dir /opt/app-root/docling_cache \
+          && chmod -R g+rwX /opt/app-root
+      WORKDIR /opt/app-root/work
+      USER 1001
+  strategy:
+    type: Docker
+    dockerStrategy: {}

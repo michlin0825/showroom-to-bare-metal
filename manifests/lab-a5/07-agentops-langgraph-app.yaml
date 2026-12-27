@@ -1,0 +1,82 @@
+# Lab A5 — LangGraph + MLflow 3.14 Tracing Agent Runner (restricted-v2 SCC, 50m CPU, 0 MiB GPU)
+# Uses OpenShift ServiceAccount bound token + service-ca.crt + X-MLFLOW-WORKSPACE=sr-a5-mlflow-agents
+# (zero static passwords, enforced by MLflow SelfSubjectAccessReview against Kubernetes RBAC).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agentops-sa
+  namespace: sr-a5-mlflow-agents
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agentops-mlflow-edit
+  namespace: sr-a5-mlflow-agents
+subjects:
+  - kind: ServiceAccount
+    name: agentops-sa
+    namespace: sr-a5-mlflow-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentops-langgraph
+  namespace: sr-a5-mlflow-agents
+  labels:
+    app: agentops-langgraph
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agentops-langgraph
+  template:
+    metadata:
+      labels:
+        app: agentops-langgraph
+    spec:
+      serviceAccountName: agentops-sa
+      containers:
+        - name: agent
+          image: image-registry.openshift-image-registry.svc:5000/sr-a5-builds/agentops-worker:latest
+          imagePullPolicy: Always
+          command: ["sleep", "infinity"]
+          env:
+            - name: VLLM_BASE_URL
+              value: "http://llama-32-3b-instruct-predictor.sr-a5-mlflow-agents.svc.cluster.local/v1"
+            - name: VLLM_MODEL
+              value: "llama-32-3b-instruct"
+            - name: MCP_URL
+              value: "http://mcp-enterprise-tools.sr-a5-mlflow-agents.svc.cluster.local:8080/mcp"
+            - name: MLFLOW_TRACKING_URI
+              value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
+            - name: MLFLOW_WORKSPACE
+              value: "sr-a5-mlflow-agents"
+            - name: SSL_CERT_FILE
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
+            - name: REQUESTS_CA_BUNDLE
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: work
+              mountPath: /tmp/work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: work
+          emptyDir: {}

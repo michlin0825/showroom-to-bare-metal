@@ -1,0 +1,113 @@
+# Lab A4 — Sovereign Project (sr-a4-pdpa-guard) + Llama-3.2-3B-Instruct on RTX A1000 8 GB
+# Same 100% Non-PRC Red Hat OCI ModelCar as Labs A1–A3 (zero extra GPU VRAM for Guardrails!)
+# Verified against live RHOAI 3.5.6 v0.24.0 vllm-cuda-rhel9 digest & 8 GB VRAM KV math.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sr-a4-pdpa-guard
+  labels:
+    opendatahub.io/dashboard: "true"
+    showroom.lab.local/id: "a4"
+  annotations:
+    openshift.io/display-name: "Lab A4 - Sovereign NeMo Guardrails (Taiwan PDPA)"
+---
+apiVersion: serving.kserve.io/v1alpha1
+kind: ServingRuntime
+metadata:
+  name: llama-32-3b-instruct
+  namespace: sr-a4-pdpa-guard
+  labels:
+    opendatahub.io/dashboard: "true"
+  annotations:
+    opendatahub.io/apiProtocol: REST
+    opendatahub.io/recommended-accelerators: '["nvidia.com/gpu"]'
+    opendatahub.io/runtime-version: v0.24.0
+    opendatahub.io/serving-runtime-scope: global
+    opendatahub.io/template-display-name: vLLM NVIDIA GPU ServingRuntime for KServe
+    opendatahub.io/template-name: vllm-cuda-runtime-template
+    openshift.io/display-name: vLLM NVIDIA GPU ServingRuntime for KServe
+spec:
+  annotations:
+    prometheus.io/path: /metrics
+    prometheus.io/port: "8080"
+  containers:
+    - name: kserve-container
+      image: registry.redhat.io/rhaii/vllm-cuda-rhel9@sha256:b75cab2631623dc37534b4255bf3af1d35e9b5c2dfddb7cbf5ef254d00e66d37
+      command:
+        - python
+        - -m
+        - vllm.entrypoints.openai.api_server
+      args:
+        - --port=8080
+        - --model=/mnt/models
+        - --served-model-name={{.Name}}
+      env:
+        - name: HF_HOME
+          value: /tmp/hf_home
+      ports:
+        - containerPort: 8080
+          protocol: TCP
+  multiModel: false
+  supportedModelFormats:
+    - autoSelect: true
+      name: vLLM
+---
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: llama-32-3b-instruct
+  namespace: sr-a4-pdpa-guard
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/genai-asset: "true"
+  annotations:
+    serving.kserve.io/stop: "false"
+    security.opendatahub.io/enable-auth: "false"
+    openshift.io/description: "Llama-3.2-3B-Instruct (8 GB RTX A1000 + Prefix Caching)"
+    openshift.io/display-name: llama-32-3b-instruct
+    serving.kserve.io/deploymentMode: RawDeployment
+    opendatahub.io/hardware-profile-namespace: redhat-ods-applications
+    opendatahub.io/hardware-profile-name: nvidia-rtx-a1000-8gb
+    opendatahub.io/model-type: generative
+spec:
+  predictor:
+    automountServiceAccountToken: false
+    minReplicas: 1
+    maxReplicas: 1
+    model:
+      modelFormat:
+        name: vLLM
+      name: ""
+      runtime: llama-32-3b-instruct
+      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+      args:
+        - --dtype=half
+        - --max-model-len=2048
+        - --gpu-memory-utilization=0.88
+        - --enforce-eager
+        - --enable-prefix-caching
+      resources:
+        requests:
+          cpu: 50m
+          memory: 4Gi
+          nvidia.com/gpu: "1"
+        limits:
+          cpu: "4"
+          memory: 8Gi
+          nvidia.com/gpu: "1"
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: llama-32-3b-vllm
+  namespace: sr-a4-pdpa-guard
+spec:
+  to:
+    kind: Service
+    name: llama-32-3b-instruct-predictor
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

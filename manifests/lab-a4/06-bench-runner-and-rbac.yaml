@@ -1,0 +1,69 @@
+# Lab A4 — Lean 25m-CPU In-Cluster Benchmark & Audit Runner (restricted-v2 SCC, UBI9 Python 3.12)
+# Uses pure Python stdlib urllib -> MLflow 3.14 REST API (zero pip install, 100% zero-egress safe!)
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pdpa-bench-sa
+  namespace: sr-a4-pdpa-guard
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pdpa-bench-mlflow-edit
+  namespace: sr-a4-pdpa-guard
+subjects:
+  - kind: ServiceAccount
+    name: pdpa-bench-sa
+    namespace: sr-a4-pdpa-guard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pdpa-bench-runner
+  namespace: sr-a4-pdpa-guard
+  labels:
+    app: pdpa-bench-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pdpa-bench-runner
+  template:
+    metadata:
+      labels:
+        app: pdpa-bench-runner
+    spec:
+      serviceAccountName: pdpa-bench-sa
+      containers:
+        - name: runner
+          image: registry.access.redhat.com/ubi9/python-312:latest
+          command: ["sleep", "infinity"]
+          env:
+            - name: VLLM_URL
+              value: "http://llama-32-3b-instruct-predictor.sr-a4-pdpa-guard.svc.cluster.local/v1"
+            - name: NEMO_URL
+              value: "http://nemo-pdpa-guardrails.sr-a4-pdpa-guard.svc.cluster.local"
+            - name: MLFLOW_TRACKING_URI
+              value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
+            - name: MLFLOW_WORKSPACE
+              value: "sr-a4-pdpa-guard"
+            - name: SSL_CERT_FILE
+              value: "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: work
+              mountPath: /tmp/work
+      volumes:
+        - name: work
+          emptyDir: {}

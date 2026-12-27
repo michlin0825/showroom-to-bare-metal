@@ -1,0 +1,46 @@
+# Lab A4 (Sovereign NeMo Guardrails & Taiwan PDPA) — Lean 8 vCPU DataScienceCluster (RHOAI 3.5.6)
+# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.6:
+#   - dashboard, kserve, trustyai (NemoGuardrails CR), mlflowoperator (MLflow 3.14) = Managed
+#   - All 13 unused components Removed to stay safely under 7500m (8 vCPU ESXi Free ceiling)
+---
+apiVersion: datasciencecluster.opendatahub.io/v2
+kind: DataScienceCluster
+metadata:
+  name: default-dsc
+spec:
+  components:
+    aigateway:
+      managementState: Removed
+    aipipelines:
+      managementState: Removed
+    dashboard:
+      managementState: Managed
+    feastoperator:
+      managementState: Removed
+    kserve:
+      managementState: Managed
+      rawDeploymentServiceConfig: Headed
+    kueue:
+      managementState: Removed
+    llamastackoperator:
+      managementState: Removed
+    mcplifecycleoperator:
+      managementState: Removed
+    mlflowoperator:
+      managementState: Managed
+    modelregistry:
+      managementState: Removed
+    ogx:
+      managementState: Removed
+    ray:
+      managementState: Removed
+    sparkoperator:
+      managementState: Removed
+    trainer:
+      managementState: Removed
+    trainingoperator:
+      managementState: Removed
+    trustyai:
+      managementState: Managed
+    workbenches:
+      managementState: Removed

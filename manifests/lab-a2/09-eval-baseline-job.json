@@ -1,0 +1,24 @@
+{
+  "name": "llama32-3b-baseline-maas",
+  "description": "Baseline English reasoning & hallucination eval on bare-metal RTX A1000 via governed MaaS Gateway",
+  "experiment": {
+    "name": "lab-a2-llama32-3b-evals"
+  },
+  "model": {
+    "url": "https://maas.apps.ai.lab.local/v1",
+    "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
+    "auth": {
+      "secret_ref": "model-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "arc_easy",
+      "provider_id": "lm_evaluation_harness",
+      "parameters": {
+        "num_examples": 10,
+        "tokenizer": "unsloth/Llama-3.2-3B-Instruct"
+      }
+    }
+  ]
+}
