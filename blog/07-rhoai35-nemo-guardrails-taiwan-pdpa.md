@@ -69,9 +69,9 @@ For banking and healthcare platforms, **programmable statutory logic and verifia
 
 Here is the end-to-end blueprint of the 4-layer perimeter we validated live — following a request from network isolation (1) through hard-blocking (2), precision masking (3), inference (4), output verification (5), and hash-only auditing (6):
 
-![Lab A4 Sovereign NeMo Guardrails and Taiwan PDPA Perimeter Architecture showing L1 Zero-Egress NetworkPolicy, Red Input Hard-Block G2-G4 with Tier 1 7-28 ms at 0 tokens and Tier 2 163 ms, Orange Precision Mask G5-G6, vLLM RTX A1000 8 GB with 0 MiB extra GPU, Green Output and HITL Guard G7, and Purple L4 Zero-PII Audit G8 into MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/00-a4-guardrails-architecture.png?v=4)
+![Lab A4 Sovereign NeMo Guardrails and Taiwan PDPA Perimeter Architecture showing Row 1 Zero-Egress Boundary and Pre-Inference Input Rails G1-G6 and Row 2 Masked vLLM RTX A1000 Output and HITL Guard G7 and L4 Zero-PII Audit G8 into MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/00-a4-guardrails-architecture.png?v=5)
 
-_Figure 1: The 4-layer sovereign perimeter validated live on our RHOAI 3.5.6 bare-metal testbed (`sr-a4-pdpa-guard`, RTX A1000 8 GB / 50 W) — separating **Hard-Block** (red), **Mask & Allow** (orange, 0% SKU false positives), **Output Liability & Human-in-the-Loop (HITL)** (green), and **Zero-PII Audit** (purple into MLflow 3.14), all with **0 MiB extra GPU VRAM**._
+_Figure 1: The two-row sovereign perimeter validated live on our RHOAI 3.5.6 testbed (`sr-a4-pdpa-guard`, RTX A1000 8 GB) — pairing platform and LLM hops (slate) with NeMo Guardrail rails (rose) at 0 MiB extra GPU VRAM._
 
 > **Key Takeaway:** In our RHOAI 3.5 build, we moved past deprecated FMS, kept **TrustyAI** as the active operator, and standardized on programmable `NemoGuardrails` wherever local statutory formulas and verifiable log boundaries mattered.
 
@@ -203,9 +203,9 @@ To measure what each security layer actually earns, we ran the **exact same 18 r
 3. **`nemo_deterministic`:** RHOAI 3.5.6 `NemoGuardrails` (`pdpa-deterministic`) — Tier 1 deterministic Python rails only.
 4. **`nemo_cascade`:** RHOAI 3.5.6 `NemoGuardrails` (`pdpa-cascade`) — Tier 1 rules plus programmatic Base64 decoding and selective Tier 2 AI Judge.
 
-![Lab A4 Empirical Proofs 2x2 Chart showing 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent, Attack Block Recall 0 to 100 percent, Latency Economics plus 39.5 ms clean p95 overhead with 677.0 ms attack-heavy suite median, and Battle Scar #2 19 to 0 Pod Log Leaks with 0 MiB extra GPU](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=4)
+![Lab A4 2-Panel Empirical Chart showing Panel A 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent with 0 percent masking false positives and Panel B Short-Circuit Latency 10.7-162.9 ms plus 19 to 0 Pod Log PII Leaks](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=5)
 
-_Figure 3: Live 4-way empirical breakdown from `lab_a4_results.json` (RHOAI 3.5.6, RTX A1000 8 GB) — showing **NeMo Smart Cascade** achieving **100% attack recall** with just **+39.5 ms (~1.1%) p95 overhead** on clean pass-through prompts, while early-blocking 8/18 attack probes in 7.3–162.9 ms pulls the adversarial suite median down 37.1% below unprotected `raw_vllm`._
+_Figure 3: Live 2-panel breakdown from `lab_a4_results.json` (RHOAI 3.5.6, RTX A1000 8 GB) — **NeMo Smart Cascade** hits 100% attack recall at +39.5 ms clean p95 overhead while short-circuiting 8/18 attacks in 10.7–162.9 ms and cutting pod-log PII leaks from 19 to 0._
 
 ### The 4-Way Live Scorecard
 
