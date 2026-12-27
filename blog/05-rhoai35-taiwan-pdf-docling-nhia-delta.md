@@ -95,7 +95,7 @@ Rather than blindly merging headings and full multi-row tables into oversized ch
 
 In Taiwan financial filings and bank credit packages, stamped **CPA Audit Reports (會計師查核報告)** are routinely embedded as flat raster scans inside otherwise digital PDFs. To test this honestly, we rasterized Cathay FHC p.48 at 200 DPI (0 embedded text bytes) and uploaded `fsc/cathay-2882-cpa-scanned-ocr.pdf` straight to S3.
 
-![C3 Ground Truth real 250-DPI crop of Cathay FHC 2882 p.48 CPA Audit Report showing Audit Title, CPA Opinion, and Key Audit Matters with PyPDF 0 chars vs Docling plus Tesseract 5 chi_tra 3,379 chars verdict](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c3-cathay-cpa-ocr.png?v=2)
+![C3 Ground Truth real 250-DPI crop of Cathay FHC 2882 p.48 CPA Audit Report showing Audit Title, CPA Opinion, and Key Audit Matters with PyPDF 0 chars vs Docling plus Tesseract 5 chi_tra 3,379 chars verdict](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c3-cathay-cpa-ocr.png?v=3)
 
 _Figure 4: Real 250-DPI crop of `cathay-2882-cpa-scanned-ocr.pdf` (p.48 CPA Audit Report) — Red = Audit Title, Green = CPA Opinion, Blue = Key Audit Matters (關鍵查核事項)._
 
