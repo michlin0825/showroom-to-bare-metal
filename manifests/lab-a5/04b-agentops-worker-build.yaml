@@ -1,15 +1,14 @@
-# Lab A5 — Immutable AgentOps Worker Image (Dedicated Build Namespace -> Zero-Egress Runtime)
+# Lab A5 — Immutable AgentOps Worker Image (Strictly Ordered BEFORE 05 & 07 Consumers)
 # Enterprise separation of duties:
-#   - Build plane (`sr-a5-builds`): Bakes `langgraph`, `mlflow-skinny`, and `requests` once into
-#     OpenShift's integrated registry (`image-registry.openshift-image-registry.svc:5000/sr-a5-builds/agentops-worker:latest`).
-#   - Runtime plane (`sr-a5-mlflow-agents`): Pulls the immutable image read-only (`system:image-puller`)
-#     with ZERO `initContainer` PyPI downloads and ZERO toggling of `agentops-zero-public-egress` —
-#     survives cold VM reboots and `oc delete pod` 100% offline.
+#   - Build plane (`sr-a5-builds`): Bakes `langgraph`, `langgraph-checkpoint-postgres`,
+#     `psycopg[binary,pool]`, `mlflow-skinny`, and `requests` once into OpenShift's internal
+#     registry (`image-registry.openshift-image-registry.svc:5000/sr-a5-builds/agentops-worker:latest`).
+#   - Runtime plane (`sr-a5-mlflow-agents`): BOTH `agentops-sa` and `mcp-sa` pull the immutable
+#     image read-only (`system:image-puller`) with ZERO `initContainer` PyPI downloads and ZERO
+#     toggling of NetworkPolicies — survives cold VM reboots and `oc delete pod` 100% offline.
 #
-# Prerequisite on bare-metal `platform: none` SNO (enable integrated registry once if managementState=Removed):
+# Prerequisite on bare-metal `platform: none` SNO (enable integrated registry once if Removed):
 #   oc apply -f 05a-enable-internal-registry.yaml
-#   oc patch configs.imageregistry.operator.openshift.io/cluster --type=merge \
-#     -p '{"spec":{"managementState":"Managed","rolloutStrategy":"Recreate","storage":{"pvc":{"claim":"image-registry-storage"}}}}'
 ---
 apiVersion: v1
 kind: Namespace
@@ -39,6 +38,9 @@ subjects:
   - kind: ServiceAccount
     name: agentops-sa
     namespace: sr-a5-mlflow-agents
+  - kind: ServiceAccount
+    name: mcp-sa
+    namespace: sr-a5-mlflow-agents
 ---
 apiVersion: build.openshift.io/v1
 kind: BuildConfig
@@ -65,10 +67,12 @@ spec:
           PYTHONUNBUFFERED=1 \
           PIP_NO_CACHE_DIR=1
       RUN pip install --no-cache-dir \
-            "langgraph>=0.3,<1.1" \
+            "langgraph>=1.0,<1.1" \
+            "langgraph-checkpoint-postgres>=3.0,<4.0" \
+            "psycopg[binary,pool]>=3.2,<4.0" \
             "mlflow-skinny>=3.10,<4.0" \
             "requests>=2.31" \
-          && python3 -c "import importlib.metadata as m, langgraph, mlflow; print('BAKED_OK langgraph', m.version('langgraph'), 'mlflow', mlflow.__version__)"
+          && python3 -c "import importlib.metadata as m, langgraph, mlflow, psycopg, psycopg_pool; from langgraph.checkpoint.postgres import PostgresSaver; print('BAKED_OK langgraph', m.version('langgraph'), 'pg-ckpt', m.version('langgraph-checkpoint-postgres'), 'psycopg', m.version('psycopg'), 'mlflow', mlflow.__version__)"
       USER 1001
   strategy:
     type: Docker

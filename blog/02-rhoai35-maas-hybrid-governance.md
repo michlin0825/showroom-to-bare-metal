@@ -35,7 +35,7 @@ Here is the finished governance state inside the RHOAI 3.5.6 console that we are
 
 ![Red Hat OpenShift AI 3.5.6 MaaS Subscriptions view showing Free tier limited to 100 tokens per minute on local llama-32-3b-instruct and Gold tier with 20,000 tokens per minute local plus 10,000 tokens per minute external cloud burst](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01-maas-governance-hero.png)
 
-_Figure 1: Target end-state in Red Hat OpenShift AI 3.5.6 **Subscriptions** — isolating the Free Sandbox tier (100 tok/1m local only) from the Gold Production tier (20,000 tok/1m local + 10,000 tok/1m external NVIDIA NIM cloud burst) behind one governed gateway._
+_Figure 1: Target end-state in Red Hat OpenShift AI 3.5.6 **Subscriptions** — isolating Free (100 tok/1m local) from Gold (20,000 tok/1m local + 10,000 tok/1m NVIDIA NIM cloud burst) behind one gateway._
 
 > **Key Takeaway:** Enterprise MaaS decouples internal applications from both local GPU hardware and external cloud vendors, giving platform teams one control plane for tenant isolation, token budgets, and upstream model lifecycle changes.
 
@@ -53,7 +53,7 @@ On bare metal without a cloud load balancer, a standard OpenShift `Route` simply
 
 ![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=5)
 
-_Figure 2: End-to-end hybrid MaaS architecture on bare-metal OpenShift 4.20.43 SNO — one governed `maas-default-gateway` fronted by an OpenShift `reencrypt` Route enforces Authorino, Limitador, and Inference Payload Processing (IPP) policies across both local RTX A1000 (3B) and external NVIDIA NIM (120B)._
+_Figure 2: End-to-end hybrid MaaS architecture on bare-metal OpenShift 4.20 SNO — one `maas-default-gateway` behind an OpenShift `reencrypt` Route enforcing Authorino, Limitador, and IPP across local 3B and cloud 120B._
 
 Before looking at individual Kubernetes objects, it helps to trace **one single API request** straight through the pipeline from left to right:
 
@@ -84,7 +84,7 @@ Running a 10-second `oc explain` pass against the live cluster before authoring 
 
 | Governance Layer | Upstream Workshop (3.6.0-ea.2) | Live RHOAI 3.5.6 (`eus-3.5`) Reality | Why It Matters |
 | :--- | :--- | :--- | :--- |
-| **Enable MaaS in `DataScienceCluster`** | `kserve.modelsAsService` (legacy field) | **Deprecated.** Kubernetes admission validation blocks enabling it; use **`spec.components.aigateway.modelsAsAService.managementState: Managed`**. | Prevents immediate admission failure when activating the MaaS control plane. |
+| **Enable MaaS in `DataScienceCluster`** | `kserve.modelsAsService` (legacy field) | **Deprecated.** Admission blocks it; use `aigateway.modelsAsAService` with `managementState: Managed`. | Prevents immediate admission failure when activating the MaaS control plane. |
 | **Local Model Serving CRD** | `LLMInferenceService` `v1alpha1` | **`serving.kserve.io/v1alpha2`**; custom vLLM tuning flags pass via env **`VLLM_ADDITIONAL_ARGS`**. | Ensures local GPU flags (`--max-model-len`, `--enforce-eager`) actually reach vLLM instead of being ignored. |
 | **External Cloud Model Registration** | `maas.opendatahub.io/v1alpha1` | Accepted and auto-reconciled into **`inference.opendatahub.io/v1alpha1`** (`ExternalModel` + `ExternalProvider`) read by `payload-processing`. | Explains why debugging cloud-burst routing requires inspecting `ExternalProvider` status alongside `ExternalModel`. |
 | **Catalog Binding (`MaaSModelRef`)** | Local KServe only in basic labs | `spec.modelRef.kind` natively accepts both **`LLMInferenceService`** (local) and **`ExternalModel`** (cloud). | Proves one unified catalog can govern local and external models under identical token policies. |
@@ -240,7 +240,7 @@ Within **four seconds**, the controller reconciled the route and IPP refreshed i
 
 > **Day-2 Swap Caveat (Scope & Reasoning-Model Budgets):** Our 4-second timing measured control-plane reconciliation with zero pod restarts or client URL/credential edits (not continuous in-flight production traffic during the apply). Equally important, API compatibility does not guarantee behavioral drop-in compatibility: as we caught live in [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel), swapping a non-reasoning model for a reasoning model like `nemotron-3.5-super-vl-120b-a12b` can return `content: null` when callers send tight caps like `max_tokens=750` because internal chain-of-thought consumes the budget. Production swaps across model classes still call for canary token-budget validation before cutover.
 
-![Live terminal verification showing Secret nvidia-nim-api-key with inference.llm-d.ai/ipp-managed=true label, ExternalModel targetModel hot-swapped to nvidia/nemotron-3.5-super-vl-120b-a12b, and MaaSModelRef GovernancePaired](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png?v=2)
+![Live terminal verification showing Secret nvidia-nim-api-key with inference.llm-d.ai/ipp-managed=true label, ExternalModel targetModel hot-swapped to nvidia/nemotron-3.5-super-vl-120b-a12b, and MaaSModelRef GovernancePaired](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png?v=3)
 
 _Figure 5: Live cluster proof of both cloud-burst fixes — `Secret/nvidia-nim-api-key` carrying `inference.llm-d.ai/ipp-managed=true` (zero secret echo), `ExternalModel/nvidia-llama-33-70b` (reconciled `inference.opendatahub.io/v1alpha1` view) updated cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`, and `MaaSModelRef` reporting `GovernancePaired`._
 
@@ -258,20 +258,20 @@ A governance diagram means nothing until we try to break it. To prove our polici
 2. **Test access-control boundaries (Probes 3–4):** Attempt to call our expensive 120B cloud model using the Free key, and then send a forged invalid Bearer token — proving neither unauthorized tenants nor leaked garbage tokens can reach any backend.
 3. **Prove Gold-tier isolation and hybrid cloud burst (Probes 5–6):** Moments after the Free tenant trips HTTP 429, fire Gold-tier requests to **both** the exact same local 3B GPU and the hot-swapped 120B NVIDIA NIM cloud model — proving Free-tier throttling never spills over onto production teams.
 
-![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=3)
+![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=4)
 
-_Figure 6: Live 6-probe enforcement run — Free tier exhausts its 100 tok/1m bucket on Call #1 with 106 tokens, trips **HTTP 429** on Call #2, and gets **HTTP 403** on both the external model and a forged key. Moments later on the exact same GPU, Gold tier gets **HTTP 200** locally (106 tokens) **and** bursts cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b` (39 tokens)._
+_Figure 6: Live 6-probe enforcement run — Free hits **HTTP 429** after 106 tokens and **HTTP 403** on cloud/forged keys, while Gold gets **HTTP 200** on local 3B (106 tok) and cloud 120B (79 tok)._
 
 Here is the full 6-probe enforcement matrix at a glance (200 -> 429 -> 403 -> 403 -> 200 -> 200):
 
-| Probe (`maas.apps.ai.lab.local`) | Key Tier | Target Model | Expected | Live Result | Enforcer |
-| :--- | :--- | :--- | :---: | :---: | :--- |
-| **1. Free Call #1 (within quota)** | FREE | Local 3B (RTX A1000) | 200 | **HTTP 200** (106 tok) | Authorino + vLLM |
-| **2. Free Call #2 (+1s, over 100 tok/1m)** | FREE | Local 3B (RTX A1000) | 429 | **HTTP 429** (Too Many Requests) | **Limitador** |
-| **3. Free -> Unauthorized Cloud Model** | FREE | External 120B (NIM) | 403 | **HTTP 403** (model not in sub) | **Authorino** |
-| **4. Forged / Invalid Key** | BAD | Any Model | 403 | **HTTP 403** (authz rejected) | **Authorino** |
-| **5. Gold -> Local 3B (after Free 429)** | GOLD | Local 3B (RTX A1000) | 200 | **HTTP 200** (106 tok, uninterrupted) | Isolated 20k/1m bucket |
-| **6. Gold -> External Cloud Burst (120B)** | GOLD | External 120B (NIM) | 200 | **HTTP 200** (39 tok, post-410 hot-swap) | **IPP apikey-injection** |
+| Probe (`maas.apps.ai.lab.local`) | Tier & Target | Expected / Live | Enforcer |
+| :--- | :--- | :---: | :--- |
+| **1. Free Call #1** *(within quota)* | FREE -> Local 3B | 200 / **HTTP 200** (106 tok) | Authorino + vLLM |
+| **2. Free Call #2** *(+1s, >100 tok/1m)* | FREE -> Local 3B | 429 / **HTTP 429** (Rate Limit) | **Limitador** |
+| **3. Free -> Unauthorized Cloud** | FREE -> Cloud 120B | 403 / **HTTP 403** (Not in sub) | **Authorino** |
+| **4. Forged / Invalid Key** | BAD -> Any Model | 403 / **HTTP 403** (Rejected) | **Authorino** |
+| **5. Gold -> Local 3B** *(after 429)* | GOLD -> Local 3B | 200 / **HTTP 200** (106 tok) | Isolated 20k/1m bucket |
+| **6. Gold -> External Cloud Burst** | GOLD -> Cloud 120B | 200 / **HTTP 200** (79 tok) | **IPP apikey-injection** |
 
 Two subtle production behaviors explain why that matrix looks the way it does:
 

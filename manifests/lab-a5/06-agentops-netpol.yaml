@@ -1,12 +1,25 @@
-# Lab A5 — Least-Privilege NetworkPolicies (MCP Boundary Isolation + Zero Public Egress)
-# Permanent zero-egress lock: agentops-langgraph pulls its immutable pre-baked image from
-# OpenShift's internal registry (built in sr-a5-builds via 05a-agentops-worker-build.yaml),
-# so these policies NEVER need to be toggled off — even across cold VM reboots!
-# Enforces two strict kernel-level boundaries:
-#   1. mcp-server-boundary: ONLY app=agentops-langgraph may call mcp-enterprise-tools:8080,
-#      and mcp-enterprise-tools has ZERO outbound egress (cannot exfiltrate data anywhere).
-#   2. agentops-zero-public-egress: Blocks all public internet egress from sr-a5-mlflow-agents,
-#      permitting ONLY CoreDNS, intra-namespace traffic (vLLM + MCP), and MLflow/EvalHub (:8443).
+# Lab A5 — Default-Deny + Per-Workload Least-Privilege NetworkPolicies
+# Eliminates Kubernetes additive-NetworkPolicy union leaks completely:
+#   1. default-deny-egress (sr-a5-mlflow-agents): Blocks ALL egress by default (0 public internet).
+#   2. mcp-server-boundary: MCP ingress ONLY from agentops-langgraph :8080; MCP egress ONLY to
+#      CoreDNS + PostgreSQL (app=postgres :5432). Zero access to vLLM, MLflow, or public internet.
+#   3. agentops-app-egress: Agent egress ONLY to CoreDNS + MCP :8080 + vLLM :8080 + Postgres :5432
+#      + MLflow (app=mlflow :8443). Zero public internet egress.
+#   4. vllm-predictor-egress: KServe vLLM egress ONLY to CoreDNS (zero DB, zero MLflow, zero internet).
+#   5. postgres-allow-agentops (redhat-ods-applications): Explicitly permits TCP :5432 ingress to
+#      app=postgres from same-namespace pods (EvalHub, agentops-db-init) plus agentops-langgraph
+#      and mcp-enterprise-tools in sr-a5-mlflow-agents.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: sr-a5-mlflow-agents
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress: []
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -28,15 +41,40 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-  egress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+      ports:
+        - protocol: UDP
+          port: 5353
+        - protocol: TCP
+          port: 5353
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redhat-ods-applications
+          podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: agentops-zero-public-egress
+  name: agentops-app-egress
   namespace: sr-a5-mlflow-agents
 spec:
-  podSelector: {}
+  podSelector:
+    matchLabels:
+      app: agentops-langgraph
   policyTypes:
     - Egress
   egress:
@@ -54,11 +92,94 @@ spec:
         - protocol: TCP
           port: 53
     - to:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app: mcp-enterprise-tools
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              serving.kserve.io/inferenceservice: llama-32-3b-instruct
+      ports:
+        - protocol: TCP
+          port: 8080
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: redhat-ods-applications
+          podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redhat-ods-applications
+          podSelector:
+            matchLabels:
+              app: mlflow
       ports:
         - protocol: TCP
           port: 8443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vllm-predictor-egress
+  namespace: sr-a5-mlflow-agents
+spec:
+  podSelector:
+    matchLabels:
+      serving.kserve.io/inferenceservice: llama-32-3b-instruct
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+      ports:
+        - protocol: UDP
+          port: 5353
+        - protocol: TCP
+          port: 5353
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-allow-agentops
+  namespace: redhat-ods-applications
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: sr-a5-mlflow-agents
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - agentops-langgraph
+                  - mcp-enterprise-tools
+      ports:
+        - protocol: TCP
+          port: 5432

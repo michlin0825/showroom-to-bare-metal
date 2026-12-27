@@ -34,7 +34,9 @@ Once we respected those VRAM and scheduling bounds, even this 50 W single-user t
 
 ![RHOAI 3.5.6 Gen AI Playground running Llama-3.2-3B-Instruct at 117 ms TTFT and 1.46 s total on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/01-playground-50tps-hero.png)
 
-_Figure 1: Live Red Hat OpenShift AI 3.5.6 Gen AI Playground serving Llama-3.2-3B-Instruct at **117 ms TTFT** and **1.46 s total** on an 8 GB RTX A1000 — showing Settings -> Model exposes only Temperature and Streaming with no Max tokens slider. Note that the UI's 70 T/s badge divides combined prompt and output tokens (T: 102) by wall time; true output decode is **~27–28 tok/s**, unpacked in Section 6._
+_Figure 1: Live RHOAI 3.5.6 Gen AI Playground serving Llama-3.2-3B-Instruct at **117 ms TTFT** and **1.46 s total** on an 8 GB RTX A1000, with no Max tokens slider._
+
+Notice one subtle metric quirk in the UI screenshot above: the Playground's **70 T/s** badge divides combined prompt and output tokens (`T: 102`) by wall time, whereas true single-stream output decode is **~27–28 tok/s** (unpacked in Section 6).
 
 > **Series Roadmap (8 Parts — Showroom to Bare Metal)**
 > - **Parts 1–3 (Platform, MaaS, & Readiness):** Bare-metal RHOAI 3.5 setup (this post), governed hybrid cloud-burst MaaS routing, and EvalHub quality + concurrency SLA gates.
@@ -51,7 +53,7 @@ Putting the complete request path on one page shows how both ingress planes — 
 
 ![Architecture diagram of Red Hat OpenShift AI 3.5.6 on bare-metal Minisforum MS-01 SNO with 8 GB RTX A1000, OGX Playground, TrustyAI, MCP, and ClusterIP llm-d Gateway](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=4)
 
-_Figure 2: End-to-end Lab A1 architecture on constrained bare-metal OpenShift 4.20 SNO — showing both `data-science-gateway` (Gen AI Playground via OGXServer, TrustyAI CRD, and MCP) and the bare-metal ClusterIP llm-d Gateway path down to the PCIe DirectPath RTX A1000._
+_Figure 2: End-to-end Lab A1 architecture on bare-metal OpenShift 4.20 SNO — showing `data-science-gateway` (Playground, TrustyAI, MCP) and the ClusterIP llm-d Gateway path down to the RTX A1000._
 
 Comparing the upstream cloud sandbox against our bare-metal node immediately explains why unmodified workshop manifests fail:
 
@@ -142,7 +144,7 @@ At `--max-model-len=20000`, the upstream flags demanded 6.8 + 2.14 + 1.0 ≈ **1
 
 ![KV-Cache and 8 GB GPU VRAM Budget Chart contrasting the ~10.0 GiB OOM default against the 7,471 of 8,188 MiB tuned fit on an NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=4)
 
-_Figure 3: Exact 8 GB GPU VRAM budget breakdown in binary GiB/MiB — the upstream 20,000-token default demands ~10.0 GiB and crashes with CUDA OOM, while right-sizing to 2,048 tokens with eager execution holds total VRAM steady at **7,471 / 8,188 MiB (91.2%)** at ~27–28 output tok/s and 58°C._
+_Figure 3: Exact 8 GB GPU VRAM budget in binary GiB/MiB — upstream 20,000-token defaults hit CUDA OOM (~10.0 GiB), while 2,048 tokens with eager execution hold steady at **7,471 / 8,188 MiB (91.2%)**._
 
 ### 3. Silent Playground HTTP 500 -> Enabling the TrustyAI CRD
 
@@ -285,19 +287,25 @@ With the model endpoint Ready, opening **Settings -> MCP** inside Gen AI Playgro
 
 ![RHOAI 3.5.6 Gen AI Playground MCP tab showing GitHub-MCP-Server discovered](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/03-playground-mcp-settings.png)
 
-_Figure 5: Gen AI Playground Settings -> MCP discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **117 ms TTFT** response (UI badge reports 70 total prompt+completion tok/s; real output decode is ~27–28 tok/s; Lab A1 verifies zero-secret discovery, while invoking remote `api.githubcopilot.com/mcp` tools requires supplying a GitHub PAT in the lock prompt)._
+_Figure 5: Gen AI Playground Settings -> MCP discovering `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers` alongside the live **117 ms TTFT** response._
+
+Lab A1 verifies zero-secret MCP discovery here; invoking remote `api.githubcopilot.com/mcp` tools requires supplying a GitHub PAT in the lock prompt (and as noted above, the UI's 70 T/s badge counts combined prompt+output tokens versus ~27–28 real output tok/s).
 
 Checking `nvidia-smi` directly inside the NVIDIA GPU Operator driver pod validated our KV-cache VRAM ceiling and 50 W thermal envelope between prompts (steady-state idle P8 / 0% GPU-Util with the full vLLM KV pool allocated):
 
 ![nvidia-smi output showing total GPU VRAM at 7,471 of 8,188 MiB with VLLM::EngineCore at 7,462 MiB and 58C on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png?v=2)
 
-_Figure 6: Live `nvidia-smi` from inside the NVIDIA GPU Operator driver pod — total GPU memory holding steady at **7,471 / 8,188 MiB (91.2%)** with `VLLM::EngineCore` at **7,462 MiB** and a cool **58°C (30% fan, 50 W cap)** under CUDA 13.2 and Driver 595.91.07._
+_Figure 6: Live `nvidia-smi` inside the NVIDIA GPU Operator driver pod — holding **7,471 / 8,188 MiB (91.2%)** (`VLLM::EngineCore` at **7,462 MiB**) at **58°C (30% fan, 50 W cap)** under CUDA 13.2._
 
 Finally, inspecting the OpenShift control plane confirmed our bare-metal ClusterIP Gateway reached **Programmed True** behind its passthrough Route while vLLM ran strictly non-root under `restricted-v2`:
 
-![OpenShift terminal showing ClusterIP Gateway Programmed True, passthrough Route, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png?v=2)
+![OpenShift terminal showing ClusterIP Gateway Programmed True, passthrough Route, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png?v=3)
 
 _Figure 7: Live verification of `openshift-ai-inference` (ClusterIP, Programmed True, passthrough Route on `inference-gateway.apps.ai.lab.local`) and zero-root `openshift.io/scc: restricted-v2` with `HF_HOME=/tmp/hf_home`._
+
+### Live Lab A1 Telemetry Summary
+
+Rolling those three live proofs together establishes our single-user bare-metal baseline before moving on to multi-tenant governance and concurrency sweeps:
 
 | Metric | Live Measured Value | Context / Notes |
 | :--- | :--- | :--- |
@@ -307,6 +315,8 @@ _Figure 7: Live verification of `openshift-ai-inference` (ClusterIP, Programmed 
 | **VRAM & Thermals** | **7,471 / 8,188 MiB (91.2%) · 58°C** | `VLLM::EngineCore` at 7,462 MiB; 30% fan; 224 MiB min KV slot at `--max-model-len=2048` |
 | **Cold Pull vs. Cached Restart** | **~26 min cold · ~45 s cached** | First boot pulls ~6 GB OCI ModelCar + ~8 GB vLLM image |
 | **Security Context (SCC)** | **`restricted-v2`** (non-root UID, e.g., 1000860000) | Zero `anyuid`, zero root, `HF_HOME=/tmp/hf_home` |
+
+> **Key Takeaway:** Measuring completion-token CLI throughput (`27.8 tok/s`), steady VRAM (`7,471 / 8,188 MiB`), and non-root `restricted-v2` compliance gives us an honest bare-metal baseline before adding MaaS governance and concurrency testing.
 
 ---
 

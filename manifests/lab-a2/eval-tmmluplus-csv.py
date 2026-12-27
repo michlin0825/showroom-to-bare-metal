@@ -116,13 +116,16 @@ def main():
         p1 = entry["preds"][MODELS[1][0]]
         mark0 = "OK" if p0 == gold else "XX"
         mark1 = "OK" if p1 == gold else "XX"
-        qshort = entry["q"][:34] + ("..." if len(entry["q"]) > 34 else "")
+        max_q = 18 if os.environ.get("TMMLU_COMPACT") == "1" else 34
+        qshort = entry["q"][:max_q] + ("..." if len(entry["q"]) > max_q else "")
         print(f"Q{i:02d} [Ans={gold}] | 3B={p0}({mark0}) | 120B={p1}({mark1}) | {qshort}", flush=True)
 
     print("\n=== TMMLU+ Taiwan Administrative Law (zh-TW) Scorecard ===")
     for label, _, _ in MODELS:
         ok = scores.get(label, 0)
         print(f"  {label:<28s}: {ok}/{len(qs)} ({ok * 100.0 / len(qs):.0f}%)")
+    if os.environ.get("TMMLU_COMPACT") == "1":
+        return
 
     # Show up to 2 full Taiwan zh-TW questions (all 4 options) where 3B missed & Cloud nailed it
     shown = 0

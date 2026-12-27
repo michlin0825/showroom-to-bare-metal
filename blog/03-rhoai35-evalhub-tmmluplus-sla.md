@@ -120,15 +120,15 @@ Notice one subtle schema quirk in the working job payload below: the `EvalHub` C
 
 With both traps resolved, we verified the live control plane, the `/mlflow` URI, and the `model-auth` Secret byte counts directly from the cluster:
 
-![Live terminal verification showing EvalHub CR Ready True with all 4 providers active, MLFLOW_TRACKING_URI with /mlflow prefix, and Secret model-auth containing api-key and ca_cert](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/08-evalhub-job-and-twoca-cli.png?v=2)
+![Live terminal verification showing EvalHub CR Ready True with all 4 providers active, MLFLOW_TRACKING_URI with /mlflow prefix, and Secret model-auth containing api-key and ca_cert](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/08-evalhub-job-and-twoca-cli.png?v=3)
 
-_Figure 2: Live bare-metal verification — GA `EvalHub` CR reporting PHASE Ready with all four providers active (`lm-evaluation-harness`, `garak`, `guidellm`, `lighteval`), `MLFLOW_TRACKING_URI` preserving its `/mlflow` subpath, and `Secret/model-auth` carrying both `api-key` (67 B) and the external Ingress CA `ca_cert` (2,348 B) with zero secret echo._
+_Figure 2: Live bare-metal verification — GA `EvalHub` reporting PHASE Ready with all four providers active, `MLFLOW_TRACKING_URI` keeping its `/mlflow` subpath, and `Secret/model-auth` carrying `api-key` (67 B) plus `ca_cert` (2,348 B)._
 
 Re-running our two baseline jobs with `experiment.name` populated immediately lit up MLflow 3.14.0 inside the OpenShift AI Dashboard — and exposed why English science scores alone can mislead an AI sign-off committee:
 
 ![Red Hat OpenShift AI 3.5.6 embedded MLflow 3.14.0 Evaluation runs screen showing lab-a2-llama32-3b-evals experiment with arc_easy at 0.8 accuracy and truthfulqa_mc1 at 0.4 accuracy](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-mlflow-experiments-tracking.png)
 
-_Figure 3: Live Red Hat OpenShift AI 3.5.6 **Experiments -> `lab-a2-llama32-3b-evals` -> Evaluation runs** (embedded MLflow 3.14.0) — showing **`arc_easy`** *(English grade-school science)* on Llama-3.2-3B at **0.8 (80%)** immediately contrasted against **`truthfulqa_mc1`** *(adversarial misconception resistance)* at **0.4 (40%)**._
+_Figure 3: Live RHOAI 3.5.6 embedded MLflow 3.14.0 (`lab-a2-llama32-3b-evals`) — contrasting Llama-3.2-3B on `arc_easy` (**80%**) against `truthfulqa_mc1` (**40%**)._
 
 **Reading the MLflow ledger:**
 
@@ -156,16 +156,18 @@ Before a single valid score printed, two real-world evaluation traps nearly dera
 
 For our non-PRC frontier challenger, we routed our Gold-tier MaaS alias (`nvidia-llama-33-70b`) transparently to **NVIDIA NIM**'s *(NVIDIA Inference Microservices)* US/NVIDIA Mixture-of-Experts flagship — `nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total / 12B active, **40× larger**) — across the same **illustrative 10-question smoke split (N = 10)**:
 
-![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=3)
+![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=4)
 
-_Figure 4: Live `eval-tmmluplus-csv.py` illustrative N = 10 smoke probe on Taiwan **TMMLU+ (`administrative_law_test.csv`, zh-TW)** — **Cloud 120B** scores **7/10 (70%)** vs. **Local 3B** at **4/10 (40%)** (not statistically powered at N = 10), yet even 120B still misses 3/10 hyper-local statutory and municipal law questions (Q05, Q06, Q10)._
+_Figure 4: Live `eval-tmmluplus-csv.py` N = 10 smoke probe on Taiwan TMMLU+ (`administrative_law_test.csv`, zh-TW) — Cloud 120B scores **7/10 (70%)** vs. Local 3B at **4/10 (40%)**, still missing Q05, Q06, and Q10._
 
-| Benchmark | Language / Focus | Model (via MaaS Gateway) | Live Score | Architectural Signal |
-| :--- | :--- | :--- | :---: | :--- |
-| `arc_easy` *(EvalHub)* | English Science | Local Llama-3.2-3B (RTX A1000) | **80%** (PASS) | Default Western benchmarks create false confidence. |
-| `truthfulqa_mc1` *(EvalHub)* | English Hallucination | Local Llama-3.2-3B (RTX A1000) | **40%** | Accuracy drops by half under adversarial misconceptions. |
-| TMMLU+ *(zh-TW CSV)* | Taiwan Admin Law | Local Llama-3.2-3B (RTX A1000) | **40%** (4/10) | Misses core ROC *(Republic of China)* legal hierarchy, civil-law sources, and agency structure. |
-| TMMLU+ *(zh-TW CSV)* | Taiwan Admin Law | Cloud NVIDIA Nemotron 3.5 Super 120B | **70%** (7/10) | 40× larger model gains **+30 pts**, yet still leaves a **30%** local statutory gap. |
+Rolling all four benchmark evaluations together highlights how Western science scores mask local statutory gaps:
+
+| Benchmark & Focus | Model (via MaaS) | Score | Architectural Signal |
+| :--- | :--- | :---: | :--- |
+| `arc_easy` *(EN Science)* | Local Llama-3.2-3B | **80%** | Default Western benchmarks create false confidence. |
+| `truthfulqa_mc1` *(EN Truth)* | Local Llama-3.2-3B | **40%** | Accuracy drops by half under adversarial misconceptions. |
+| TMMLU+ *(zh-TW Law)* | Local Llama-3.2-3B | **40%** (4/10) | Misses core ROC legal hierarchy and civil-law sources. |
+| TMMLU+ *(zh-TW Law)* | Cloud Nemotron 120B | **70%** (7/10) | 40× larger model gains **+30 pts**, yet leaves a **30%** statutory gap. |
 
 ### Reading Inside Figure 4: What the Real Taiwan Law Questions Reveal
 
@@ -197,18 +199,20 @@ Three metrics anchor the sweep below:
 - **ITL *(Inter-Token Latency)*:** Gap between consecutive streaming tokens (<= 50 ms equals >= 20 tok/s, roughly 3× human reading speed).
 - **vLLM Continuous Batching:** Iteration-level scheduling that bundles active users together on every decode step so one VRAM weight read serves all concurrent streams simultaneously.
 
-![Bare-metal concurrency SLA sweep chart showing aggregate throughput scaling from 27.2 to 520.5 tokens per second and TTFT p95 crossing the 500ms SLA threshold between C=16 and C=24 on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png)
+![Bare-metal concurrency SLA sweep chart showing aggregate throughput scaling from 27.2 to 520.5 tokens per second and TTFT p95 crossing the 500ms SLA threshold between C=16 and C=24 on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=2)
 
-_Figure 5: Live C = 1 -> 24 streaming concurrency sweep on 1× NVIDIA RTX A1000 (8 GB / 50 W) through `maas-default-gateway` — aggregate throughput scales **19.1×** (27.2 -> 520.5 tok/s, ~10.4 tok/s/W) at rock-steady VRAM (7,475 MiB), while **TTFT p95 pins the 500 ms interactive SLA knee at C = 16** (417.0 ms, 82°C) before breaching at C = 24 (603.5 ms, 84°C)._
+_Figure 5: Live C = 1 -> 24 sweep on 1× RTX A1000 (8 GB / 50 W) — throughput scales **19.1×** while TTFT p95 pins the 500 ms SLA knee at **C = 16**._
 
-| Concurrency (C) | TTFT p50 | TTFT p95 | SLA Status (< 500 ms p95) | Aggregate (tok/s) | Scaling | Per-User (tok/s) | ITL (ms) | VRAM (MiB) | GPU Temp |
-| :-: | :-: | :-: | :--- | :-: | :-: | :-: | :-: | :-: | :-: |
-| C = 1 | 157.6 ms | 157.6 ms | Baseline | 27.2 | 1.0× | 27.2 | 35.8 | 7,471 | 70°C |
-| C = 2 | 148.9 ms | 148.9 ms | Near-linear | 53.1 | 1.95× | 26.6 | 36.8 | 7,471 | 74°C |
-| C = 4 | 241.8 ms | 242.1 ms | Clean headroom | 103.4 | 3.80× | 25.9 | 37.0 | 7,471 | 78°C |
-| C = 8 | 222.4 ms | 269.5 ms | Sweet spot | 198.8 | 7.31× | 25.1 | 38.4 | 7,473 | 81°C |
-| **C = 16** | 366.1 ms | **417.0 ms** | **Safe interactive SLA knee** | **372.2** | **13.7×** | 23.6 | 40.1 | 7,475 | 82°C |
-| **C = 24** | 466.6 ms | **603.5 ms** | **SLA breached** *(batch OK)* | **520.5** | **19.1×** | 22.1 | 41.7 | 7,475 | 84°C |
+Here are the exact per-wave latency, throughput, VRAM, and thermal readings across all six concurrency levels:
+
+| Concurrency & Status | TTFT p50 / p95 | Agg / Per-User (ITL) | VRAM · Temp |
+| :--- | :---: | :---: | :---: |
+| C = 1 *(Baseline)* | 157.6 / 157.6 ms | 27.2 (1.0×) / 27.2 tok/s · 35.8 ms | 7,471 MiB · 70°C |
+| C = 2 *(Near-linear)* | 148.9 / 148.9 ms | 53.1 (1.95×) / 26.6 tok/s · 36.8 ms | 7,471 MiB · 74°C |
+| C = 4 *(Clean headroom)* | 241.8 / 242.1 ms | 103.4 (3.80×) / 25.9 tok/s · 37.0 ms | 7,471 MiB · 78°C |
+| C = 8 *(Sweet spot)* | 222.4 / 269.5 ms | 198.8 (7.31×) / 25.1 tok/s · 38.4 ms | 7,473 MiB · 81°C |
+| **C = 16 (Safe SLA knee)** | 366.1 / **417.0 ms** | **372.2 (13.7×)** / 23.6 tok/s · 40.1 ms | 7,475 MiB · 82°C |
+| **C = 24 (SLA breached)** | 466.6 / **603.5 ms** | **520.5 (19.1×)** / 22.1 tok/s · 41.7 ms | 7,475 MiB · 84°C |
 
 ### Decode vs. Prefill: Two Opposite GPU Roofline Regimes
 
@@ -230,7 +234,7 @@ Swapping a 50 W testbed card for enterprise H100 or H200 servers multiplies raw 
 | Production Scaling Need | Proven on 1× 8 GB Testbed | 8-GPU Single-Node Scale | 16+ GPU Multi-Node Scale |
 | :--- | :--- | :--- | :--- |
 | **1. Scale Concurrent Users (<= 14B)** | 1 replica hits C = 16 knee (372.2 tok/s). | **Data Parallel (DP = 8, TP = 1):** 8 independent vLLM replicas (~8× concurrency, zero NVLink overhead). | KEDA autoscaling on `vllm:num_requests_waiting` behind llm-d prefix-cache-aware routing. |
-| **2. Fit Larger Models (70B–120B)** | Cloud burst via `ExternalModel` beyond 8 GB VRAM. | **Tensor Parallel (TP = 4 / TP = 8 over NVLink):** Shard 70B across 4× H100 (FP16) or 2× H100 (FP8). | **`LeaderWorkerSet` (LWS)** *(multi-node atomic GPU pod scheduler)*: TP = 8 intra-node × Pipeline Parallel (PP = 2) inter-node over InfiniBand or **RoCEv2** *(RDMA over Converged Ethernet)* for 405B+ models. |
+| **2. Fit Larger Models (70B–120B)** | Cloud burst via `ExternalModel` beyond 8 GB VRAM. | **Tensor Parallel (TP = 4 / 8 over NVLink):** Shard 70B across 4× H100 (FP16) or 2× H100 (FP8). | **`LeaderWorkerSet` (LWS):** TP = 8 intra-node × PP = 2 inter-node over InfiniBand or RoCEv2 for 405B+ models. |
 | **3. Eliminate Prefill Interference** | At C = 24, prefill contention pushed TTFT p95 to 603.5 ms. | **Prefill/Decode (P/D) Disaggregation** *(separating prompt-ingestion GPUs from token-generation GPUs)* via llm-d. | Dedicated Prefill and Decode pools with **NIXL** *(NVIDIA's zero-copy GPU KV-transfer library)* over RDMA, keeping TTFT p95 < 300 ms. |
 | **4. Multi-Tenant FinOps** | Limitador quotas + `TelemetryPolicy` *(Kuadrant's Prometheus FinOps CRD labeling `cost_center`)*. | Pair Limitador with **NVIDIA DCGM Exporter** for live tok/s/Watt and $/1M tokens chargeback. | Cluster-wide **Kueue** *(Kubernetes job-queueing controller)* quotas and preemption isolating interactive Gold inference from overnight batch evals. |
 | **5. Sovereign Accuracy Beyond 70%** | 120B cloud model reached 70% on Taiwan TMMLU+ (30% gap remains). | **Enterprise RAG** over local statutes and SOPs gated by EvalHub + MLflow in CI/CD. | Automated **Data Flywheel**: distill or fine-tune (LoRA) sovereign 8B–32B models at a fraction of 120B cloud cost. |

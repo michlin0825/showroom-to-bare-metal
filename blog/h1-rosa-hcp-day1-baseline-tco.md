@@ -65,10 +65,10 @@ What physically changes on ROSA HCP:
 
 Removing dedicated Infra nodes is not free magic — those platform pods still consume CPU and memory on the worker pool. Before tearing down our live cluster, we ran `oc adm top nodes` and verified pod placement across `openshift-ingress`, `openshift-monitoring`, and `openshift-image-registry` on our 2× m5.xlarge (4 vCPU / 16 GiB each) baseline:
 
-| Live Worker Node | Availability Zone | HA Platform Pods Confirmed Running | Idle CPU Used | Idle Memory Used | Free Headroom for Apps |
-| :--- | :--- | :--- | :---: | :---: | :---: |
-| `ip-10-0-10-163.ec2.internal` | us-east-1a | `router-default`, `image-registry`, `prometheus-k8s-1`, `alertmanager-main-1` | **264m (7%)** | **4,050 MiB (27%)** | **~93% CPU / ~73% RAM** |
-| `ip-10-0-11-28.ec2.internal` | us-east-1b | `router-default`, `image-registry`, `prometheus-k8s-0`, `alertmanager-main-0`, `thanos-querier` | **202m (5%)** | **3,879 MiB (26%)** | **~95% CPU / ~74% RAM** |
+| Live Worker Node (AZ) | HA Platform Pods Confirmed Running | Idle CPU / RAM Used | Free App Headroom |
+| :--- | :--- | :---: | :---: |
+| `ip-10-0-10-163` *(us-east-1a)* | `router-default`, `image-registry`, `prometheus-k8s-1`, `alertmanager-main-1` | **264m (7%)** / **4,050 MiB (27%)** | **~93% CPU / ~73% RAM** |
+| `ip-10-0-11-28` *(us-east-1b)* | `router-default`, `image-registry`, `prometheus-k8s-0`, `alertmanager-main-0`, `thanos-querier` | **202m (5%)** / **3,879 MiB (26%)** | **~95% CPU / ~74% RAM** |
 
 Total Day-0 live utilization across both workers combined came to **466m CPU (~6%) and 7.74 GiB RAM (~26.5%)**, leaving **~94% live idle CPU and ~73.5% RAM** unused under `oc adm top nodes`.
 
@@ -88,7 +88,7 @@ When CFOs and VP Infrastructure leaders evaluate AWS Kubernetes, comparing $0.10
 
 ![AWS Kubernetes Decision Framework: EKS Auto Mode vs. ROSA HCP](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/01-h1-3yr-tco-eks-vs-rosa-hcp.png?v=4)
 
-*Figure 2: Structural AWS Kubernetes decision framework separating verified public control-plane, lifecycle, and non-app node mechanics (Panel A) from the five contract- and team-dependent cost dimensions to model directly with your AWS and Red Hat account teams (Panel B).*
+*Figure 2: Structural AWS Kubernetes decision framework separating verified public control-plane, lifecycle, and non-app node mechanics (Panel A) from the five contract- and team-dependent cost dimensions to model directly (Panel B).*
 
 ### Worked Two-Layer Cost Reality: Raw AWS Fees vs. Fully-Loaded Fleet TCO
 
@@ -223,19 +223,19 @@ A common marketing shortcut is quoting only the moment OCM flips `state=ready`, 
 | **3. Web Console, Ingress NLB, & DNS** | **17m 30s** | `console`, `ingress`, and `dns` ClusterOperators Available |
 | **4. All 22/22 ClusterOperators Ready** | **20m 59s** | `monitoring` finished converging (22/22 Available, 0 Degraded) |
 
-![Live ROSA HCP 4.22.25 Baseline Describe and 12m 59s Stopwatch](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/02-h1-live-rosa-hcp-describe-stopwatch.png?v=2)
+![Live ROSA HCP 4.22.25 Baseline Describe and 12m 59s Stopwatch](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/02-h1-live-rosa-hcp-describe-stopwatch.png?v=3)
 
 *Figure 3: Live `rosa describe cluster` summary proving Hosted Control Plane enabled, OpenShift 4.22.25, Multi-AZ (us-east-1a and us-east-1b), standard 10.0.0.0/16, 10.128.0.0/14, and 172.30.0.0/16 CIDRs, AWS STS enabled, and 12m 59s Control Plane ready time.*
 
 Inspecting Kubernetes nodes and operators directly confirmed zero master or infra VMs and all 22 cluster operators converged cleanly:
 
-![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png?v=3)
+![Live ROSA HCP Nodes Across 2 AZs and 22/22 ClusterOperators Available](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/03-h1-live-zero-master-infra-nodes.png?v=4)
 
 *Figure 4: Live `oc get nodes` and `rosa list machinepools` confirming two m5.xlarge worker pools (`workers-0` in us-east-1a, `workers-1` in us-east-1b), zero master or infra nodes, and 22/22 ClusterOperators available.*
 
 Opening the AWS EC2 Console verified the exact billable footprint in our AWS account — just two worker instances instead of ROSA Classic's 7–9 node floor:
 
-![Live AWS EC2 Console Showing Only 2 Running Worker Instances](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/04-h1-live-aws-ec2-two-workers-only.png?v=2)
+![Live AWS EC2 Console Showing Only 2 Running Worker Instances](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/04-h1-live-aws-ec2-two-workers-only.png?v=3)
 
 *Figure 5: Live AWS EC2 Console (us-east-1) visually confirming that only 2 m5.xlarge worker instances bill in our AWS account (account ID masked to 123456789012), compared with ROSA Classic's 7–9 node floor.*
 
@@ -253,13 +253,13 @@ Before committing an enterprise roadmap to ROSA HCP, architects always ask two D
 
 The Software Catalog on our fresh `rosa-h1` cluster confirms both are first-class Red Hat offerings, starting with Red Hat OpenShift AI:
 
-![Live OpenShift Software Catalog Showing Red Hat OpenShift AI GA Tile](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05b-h1-live-ocp-operatorhub-rhoai-ga.png?v=2)
+![Live OpenShift Software Catalog Showing Red Hat OpenShift AI GA Tile](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05b-h1-live-ocp-operatorhub-rhoai-ga.png?v=3)
 
 *Figure 7: Live Software Catalog on `rosa-h1` confirming official Red Hat OpenShift AI availability — the foundation for our upcoming elastic GPU inference lab.*
 
 Alongside AI, the catalog also ships OpenShift Virtualization and the Migration Toolkit for Virtualization (MTV) out of the box:
 
-![Live OpenShift Software Catalog Showing OpenShift Virtualization and MTV GA Tiles](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05c-h1-live-ocp-operatorhub-virt-mtv-ga.png?v=2)
+![Live OpenShift Software Catalog Showing OpenShift Virtualization and MTV GA Tiles](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h1/05c-h1-live-ocp-operatorhub-virt-mtv-ga.png?v=3)
 
 *Figure 8: Live Software Catalog on `rosa-h1` confirming official OpenShift Virtualization and Migration Toolkit for Virtualization (MTV) operators.*
 

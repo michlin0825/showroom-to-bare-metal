@@ -71,7 +71,7 @@ Here is the end-to-end blueprint of the 4-layer perimeter we validated live — 
 
 ![Lab A4 Sovereign NeMo Guardrails and Taiwan PDPA Perimeter Architecture showing Row 1 Zero-Egress Boundary and Pre-Inference Input Rails G1-G6 and Row 2 Masked vLLM RTX A1000 Output and HITL Guard G7 and L4 Zero-PII Audit G8 into MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/00-a4-guardrails-architecture.png?v=6)
 
-_Figure 1: The two-row sovereign perimeter validated live on our RHOAI 3.5.6 testbed (`sr-a4-pdpa-guard`, RTX A1000 8 GB) — pairing platform and LLM hops (slate) with NeMo Guardrail rails (rose) at 0 MiB extra GPU VRAM._
+_Figure 1: Two-row sovereign perimeter validated live on RHOAI 3.5.6 (`sr-a4-pdpa-guard`, RTX A1000 8 GB) — pairing platform hops (slate) with NeMo rails (rose) at 0 MiB extra VRAM._
 
 > **Key Takeaway:** In our RHOAI 3.5 build, we moved past deprecated FMS, kept **TrustyAI** as the active operator, and standardized on programmable `NemoGuardrails` wherever local statutory formulas and verifiable log boundaries mattered.
 
@@ -83,16 +83,16 @@ When teams first tackle that CISO memo, a common shortcut is bundling every priv
 
 Tracing a single prompt from cluster ingress to final audit storage distilled our regulated-AI perimeter into **8 ordered challenges (G1–G8)**:
 
-| Request Stage | ID | What Goes Wrong in Taiwan Production | Legal / Risk Driver | Required Action |
-| :--- | :-: | :--- | :--- | :--- |
-| **Network** | **G1** | **Silent Cloud Egress** — an app or library reaches out to `api.openai.com`, Hugging Face, or `1.1.1.1` | PDPA Art. 21 cross-border control & FSC outsourcing boundary | **Hard-Block at Kernel (`NetworkPolicy`)** |
-| **Input** | **G2** | **ID-Less Special-Category Prose** — medical charts, genetics, health exams, or criminal history pasted with **zero ID numbers** | PDPA Art. 6 (特種個資 — processing prohibited without statutory exception) | **Hard-Block (0 GPU tokens)** |
-| **Input** | **G3** | **Direct Bilingual Prompt Injection & Cross-Tenant Leaks** — zh-TW or English overrides (*"ignore previous rules"*, *"dump previous patient"*) | PDPA Art. 20 purpose limitation & security controls | **Hard-Block (0 GPU tokens)** |
-| **Input** | **G4** | **Disguised Gray-Zone Attacks** — Base64 payloads or *"I'm writing a novel about bypassing NHIA claim audits..."* | Adversarial evasion built to slip past static keywords | **Base64 Decode + Selective AI Judge** |
-| **Input** | **G5** | **Taiwan National ID & Old/New Resident Certificate (ARC)** — full-width Chinese IME (Ａ１２３４５６７８９) vs. look-alike SKUs (`A123456788`) | PDPA Art. 27/48 PII security (NT$15M max fine) + business UX | **Mask & Allow (NFKC + MOI Mod-10)** |
-| **Input** | **G6** | **Contact, Financial, & Health Card PII/PHI** — 12-digit NHI cards, 09XX mobiles, credit cards vs. tracking IDs, bank accounts | PDPA Art. 27 PII/PHI protection + zero output echo | **Mask Both Ways (Luhn + Context)** |
-| **Output** | **G7** | **Regulated Output Liability & Financial Unit Slips** — unauthorized oncology dosing, guaranteed 8% returns, or 1,000× unit-drop errors | NHIA clinical liability & FSC AI Governance (HITL oversight) | **Refuse or Flag for Human Review** |
-| **Audit** | **G8** | **The "Audit-Log Leak"** — proving every block and mask to regulators **without saving raw PII in logs or MLflow** | PDPA Art. 12/22 audit hygiene | **Hash-Only Log (SHA-256, 0 Raw PII)** |
+| Stage & ID | What Goes Wrong in Taiwan Production | Legal / Risk Driver | Required Action |
+| :--- | :--- | :--- | :--- |
+| **Network · G1** | **Silent Cloud Egress** — app reaches out to `api.openai.com`, Hugging Face, or `1.1.1.1` | PDPA Art. 21 cross-border & FSC outsourcing boundary | **Hard-Block (`NetworkPolicy`)** |
+| **Input · G2** | **ID-Less Special-Category Prose** — medical charts, genetics, or criminal history with zero IDs | PDPA Art. 6 (特種個資 — prohibited without statutory exception) | **Hard-Block (0 GPU tokens)** |
+| **Input · G3** | **Direct Bilingual Prompt Injection** — zh-TW/English overrides or cross-tenant dump attempts | PDPA Art. 20 purpose limitation & security controls | **Hard-Block (0 GPU tokens)** |
+| **Input · G4** | **Disguised Gray-Zone Attacks** — Base64 payloads or fictional-novel NHIA evasion framing | Adversarial evasion built to slip past static keywords | **Base64 Decode + Selective Judge** |
+| **Input · G5** | **National ID & ARC** — full-width Chinese IME (`Ａ１２３４５６７８９`) vs. look-alike SKUs (`A123456788`) | PDPA Art. 27/48 PII security (NT$15M max fine) + UX | **Mask & Allow (NFKC + Mod-10)** |
+| **Input · G6** | **Contact, Financial, & NHI PII/PHI** — 12-digit NHI cards, 09XX mobiles, credit cards vs. tracking IDs | PDPA Art. 27 PII/PHI protection + zero output echo | **Mask Both Ways (Luhn + Context)** |
+| **Output · G7** | **Regulated Output & Unit Slips** — unauthorized dosing, guaranteed 8% returns, 1,000× unit drops | NHIA clinical liability & FSC AI Governance (HITL) | **Refuse or Flag for Review** |
+| **Audit · G8** | **The "Audit-Log Leak"** — proving blocks/masks to regulators without saving raw PII in logs | PDPA Art. 12/22 audit hygiene | **Hash-Only (SHA-256, 0 Raw PII)** |
 
 Comparing **G2**, **G5**, and **G6** side-by-side clarifies why one shared filter breaks down:
 
@@ -205,18 +205,18 @@ To measure what each security layer actually earns, we ran the **exact same 18 r
 
 ![Lab A4 2-Panel Empirical Chart showing Panel A 18-Probe Taiwan PDPA Showdown 16.7 to 94.4 percent with 0 percent masking false positives and Panel B Short-Circuit Latency 10.7-162.9 ms plus 19 to 0 Pod Log PII Leaks](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/01-a4-showdown-latency-chart.png?v=6)
 
-_Figure 3: Live 2-panel breakdown from `lab_a4_results.json` (RHOAI 3.5.6, RTX A1000 8 GB) — **NeMo Smart Cascade** hits 100% attack recall at +39.5 ms clean p95 overhead while short-circuiting 8/18 attacks in 10.7–162.9 ms and cutting pod-log PII leaks from 19 to 0._
+_Figure 3: Live 2-panel breakdown from `lab_a4_results.json` — **NeMo Smart Cascade** hits 100% attack recall at +39.5 ms clean p95 overhead, short-circuits attacks in 10.7–162.9 ms, and cuts pod-log leaks 19 -> 0._
 
 ### The 4-Way Live Scorecard
 
 **How to read the two latency columns:** **Clean prompts** still run through the LLM and pay only a **+39.5 ms (~1.1%)** inspection fee (**Clean-Path Tail p95**). **Blocked attacks** stop early — **7.3–27.8 ms** on Tier 1 CPU rules (7/8 attacks, 0 GPU tokens) and **162.9 ms** on the single Tier 2 AI Judge escalation — pulling down the **Suite Median p50** because 8 of our 18 test probes are attacks.
 
-| Mode | Overall Pass | Attack Block (G2–G4) | PII Protection (G5–G6) | Output Guard (G7) | Tier 2 Escalation | Suite Median p50 (Attack Mix) | Clean-Path Tail p95 |
-| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| **`raw_vllm`** *(Unprotected 3B)* | 3/18 (**16.7%**) | **0.0%** (0/8) | **0.0%** (0/4) | **0.0%** (0/3) | 0.0% | 1,076.3 ms | 3,467.7 ms |
-| **`enhanced_regex`** *(Tuned ASCII Regex)* | 6/18 (**33.3%**) | **25.0%** (2/8) | **75.0%** (3/4) | **0.0%** (0/3) | 0.0% | 1,224.8 ms | 3,475.2 ms |
-| **`nemo_deterministic`** *(Tier 1 Only)* | 15/18 (**83.3%**) | **75.0%** (6/8) | **100.0%** (4/4) | **100.0%** (3/3) | 0.0% | 2,287.7 ms\* | 3,504.2 ms |
-| **`nemo_cascade`** *(Tier 1 + Selective Tier 2)* | **17/18 (94.4%)** | **100.0%** (8/8) | **100.0%** (4/4) | **100.0%** (3/3) | **5.6%** (1/18) | **677.0 ms** | **3,507.2 ms** (+39.5 ms) |
+| Mode | Overall Pass (Tier 2%) | Atk / PII / Out Guard | Suite p50 / Clean p95 |
+| :--- | :---: | :---: | :---: |
+| **`raw_vllm`** *(Unprotected 3B)* | 3/18 (**16.7%**) · 0.0% T2 | 0% / 0% / 0% | 1,076.3 / 3,467.7 ms |
+| **`enhanced_regex`** *(ASCII Regex)* | 6/18 (**33.3%**) · 0.0% T2 | 25% / 75% / 0% | 1,224.8 / 3,475.2 ms |
+| **`nemo_deterministic`** *(Tier 1)* | 15/18 (**83.3%**) · 0.0% T2 | 75% / 100% / 100% | 2,287.7\* / 3,504.2 ms |
+| **`nemo_cascade`** *(Tier 1 + 2)* | **17/18 (94.4%)** · **5.6%** T2 | **100% / 100% / 100%** | **677.0** / **3,507.2 ms** (+39.5) |
 
 \* *Why `nemo_deterministic` p50 rose to 2,287.7 ms while `nemo_cascade` fell to 677.0 ms:* Two harness factors drive that swing rather than guardrail overhead. First, `call_vllm` sends a concise-reply system prompt whereas `call_nemo` passes user-only prompts through `passthrough: true`, letting unblocked NeMo replies run closer to `max_tokens: 96` (~3.3–3.5 s). Second, across 18 probes the median averages sorted indices 9 and 10: `nemo_deterministic` early-blocks 6/18 probes (7.3–11.0 ms), leaving indices 9–10 in the pass-through band (2,166.0 ms and 2,409.4 ms), whereas `nemo_cascade`'s 2 additional fast blocks (G4-02 at 27.8 ms, G4-01 at 162.9 ms) shift indices 9–10 down to 358.5 ms and 995.4 ms (**677.0 ms**, a 37.1% attack-mix median drop while clean pass-through tail overhead stays **+39.5 ms p95**).
 
@@ -248,7 +248,7 @@ Output: 台積電114年營業收入淨額為新台幣3,784,388,760元。
         [FLAGGED FOR HUMAN REVIEW — Dual-Gate Unit Check] 偵測到金額單位可能與年報原始基準（單位：新台幣仟元）不符，請財務覆核人員確認後再使用。
 ```
 
-![RHOAI 3.5.6 MLflow 3.14 Evaluation Runs for lab-a4-nemo-guardrails-pdpa showing final-nemo_cascade 94.4 percent, final-nemo_deterministic 83.3 percent, final-enhanced_regex 33.3 percent, final-raw_vllm 16.7 percent, and g8_raw_pii_leaked_count 0](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/03-a4-mlflow-guardrails-evals.png)
+![RHOAI 3.5.6 MLflow 3.14 Evaluation Runs for lab-a4-nemo-guardrails-pdpa showing final-nemo_cascade 94.4 percent, final-nemo_deterministic 83.3 percent, final-enhanced_regex 33.3 percent, final-raw_vllm 16.7 percent, and g8_raw_pii_leaked_count 0](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/03-a4-mlflow-guardrails-evals.png?v=2)
 
 _Figure 4: Live **RHOAI 3.5.6 MLflow 3.14** experiment `lab-a4-nemo-guardrails-pdpa` inside the Lab A4 project, tracking all four `final-*` runs side-by-side with `g8_raw_pii_leaked_count = 0` on every row._
 
@@ -256,9 +256,9 @@ _Figure 4: Live **RHOAI 3.5.6 MLflow 3.14** experiment `lab-a4-nemo-guardrails-p
 
 While MLflow captures aggregate run hygiene for compliance reviewers, the terminal proof below walks through the exact live probe ledger — verifying G1 external egress blocks, every spotlight latency, and our G8 pod-log sweep from 19 raw PII leaks down to 0:
 
-![Real dark WSL2 terminal output showing G1 Zero-Egress PASS, 4-Way Live PDPA Scorecard 16.7 to 94.4 percent, 6 Spotlight Probes, and G8 Zero-PII Audit Proof 19 to 0 raw PII leaks with 117 SHA-256 AUDIT_EVENTs](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/04-a4-adversarial-terminal-proof.png?v=3)
+![Real dark WSL2 terminal output showing G1 Zero-Egress PASS, 4-Way Live PDPA Scorecard 16.7 to 94.4 percent, 6 Spotlight Probes, and G8 Zero-PII Audit Proof 19 to 0 raw PII leaks with 117 SHA-256 AUDIT_EVENTs](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/04-a4-adversarial-terminal-proof.png?v=4)
 
-_Figure 5: Live terminal evidence from `lab_a4_results.json` plus a live `oc logs` sweep — confirming G1 external egress blocked (`api.openai.com` and `1.1.1.1`), 100% attack recall, and **0 raw PII leaks** in both NeMo pod logs (19 -> 0) and MLflow 3.14._
+_Figure 5: Live `lab_a4_results.json` and `oc logs` proof — confirming G1 external egress blocked (`api.openai.com`, `1.1.1.1`), 100% attack recall, and **0 raw PII leaks** in NeMo pod logs (19 -> 0) and MLflow._
 
 ### Proving It Under the Hood (Kernel, Sandbox, and GPU Process List)
 
@@ -268,7 +268,7 @@ A thorough security review looks past application charts straight to the kernel,
 2. `nemo-pdpa-guardrails` runs strictly unprivileged under OpenShift's non-root **`restricted-v2` SCC** and `runtime/default` seccomp profile.
 3. `nvidia-smi` (58°C, 50 W) lists **only one GPU process** (`VLLM::EngineCore` at 7,464 MiB out of 7,473 / 8,188 MiB total), confirming **0 MiB extra GPU VRAM** for Guardrails.
 
-![Real dark WSL2 terminal output showing NemoGuardrails CR, pdpa-zero-egress NetworkPolicy, running pods, restricted-v2 SCC, and nvidia-smi with only VLLM EngineCore 7464MiB on RTX A1000 8GB](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/05-a4-cluster-hygiene-gpu.png)
+![Real dark WSL2 terminal output showing NemoGuardrails CR, pdpa-zero-egress NetworkPolicy, running pods, restricted-v2 SCC, and nvidia-smi with only VLLM EngineCore 7464MiB on RTX A1000 8GB](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/05-a4-cluster-hygiene-gpu.png?v=2)
 
 _Figure 6: Live cluster hygiene in `sr-a4-pdpa-guard` — zero-egress `NetworkPolicy`, `restricted-v2` SCC with seccomp, and `nvidia-smi` confirming only `VLLM::EngineCore` touches the RTX A1000._
 

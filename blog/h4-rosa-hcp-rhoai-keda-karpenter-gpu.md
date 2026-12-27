@@ -31,9 +31,9 @@ Three physical realities break standard Kubernetes autoscaling the moment LLM in
 
 Figure 1 maps the full two-layer architecture inside our private VPC. Notice the clean separation of responsibility: **KEDA and Karpenter never communicate directly.** Their sole handshake is a Pending GPU pod requesting `nvidia.com/gpu: 1` with a matching toleration:
 
-![ROSA HCP 4.22.25 Two-Layer Elastic AI and Private ECR Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/00-h4-keda-karpenter-2layer-ai-arch.png?v=2)
+![ROSA HCP 4.22.25 Two-Layer Elastic AI and Private ECR Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/00-h4-keda-karpenter-2layer-ai-arch.png?v=3)
 
-*Figure 1: Two-layer GPU elasticity on ROSA HCP 4.22.25 — Layer 1 (KEDA on the untainted m5.2xlarge base) scales vLLM pods from verified-TLS Thanos PromQL metrics, while Layer 2 (hosted Karpenter AutoNode in Red Hat's control plane) provisions On-Demand g6.xlarge/g5.xlarge nodes backed by CMK-encrypted private ECR and tuned 750 MB/s gp3 storage.*
+*Figure 1: Two-layer GPU elasticity on ROSA HCP 4.22.25 — Layer 1 (KEDA on m5.2xlarge) scales vLLM from verified-TLS Thanos metrics, while Layer 2 (hosted Karpenter) launches On-Demand g6/g5 GPUs backed by CMK ECR.*
 
 > **Key Takeaway:** Decoupling pod demand (KEDA watching vLLM request queues) from GPU supply (hosted Karpenter watching Pending GPU pods) keeps both controllers simple while allowing each layer to follow its own security and FinOps rules.
 
@@ -43,9 +43,11 @@ Figure 1 maps the full two-layer architecture inside our private VPC. Notice the
 
 Before walking through each production control, Figure 2 pairs our measured cold-start telemetry (before and after hardening) with an auditable monthly FinOps model at public us-east-1 On-Demand rates ($0.8048/hour g6.xlarge EC2 + $0.1710/hour ROSA 4-vCPU license + $0.0816/hour tuned 120 GiB gp3 8000 IOPS / 750 MB/s = **$1.0574/hour** per active GPU node):
 
-![Live ROSA HCP 4.22.25 GPU Cold-Start Telemetry and Monthly FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/01-h4-gpu-coldstart-and-finops-chart.png?v=2)
+![Live ROSA HCP 4.22.25 GPU Cold-Start Telemetry and Monthly FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/01-h4-gpu-coldstart-and-finops-chart.png?v=3)
 
-*Figure 2: Panel A compares live end-to-end boot times across stock NAT/125 MB/s defaults (19m 44s) versus private CMK ECR + 750 MB/s gp3 (14m 57s burst with g6 → g5 failover; 13m 17s 0 → 1 wake-up); Panel B reconciles monthly GPU pool spend against the fixed platform floor.*
+*Figure 2: Panel A compares cold GPU boot times across stock NAT (19m 44s) vs. private ECR + tuned gp3 (14m 57s burst; 13m 17s wake-up); Panel B reconciles GPU spend against the fixed floor.*
+
+Here is the complete before-and-after benchmark table comparing stock defaults against our production-hardened private ECR and SSE-draining stack:
 
 | Live Benchmark Metric (24.58 GB Total Pull) | Stock Default Baseline (NAT + 125 MB/s gp3) | Production-Hardened Stack (Private ECR + 750 MB/s gp3) | Measured Improvement |
 | :--- | :---: | :---: | :--- |
@@ -61,11 +63,11 @@ Before walking through each production control, Figure 2 pairs our measured cold
 
 A common cloud AI FinOps pitfall is quoting headline GPU percentage cuts without showing the fixed platform floor underneath. Using public us-east-1 On-Demand list rates verified December 2026 (illustrative estimate, not a project quote; private discounts excluded), the mandatory 2-worker untainted base ($0.25/hour HCP + 2× m5.2xlarge compute and ROSA licenses) sets a fixed compute floor of **$1,242/month** — all monthly totals below are rounded from exact cents, excluding base worker default root EBS (~$48/month), 24.40 GB private ECR storage (~$2.50/month), and fixed VPC NAT plus ECR interface endpoints (~$128/month), which stay identical across every row:
 
-| Operating Posture (us-east-1 List Rates) | Fixed Base Floor (CP + 2× m5.2xlarge) | Variable GPU Pool ($1.0574/hr g6.xlarge) | Monthly Total | GPU Pool Savings | Total Cluster Savings |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Static Peak 24×7** (2× g6.xlarge, 1,460h) | $1,242 | $1,544 | **$2,786/mo** | Baseline | Baseline |
-| **Interactive Prod Elastic** (1 warm + 110h burst) | $1,242 | **$888** | **$2,131/mo** | **42.5% lower** | **23.5% lower** |
-| **Dev / UAT Scheduled** (10h/day × 22d, 0 off-hrs) | $1,242 | **$233** | **$1,475/mo** | **69.9% lower** vs. 1× ($772) / **84.9% lower** vs. 2× | **26.8% lower** vs. 1× ($2,014) / **47.1% lower** vs. 2× Peak |
+| Operating Posture (us-east-1 List) | Base / GPU Pool | Monthly Total | GPU / Total Savings |
+| :--- | :---: | :---: | :--- |
+| **Static Peak 24×7** *(2× g6.xl, 1,460h)* | $1,242 / $1,544 | **$2,786/mo** | Baseline |
+| **Interactive Prod Elastic** *(1 warm + 110h)* | $1,242 / **$888** | **$2,131/mo** | **−42.5% GPU** / **−23.5% total** |
+| **Dev / UAT Scheduled** *(220h/mo, 0 off-hrs)* | $1,242 / **$233** | **$1,475/mo** | **−69.9% GPU** (−26.8% total) vs. 1× · **−47.1%** vs. 2× |
 
 - **Where Fixed-Floor Dilution Matters:** On a small 1–2 GPU lab cluster, the $1,242/month base accounts for roughly half of peak spend, compressing a 69.9% GPU cut vs. 1× 24×7 to **26.8% total cluster savings** (and compressing the 42.5% elastic GPU cut vs. 2× peak to **23.5% total savings**).
 - **Where Enterprise Scale Multiplies the Payoff:** On an 8-GPU Dev/UAT inference pool ($6,175/month static GPUs + $1,242/month base = $7,417/month), GPUs represent 83.3% of compute spend — so a 220-hour/month off-hours schedule ($1,861/month GPUs + $1,242 base = $3,103/month) translates directly into **~58% total cluster savings** (crossing **60%+** at 10+ GPUs).
@@ -186,7 +188,7 @@ The live terminal proof below shows KEDA mounted `openshift-service-ca-bundle` c
 
 Opening the RHOAI 3.5 Dashboard (authenticated as `platform-eng@example.com` via Amazon Cognito External OIDC over our single SSM tunnel) shows `llama-3-2-3b` registered and serving Ready under the vLLM NVIDIA GPU ServingRuntime for KServe:
 
-![Live RHOAI 3.5 Dashboard Authenticated via Cognito External OIDC Showing Llama-3.2-3B Ready](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/02b-h4-live-rhoai35-dashboard-llm-serving.png)
+![Live RHOAI 3.5 Dashboard Authenticated via Cognito External OIDC Showing Llama-3.2-3B Ready](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/02b-h4-live-rhoai35-dashboard-llm-serving.png?v=2)
 
 *Figure 4: Private RHOAI 3.5 Dashboard logged in as `platform-eng@example.com` via Cognito External OIDC, showing `llama-3-2-3b` in namespace `h4-ai` with 1 warm GPU replica Ready.*
 
@@ -211,7 +213,7 @@ In the peak-burst terminal capture below, the NODECLAIM table shows all three cl
 
 In the Workload AWS EC2 Console (222222222222), **Instances (5)** appear running at peak after Karpenter consolidated from the pricier g5.xlarge fallback back onto two cheaper Multi-AZ g6.xlarge nodes across us-east-1a and us-east-1b (2× g6.xlarge GPUs + 2× m5.2xlarge base + 1× c6i.xlarge SSM Bastion):
 
-![AWS EC2 Console at Peak Burst Showing 2 On-Demand g6.xlarge GPU Nodes Running Across Two AZs](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/06a-h4-live-aws-ec2-gpu-peak-2x-running.png)
+![AWS EC2 Console at Peak Burst Showing 2 On-Demand g6.xlarge GPU Nodes Running Across Two AZs](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/06a-h4-live-aws-ec2-gpu-peak-2x-running.png?v=2)
 
 *Figure 6: Workload AWS EC2 Console (222222222222, us-east-1) at peak GPU burst — 5 Running instances including 2 On-Demand g6.xlarge GPU workers across us-east-1a and us-east-1b.*
 
@@ -285,13 +287,13 @@ Right as we stopped the 28-way burst, we launched a continuous streaming canary 
 
 In OpenShift's live **Observe → Metrics** view below (captured over the full 1-hour window with both PromQL queries visible), we can trace the entire lifecycle left-to-right: 16 running + 12 waiting at burst start, waiting dropping as GPU #2 joins (with a brief 2:14–2:20 PM dip back to 16 running / 12 waiting as Karpenter rebalanced g5.xlarge back to g6.xlarge before peaking near 30 running), and the gentle 1–3 running canary tail completing cleanly during scale-in:
 
-![OpenShift Observe Metrics 1-Hour Curve Showing vLLM Running and Waiting Queues Across Burst and Scale-In](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/04-h4-live-ocp-metrics-vllm-queue-curve.png)
+![OpenShift Observe Metrics 1-Hour Curve Showing vLLM Running and Waiting Queues Across Burst and Scale-In](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/04-h4-live-ocp-metrics-vllm-queue-curve.png?v=2)
 
-*Figure 8: Live OpenShift Observe → Metrics 1-hour chart authenticated via Cognito OIDC, showing `sum(vllm:num_requests_running{namespace="h4-ai"})` (green) and `sum(vllm:num_requests_waiting{namespace="h4-ai"})` (blue) across the full 1 → 2 → 1 burst, g5-to-g6 rebalance, and zero-drop canary window.*
+*Figure 8: Live OpenShift Observe → Metrics 1-hour chart via Cognito OIDC showing `vllm:num_requests_running` (green) and `vllm:num_requests_waiting` (blue) across the 1 → 2 → 1 burst, g5-to-g6 rebalance, and canary window.*
 
 The matching terminal proof below shows the completed canary alongside our surviving warm g6.xlarge GPU node:
 
-![Live Safe 2-to-1 Scale-In Proof Showing 54 of 54 SSE Streams Completed With Zero Drops](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/04b-h4-live-safe-scalein-sse-zero-drops.png?v=2)
+![Live Safe 2-to-1 Scale-In Proof Showing 54 of 54 SSE Streams Completed With Zero Drops](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/04b-h4-live-safe-scalein-sse-zero-drops.png?v=3)
 
 *Figure 9: Live post-scale-in terminal proof showing `h4-sse-canary` Succeeded with `STREAMS_OK=54 (0 drops)` and 1 warm g6.xlarge surviving intact under the three-part SSE drain and PDB.*
 
@@ -317,7 +319,7 @@ Patching `serving.kserve.io/stop="true"` scaled `llama-3-2-3b` to 0 pods immedia
 
 Refreshing the Workload AWS EC2 Console (222222222222) confirms the CFO proof directly in AWS: **Instances (5) dropped cleanly to Instances (3)**, leaving zero GPU instances billing overnight:
 
-![AWS EC2 Console After Off-Hours Scale-to-Zero Showing Zero GPU Instances Remaining](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/06b-h4-live-aws-ec2-gpu-idle-terminated.png)
+![AWS EC2 Console After Off-Hours Scale-to-Zero Showing Zero GPU Instances Remaining](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h4/06b-h4-live-aws-ec2-gpu-idle-terminated.png?v=2)
 
 *Figure 11: Same Workload AWS EC2 Console view (222222222222) after off-hours shutdown — Instances (3) remaining (2× m5.2xlarge base + c6i.xlarge bastion), confirming $0.00/hour GPU spend.*
 
@@ -360,7 +362,7 @@ Scaling this architecture from our 6.46 GB Llama-3.2-3B testbed onto 40–140 GB
 No single minimum-GPU policy fits every enterprise AI workload. Matching `minReplicas` and wake-up mechanics to actual user latency budgets prevents both 13-minute cold-start outages and unnecessary 24×7 GPU burn:
 
 | Workload Tier | Recommended GPU Policy | Live Timing / SLA | Monthly GPU Cost (g6.xlarge) |
-| :--- | :--- | :--- | :---: |
+| :--- | :--- | :--- | :--- |
 | **Option A: Interactive Prod (Chat, RAG, Agents)** | `minReplicas: 1` warm On-Demand GPU + KEDA burst (1 → N) + 3-part SSE drain | **0s** baseline latency; **13–15m** burst capacity; **0** SSE drops | **$888/mo** (1 warm + 110h burst, 42.5% lower vs. 2× Peak) |
 | **Option B: Dev, UAT, & Business-Hours Internal AI** | CronJob toggling `serving.kserve.io/stop="true"` at 19:00 and `"false"` at 08:30 | **0s** during business hours (after 13m 17s pre-shift wake); **$0/hr** nights/weekends | **$233/mo** GPU pool (220h/mo: 69.9% lower GPU spend / 26.8% lower total cluster vs. 1× 24×7) |
 | **Option C: Async / Offline Batch Inference** | Scale-to-zero (min=0) behind an async queue (SQS/KEDA) or AI Gateway request-holding proxy | **13–15m** cold start absorbed transparently by async queue | Pay strictly per batch job minute |

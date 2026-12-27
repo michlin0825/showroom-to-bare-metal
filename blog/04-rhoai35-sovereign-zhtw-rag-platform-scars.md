@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 Even scaling an LLM 40× from a local 3B model to a 120B cloud model still missed **3 of 10** Taiwan statutory law cases on our N = 10 smoke probe (40% vs. 70%). Closing that accuracy gap with public cloud APIs runs straight into data sovereignty rules for regulated banks and hospitals.
 
-In this walkthrough, we validated an event-driven Sovereign RAG ingestion platform using **Non-PRC** *(non-People's Republic of China)* model weights and OCR engines on an on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** testbed. Along the way, we resolved five control-plane surprises declaratively, cut table chunk bloat by **54.6%**, accelerated CPU embedding **1.42×**, and sized a **1,800-company Taiwan filing burst** at **7.9–14.7 hours** for Docling parsing (**17.6–21.9 hours** full end-to-end KFP v2 DAG including CPU embedding) on 20 ephemeral workers.
+In this walkthrough, we validated an event-driven Sovereign RAG ingestion platform using **Non-PRC** *(non-People's Republic of China)* model weights and OCR engines on a bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** testbed. Along the way, we resolved five control-plane surprises declaratively, cut table chunk bloat by **54.6%**, accelerated CPU embedding **1.42×**, and sized a **1,800-company Taiwan filing burst** at **7.9–14.7 hours** for Docling parsing (**17.6–21.9 hours** full end-to-end KFP v2 DAG including CPU embedding) on 20 ephemeral workers.
 
 *(Part 04 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 1 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -51,7 +51,7 @@ Enterprise RAG breaks down when document processing and live Q&A share one monol
 
 ![Plane 1 Event-Driven Sovereign zh-TW Ingestion Architecture on Red Hat OpenShift AI 3.5.6 showing separate Document Landing S3 vs KFP Artifact S3, MinIO webhook, mariadb-dspa latin1, 4-step KFP v2 DAG, and Milvus 2.5.27 UTF-8](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=5)
 
-_Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI 3.5.6 — separating **Document Landing S3** (`s3://s3-a3-rag-docs`) from **KFP Artifact S3** (`s3://pipelines`) and isolating `mariadb-dspa` (`latin1` metadata) from native UTF-8 Milvus 2.5.27, which sits at the right edge as the decoupled handoff boundary into Plane 2 (Post #06)._
+_Figure 1: Plane 1 Sovereign Ingestion Architecture on RHOAI 3.5.6 — separating Document Landing S3 (`s3-a3-rag-docs`) from KFP Artifact S3 (`pipelines`), and isolating `mariadb-dspa` (`latin1`) from native UTF-8 Milvus 2.5.27._
 
 Across our 3-part Sovereign RAG arc, **Part 1 (this post)** hardens the platform and burst sizing; **[Part 2 (Post #05)](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** zooms into 292 real untouched Taiwan PDF pages plus our 1 synthetic 0-byte CPA scan; and **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** proves Plane 2 hybrid retrieval, 8 GB VRAM physics, and Taiwan **TMMLU+** *(Taiwan Massive Multitask Language Understanding Plus)* closure.
 
@@ -113,9 +113,9 @@ To keep our 8 vCPU node lean, `07-kfp-s3-webhook.yaml` swaps a 4+ vCPU Kafka + K
 
 For edge, SMB, and departmental clusters, this bridge is lean and easy to audit. In multi-node production, swapping single-node MinIO for HA Red Hat OpenShift Data Foundation (ODF / Ceph) or enterprise S3 — and promoting to Red Hat Streams for Apache Kafka + **Kubernetes Event-Driven Autoscaling (KEDA)** once uploads exceed 100+/sec or need multi-consumer fan-out across RAG, Data Loss Prevention (DLP), and archival — requires zero changes to the KFP v2 pipeline itself.
 
-![Live terminal proof showing kfp-s3-webhook running at 1m CPU and 30Mi RAM with a 25m CPU request, separated MinIO buckets milvus, pipelines, and s3-a3-rag-docs, and the PDF-only webhook event rule](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/10-webhook-25m-and-s3-split-cli.png?v=2)
+![Live terminal proof showing kfp-s3-webhook running at 1m CPU and 30Mi RAM with a 25m CPU request, separated MinIO buckets milvus, pipelines, and s3-a3-rag-docs, and the PDF-only webhook event rule](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/10-webhook-25m-and-s3-split-cli.png?v=3)
 
-_Figure 2: Live bare-metal footprint and S3 split proof — `kfp-s3-webhook` idling at **1m CPU / 30 MiB RAM** (25m CPU request), cleanly separated MinIO buckets (`milvus/`, `pipelines/`, `s3-a3-rag-docs/`), and the `s3:ObjectCreated:*` webhook trigger scoped strictly to `suffix=".pdf"`._
+_Figure 2: Live bare-metal footprint and S3 split — `kfp-s3-webhook` idling at **1m CPU / 30 MiB RAM**, separated MinIO buckets (`milvus/`, `pipelines/`, `s3-a3-rag-docs/`), and the PDF-only webhook rule._
 
 ---
 
@@ -146,9 +146,9 @@ Rather than running manual `ALTER TABLE` statements on an Operator-managed datab
 
 For production clusters beyond a lab, teams have three clean options: pure-ASCII `\uXXXX` escapes (our portable lab choice, paired with ASCII-slugged S3 object keys), baking UTF-8 helper modules directly into the worker container image so CJK source never touches MariaDB, or configuring Red Hat's officially supported external `utf8mb4` database (`dspa.spec.database.externalDB`) — which is also required if users upload raw non-ASCII filenames (such as `台積電年報.pdf`) as pipeline run parameters.
 
-![Live SQL and Python verification showing mariadb-dspa PipelineRuntimeManifest columns using latin1 alongside Milvus 2.5.27 ICU tokenizer storing native UTF-8 Traditional Chinese chunks](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/11-mariadb-latin1-vs-milvus-utf8-cli.png)
+![Live SQL and Python verification showing mariadb-dspa PipelineRuntimeManifest columns using latin1 alongside Milvus 2.5.27 ICU tokenizer storing native UTF-8 Traditional Chinese chunks](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/11-mariadb-latin1-vs-milvus-utf8-cli.png?v=2)
 
-_Figure 3: Direct schema and storage proof — `mariadb-dspa` enforces `latin1` on KFP v2's `run_details.PipelineRuntimeManifest` metadata column, while Milvus 2.5.27 runs its native `icu` tokenizer and stores authentic UTF-8 Traditional Chinese (`[領域:FSC | 對象:2882 | ...]`) end-to-end._
+_Figure 3: Direct schema proof — `mariadb-dspa` enforces `latin1` on KFP v2 `PipelineRuntimeManifest`, while Milvus 2.5.27 runs its native `icu` tokenizer storing authentic UTF-8 Traditional Chinese chunks._
 
 ### 2. IBM Granite 278M CPU bfloat16 Stall + Docling Whitespace Bloat (54.6% Cut)
 
@@ -202,26 +202,28 @@ Pinning our worker image (`08-rag-worker-build.yaml`) to `fedora:40` (Python 3.1
 
 With all five control-plane hurdles resolved, we dropped **all 293 pages** (292 untouched public pages plus 1 synthetic 200-DPI 0-byte CPA scan) into `s3://s3-a3-rag-docs`. Every upload triggered `kfp-s3-webhook` -> KFP v2 -> Milvus 2.5 automatically:
 
-![Live Red Hat OpenShift AI 3.5.6 KFP v2 DAG for TSMC 2025 92-page annual report showing green Complete status and right-hand Scalar Metrics drawer with docling_elapsed_sec 289.81, inserted_chunks 641, and pages 92](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/01-kfp-v2-tsmc-dag-metrics.png)
+![Live Red Hat OpenShift AI 3.5.6 KFP v2 DAG for TSMC 2025 92-page annual report showing green Complete status and right-hand Scalar Metrics drawer with docling_elapsed_sec 289.81, inserted_chunks 641, and pages 92](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/01-kfp-v2-tsmc-dag-metrics.png?v=2)
 
-_Figure 4: Live RHOAI 3.5.6 KFP v2 run `s3-fsc-tsmc-2330-2025-annual-081415` (zoomed onto the final two stages: `embed_milvus_delta_upsert` -> `verify_milvus_log_mlflow`) — all 4 stages green Complete with **`pages: 92`**, **`docling_elapsed_sec: 289.81` (0.317 p/s)**, **`inserted_chunks: 641`**, and **`milvus_total_active: 649`** (641 TSMC chunks + 8 chunks from our earlier Cathay scanned-CPA canary)._
+_Figure 4: Live RHOAI 3.5.6 KFP v2 run `s3-fsc-tsmc-2330-2025-annual-081415` — all four DAG stages Complete with **`pages: 92`**, **`docling_elapsed_sec: 289.81`** (0.317 p/s), **`inserted_chunks: 641`**, and **`milvus_total_active: 649`**._
 
-Zooming out from that single TSMC run to the full **Pipelines -> Runs** ledger in Figure 5 confirms that the exact same event-driven pipeline completes cleanly across financial reports, scanned CPA audits, and oncology amendment bulletins side-by-side:
+That `milvus_total_active: 649` total reflects the 641 TSMC chunks added on top of the 8 chunks from our earlier Cathay scanned-CPA canary. Zooming out from that single TSMC run to the full **Pipelines -> Runs** ledger in Figure 5 confirms that the exact same event-driven pipeline completes cleanly across financial reports, scanned CPA audits, and oncology amendment bulletins side-by-side:
 
-![Live Red Hat OpenShift AI 3.5.6 Pipelines Runs view showing all multi-industry green Complete runs across NHIA Ch.9, Cathay FHC 2882, TSMC 2330, and Cathay 0-byte scanned CPA OCR](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/02-kfp-v2-runs-multi-industry.png)
+![Live Red Hat OpenShift AI 3.5.6 Pipelines Runs view showing all multi-industry green Complete runs across NHIA Ch.9, Cathay FHC 2882, TSMC 2330, and Cathay 0-byte scanned CPA OCR](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/02-kfp-v2-runs-multi-industry.png?v=2)
 
-_Figure 5: Multi-industry **Pipelines -> Runs** dashboard showing all five corpus runs green Complete — `s3-nhia-nhia-amend-96...` (Dec amendment, 10.36 s Docling / 2m 26s total DAG, 4 chunks), `s3-nhia-nhia-sec9-115112...` (109p, 179.73 s / 7m 26s DAG, 318 chunks), `s3-fsc-cathay-2882-202...` (82p, 482.4 s / 11m 57s DAG, 379 chunks), `s3-fsc-tsmc-2330-2025...` (92p, 289.81 s / 10m 48s DAG, 641 chunks), and `s3-fsc-cathay-2882-cpa...` (1p 0-byte scan, 10.85 s / 2m 12s DAG, 8 chunks) — plus the remaining Dec 2026 NHIA bulletins (293 pages total). End-to-end DAG duration includes CPU Granite embedding and ephemeral pod scheduling alongside Docling parsing._
+_Figure 5: Multi-industry **Pipelines -> Runs** dashboard showing all eight green Complete runs across NHIA Chapter 9 amendments, Cathay FHC 2882 (379 chunks), TSMC 2330 (641 chunks), and Cathay's 0-byte CPA scan (8 chunks)._
+
+End-to-end DAG duration in Figure 5 includes CPU Granite embedding and ephemeral pod scheduling alongside Docling parsing: NHIA Ch.9 109p took 179.73 s Docling (7m 26s total DAG, 318 chunks), Cathay 82p took 482.4 s (11m 57s DAG, 379 chunks), TSMC 92p took 289.81 s (10m 48s DAG, 641 chunks), and Cathay's 1p 0-byte CPA scan took 10.85 s (2m 12s DAG, 8 chunks).
 
 Notice an important capacity-planning nuance in **Figure 5**: Cathay FHC (82 pages, 482.4 s, 0.170 p/s) took **1.66× longer** in total Docling parse time than TSMC (92 pages, 289.81 s, 0.317 p/s) despite having 10 fewer pages — **1.87× slower per page**. Docling throughput tracks **table and visual density, not raw page count**: Cathay's report packs dense 40-row **IFRS-17** *(insurance-contract accounting)* tables and red corporate chop seals (印鑑).
 
 Anchored on our measured TSMC-density parse rate of 92 pages in 289.81 s (~0.317 p/s on 4 CPU cores), sizing Taiwan's annual **Apr–Jun 1,800-company (~180,000-page)** filing burst requires tracking **both** Docling parsing and full end-to-end DAG wall time (which adds CPU Granite embedding and ephemeral pod scheduling from Figure 5: 648 s for TSMC 92p and 717 s for Cathay 82p):
 
-- **Docling Parsing Only (20 ephemeral 4-vCPU workers):** **7.9 hrs** at TSMC density (0.317 p/s) to **14.7 hrs** at Cathay IFRS-17 density (0.170 p/s).
+- **Docling Parsing Only (20 ephemeral 4-vCPU workers):** **7.9 hrs** at TSMC density (0.317 p/s) to **14.7 hrs** at Cathay IFRS-17 density (0.170 p/s), or an estimated **3.3–4.9 hrs** on 4 GPU Docling workers (8–12× per GPU).
 - **Full End-to-End KFP v2 DAG (Parse + CPU Granite Embed + Pod Scheduling, 20 workers):** **17.6 hrs** at TSMC density (92p / 648 s) to **21.9 hrs** at Cathay density (82p / 717 s) — still finishing within one 24-hour window on 20 ephemeral CPU workers, or dropping sharply once Granite embedding moves onto GPU nodes.
 
 ![Plane 1 Measured Throughput chart showing Taiwan FSC 1,800-company 180,000-page burst sizing across 1 CPU worker 157.5h, 20 ephemeral KFP ParallelFor CPU workers 7.9h, and 4 GPU workers 3.3 to 4.9h alongside compact_md 54.6 percent chunk bloat cut and float32 1.42x tuning wins](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06-burst-sizing-and-optimization.png?v=4)
 
-_Figure 6: Measured **Docling parse-only** burst sizing (180,000 pages at live TSMC-density 92p / 289.81 s = ~0.317 p/s) — **1 CPU worker (4 vCPU) = 157.5 hrs (6.6 days)**, scaling horizontally to **20 ephemeral KFP v2 `ParallelFor` CPU workers (80 vCPU total burst) = 7.9 hrs parse-only** (**14.7 hrs** at Cathay density; **17.6–21.9 hrs full end-to-end DAG** including CPU embedding and pod scheduling), or **4 GPU Docling workers = 3.3–4.9 hrs parse-only (est. at 8–12× per GPU)**._
+_Figure 6: Measured Docling parse-only burst sizing across 180,000 pages (TSMC 0.317 p/s) — **1 CPU = 157.5 hrs**, **20 KFP v2 `ParallelFor` CPUs = 7.9 hrs**, or **4 GPUs = 3.3–4.9 hrs**._
 
 > **Key Takeaway:** Building on OpenShift AI KFP v2 let us validate the entire sovereign ingestion pipeline on a budget-constrained single-node testbed while keeping the exact same `ParallelFor` manifests ready to scale across enterprise CPU and GPU pools for seasonal 180,000-page bursts.
 

@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 Most RAG tutorials look effortless because the author hand-extracts two clean paragraphs before indexing. Real Taiwan corporate filings and healthcare reimbursement bulletins are far less forgiving, mixing double-page spreads, 0-byte scanned audit reports, and borderless two-column amendment tables that silently poison LLMs with repealed rules.
 
-Rather than pre-slicing toy pages, we dropped **292 untouched public pages** of real Taiwan filings plus **1 synthetic 200-DPI 0-byte scanned CPA page** (293 pages total) straight into our on-premises `platform: none` **Red Hat OpenShift AI (RHOAI) 3.5.6** pipeline. Five annotated 250-DPI proofs below show how layout-aware parsing, OCR triage, and spatial cutting trimmed table chunk bloat by **54.6%**, recovered the 0-byte CPA scan at **3.55% whitespace-normalized Character Error Rate (CER)**, and exercised immediate clause-level soft-superseding on **2 legacy chunks** out of 318.
+Rather than pre-slicing toy pages, we dropped **292 untouched public pages** of real Taiwan filings plus **1 synthetic 200-DPI 0-byte scanned CPA page** (293 pages total) straight into our bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** pipeline. Five annotated 250-DPI proofs below show how layout-aware parsing, OCR triage, and spatial cutting trimmed table chunk bloat by **54.6%**, recovered the 0-byte CPA scan at **3.55% whitespace-normalized Character Error Rate (CER)**, and exercised immediate clause-level soft-superseding on **2 legacy chunks** out of 318.
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -32,7 +32,9 @@ Below, this two-plane map separates our **five ingestion-led document challenges
 
 ![Two-Plane Map of All 10 Taiwan Enterprise RAG Challenges splitting Plane 1 Offline Ingestion C1-C4 and C7 in Post 05 from Plane 2 Online Retrieval and GPU Physics C5-C6 and C8-C10 in Post 06](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00-taiwan-pdf-10challenges-map.png?v=4)
 
-_Figure 1: Visual map of all 10 real-world Taiwan RAG hurdles across our 293-page corpus (292 untouched public pages + 1 synthetic 0-byte CPA scan) — isolating Plane 1 ingestion challenges (**C1–C4, C7**, covered in this post) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**, benchmarked in Part 3)._
+_Figure 1: Visual map of all 10 Taiwan RAG hurdles across our 293-page corpus — separating Plane 1 ingestion challenges (**C1–C4, C7**) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**)._
+
+Here are the five Plane 1 ingestion hurdles we walk through below with 250-DPI ground-truth crops:
 
 | ID | Plane 1 Ingestion Trap (Covered in This Post) | Exact Technique Used | Section |
 | :-: | :--- | :--- | :-: |
@@ -50,9 +52,9 @@ Plane 2's five online retrieval and GPU challenges (**C5–C6, C8–C10**) — h
 
 Opening `tsmc-2330-2025-annual.pdf` to **PDF Page 65** (printed book spread pp. 126–127) explains immediately why naive PDF parsers corrupt financial RAG. TSMC prints **two complete 5-column income statements side-by-side on one wide landscape page**: Consolidated (台積公司及子公司財務報表) on the left and Standalone (台積公司財務報表) on the right, each topped by a tiny 單位：新台幣仟元 (*Unit: NT$ Thousands*) caption.
 
-![C1 Ground Truth real 250-DPI crop of TSMC 2025 Annual Report p.65 showing side-by-side Consolidated 3,809,054,272 and Standalone 3,784,388,760 tables with red, green, and orange callout boxes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c1-tsmc-spread.png?v=2)
+![C1 Ground Truth real 250-DPI crop of TSMC 2025 Annual Report p.65 showing side-by-side Consolidated 3,809,054,272 and Standalone 3,784,388,760 tables with red, green, and orange callout boxes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c1-tsmc-spread.png?v=3)
 
-_Figure 2: Real 250-DPI crop of `tsmc-2330-2025-annual.pdf` p.65 — Red Box = Consolidated Net Revenue (3,809,054,272, +32%), Green Box = Standalone Net Revenue (3,784,388,760, +31%) & Cost of Goods Sold (COGS, 1,564,313,067), Amber Boxes = detached 單位：新台幣仟元 headers, Blue Dashed Line = double-page spread seam._
+_Figure 2: Real 250-DPI crop of `tsmc-2330-2025-annual.pdf` p.65 — isolating Consolidated (3,809,054,272, Red) and Standalone (3,784,388,760, Green) tables plus detached 單位：新台幣仟元 headers (Amber) across the center spread seam._
 
 Traditional stream-order parsers like PyPDF scan horizontally across the entire page width, interleaving Left Row 1 (3,809,054,272) straight into Right Row 1 (3,784,388,760) as a scrambled line of digits.
 
@@ -71,9 +73,9 @@ Taiwan corporate statements stack four subtle layout traps inside the same finan
 3. **Detached Unit Captions & Red Corporate Chop Seals (印鑑):** On p.51, 單位：新台幣仟元，惟每股盈餘為元 floats in the upper-right margin outside the table grid, while three official red chop seals sit below.
 4. **Detached Statement & Subsidiary Headings (Our Initial Miss):** On p.51 and p.59, Docling emitted standalone statement headings (such as 越南國泰人壽保險有限公司 簡明綜合損益表) separately from the numeric tables below, causing our initial benchmark run to rank the heading #1 and miss the numbers entirely.
 
-![C2 Ground Truth multi-region real 250-DPI crop of Cathay FHC 2882 p.51 showing Code 41000 337,809,583 plus red corporate chop seals and p.59 showing detached Vietnam Cathay Life heading, unit caption, and accounting parentheses (2,969,734)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c2-cathay-tables-seals.png?v=2)
+![C2 Ground Truth multi-region real 250-DPI crop of Cathay FHC 2882 p.51 showing Code 41000 337,809,583 plus red corporate chop seals and p.59 showing detached Vietnam Cathay Life heading, unit caption, and accounting parentheses (2,969,734)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c2-cathay-tables-seals.png?v=3)
 
-_Figure 3: Multi-region 250-DPI crop of `cathay-2882-2025-annual.pdf` pp. 51 & 59 — isolating Code 41000 (NT$337,809,583 thousand), detached 單位：新台幣仟元 (Amber), detached subsidiary heading (Blue), accounting parentheses ( 2,969,734 ), and official red corporate chop seals (印鑑)._
+_Figure 3: Multi-region 250-DPI crop of `cathay-2882-2025-annual.pdf` pp. 51 & 59 — showing Code 41000 (NT$337,809,583 thousand), detached 單位：新台幣仟元 (Amber), subsidiary heading (Blue), parentheses `(2,969,734)`, and red seals._
 
 Solving this cleanly took a matched **Ingestion + Retrieval pair**. During ingestion (Plane 1), `10-compile-kfp-pipeline.py` stamps every FSC TableFormer table chunk with a 6-field zh-TW metadata header, a sequential table `clause_id` (`2882-T1`, `2882-T2`, ...), and Taiwan FSC's static default currency annotation (`單位:新台幣仟元(若未另註)`):
 
@@ -93,7 +95,7 @@ Rather than blindly merging headings and full multi-row tables into oversized ch
 
 In Taiwan financial filings and bank credit packages, stamped **CPA Audit Reports (會計師查核報告)** are routinely embedded as flat raster scans inside otherwise digital PDFs. To test this honestly, we rasterized Cathay FHC p.48 at 200 DPI (0 embedded text bytes) and uploaded `fsc/cathay-2882-cpa-scanned-ocr.pdf` straight to S3.
 
-![C3 Ground Truth real 250-DPI crop of Cathay FHC 2882 p.48 CPA Audit Report showing Audit Title, CPA Opinion, and Key Audit Matters with PyPDF 0 chars vs Docling plus Tesseract 5 chi_tra 3,379 chars verdict](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c3-cathay-cpa-ocr.png)
+![C3 Ground Truth real 250-DPI crop of Cathay FHC 2882 p.48 CPA Audit Report showing Audit Title, CPA Opinion, and Key Audit Matters with PyPDF 0 chars vs Docling plus Tesseract 5 chi_tra 3,379 chars verdict](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c3-cathay-cpa-ocr.png?v=2)
 
 _Figure 4: Real 250-DPI crop of `cathay-2882-cpa-scanned-ocr.pdf` (p.48 CPA Audit Report) — Red = Audit Title, Green = CPA Opinion, Blue = Key Audit Matters (關鍵查核事項)._
 
@@ -115,7 +117,7 @@ Healthcare compliance (健保給付規定) creates a completely different hazard
 - **Adjacent 9.1.2. Anastrozole (five lines below):** Principle duration **not exceeding 5 years** (不超過五年為原則).
 - **Adjacent 9.1.3. Letrozole (bottom of the same page):** Maximum daily dose **2.5 mg**, usage **must not exceed 4 years** (不得超過四年).
 
-![C4 Ground Truth real 250-DPI crop of NHIA Chapter 9 p.1 showing 9.1.1 Exemestane exclusion and 3-year limit in green and red vs neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole 2.5mg 4-year trap clauses in orange](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png)
+![C4 Ground Truth real 250-DPI crop of NHIA Chapter 9 p.1 showing 9.1.1 Exemestane exclusion and 3-year limit in green and red vs neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole 2.5mg 4-year trap clauses in orange](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=2)
 
 _Figure 5: Real 250-DPI crop of `nhia-sec9-1151123.pdf` p.1 — illustrating how naive fixed-character chunking bleeds 9.1.2's **5-year** cap and 9.1.3's **4-year** cap directly into 9.1.1 Exemestane's **3-year** statutory rule._
 
@@ -133,9 +135,9 @@ This final document-engineering hurdle is the one no out-of-the-box cloud or ope
 
 The official amendment PDF (`nhia-amend-967-v2-1160101.pdf`) prints a **two-column side-by-side comparison table (修訂對照表)**: **Revised Rules (修訂後給付規定)** on the left and **Original Repealed Rules (原給付規定)** on the right. Because NHIA bulletins often insert Chinese kerning spaces (修 訂 後) and omit inner grid borders, even TableFormer sometimes sees free-floating text columns (`doc.tables == []`). Indexing both columns together hands clinicians contradictory rules for the exact same drug.
 
-![C7 Ground Truth real 250-DPI Left-Right crop of NHIA 9.67 Ponatinib amendment showing bold crimson dashed vertical spatial cut at x=48 percent keeping Col 0 Active 116/01/01 and dropping Col 1 Legacy on the left plus Drug Price Table locking Row 1 BC27269100 15mg 1,674 to 1,215 on the right](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=3)
+![C7 Ground Truth real 250-DPI Left-Right crop of NHIA 9.67 Ponatinib amendment showing bold crimson dashed vertical spatial cut at x=48 percent keeping Col 0 Active 116/01/01 and dropping Col 1 Legacy on the left plus Drug Price Table locking Row 1 BC27269100 15mg 1,674 to 1,215 on the right](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=4)
 
-_Figure 6: Real 250-DPI Left-Right ground-truth proof for **C7** — **Left:** Bold crimson dashed cut at x = 48% (Docling `prov[0].bbox.l < 0.48 * pg_w`) keeps **Col 0 (修訂後給付規定, Green)** while physically discarding **Col 1 (原給付規定, Red X)**. **Right:** Row 1 price lock (BC27269100 15 mg: NT$1,674 -> NT$1,215) cleanly separated from Row 2 (45 mg: NT$4,941 -> NT$3,280)._
+_Figure 6: Real 250-DPI **C7** proof — Left: spatial cut (`bbox.l < 48%`) keeps Col 0 (Green) and drops Col 1 (Red X); Right: Row 1 price lock (`1,674 -> 1,215`) isolated from Row 2._
 
 Our deterministic fix leverages a quiet superpower inside Docling: **every extracted text element carries exact PDF page coordinates (`item.prov[0].bbox.l` in points)**. When an NHIA amendment table lacks inner borders (`doc.tables == []`), we fall back to spatial coordinates and discard every element whose left edge starts past 48% of page width (`pg_w * 0.48`), leaving a 2% safety margin left of the center divider. In production, we recommend deriving that cut dynamically from the 原給付規定 header cell's `bbox.l` whenever present, falling back to `0.48 * pg_w`.
 
@@ -175,11 +177,11 @@ for cid in stats.get("supersede_clauses", []):
 
 Dropping `nhia-amend-967-v2-1160101.pdf` into S3 produced this exact live Milvus verification:
 
-![Live WSL2 terminal output showing Milvus 2.5 taiwan_sovereign_rag with nhia-sec9-1151123 having 316 ACTIVE and 2 SUPERSEDED chunks, nhia-amend-967-v2-1160101 ACTIVE 116/01/01, C7 Docling Col 0 only diff vs PyPDF soup, and C3 PyPDF 0 chars vs Docling Tesseract chi_tra recovery](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png?v=2)
+![Live WSL2 terminal output showing Milvus 2.5 taiwan_sovereign_rag with nhia-sec9-1151123 having 316 ACTIVE and 2 SUPERSEDED chunks, nhia-amend-967-v2-1160101 ACTIVE 116/01/01, C7 Docling Col 0 only diff vs PyPDF soup, and C3 PyPDF 0 chars vs Docling Tesseract chi_tra recovery](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png?v=3)
 
-_Figure 7: Live terminal proof — Milvus 2.5 (1,970 total chunks across our 293 PDF pages plus 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3) immediately flipped the 2 legacy 9.67 chunks inside the 109-page base PDF to **SUPERSEDED** while leaving 316 chunks **ACTIVE** (demonstrating the immediate supersede mechanic; production requires the `effective_date <= query_date` staging filter above), with zero 原給付規定 contamination and Tesseract 5 CPA OCR recovery (3.55% CER)._
+_Figure 7: Live Milvus 2.5 verification (1,970 chunks total) — 2 legacy 9.67 chunks flipped to **SUPERSEDED** while 316 stay **ACTIVE**, zero Col-1 leaks, 3,355-char CPA OCR body, and native Milvus REST v2 proof._
 
-Two authentic details visible in Figure 7 are worth calling out directly: the 3 superseded rows under `nhia-amend-967-v2-1160101.pdf` come from an earlier pre-spatial-cut test pass cleanly retired by our final `bbox.l < 48%` run, and `nhia-price-967-v2-1160101.pdf` shows NHIA's 115/11/23 fallback metadata date because the tabular price sheet omits the prose `自 116 年 1 月 1 日生效` header while preserving 116/01/01 verbatim inside each extracted price row.
+That 1,970-chunk total spans our 293 PDF pages plus the 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3; as noted above, this proves the immediate supersede mechanic while live hospital cutovers add the `effective_date <= query_date` staging filter. Two authentic details visible in Figure 7 are worth calling out directly: the 3 superseded rows under `nhia-amend-967-v2-1160101.pdf` come from an earlier pre-spatial-cut test pass cleanly retired by our final `bbox.l < 48%` run, and `nhia-price-967-v2-1160101.pdf` shows NHIA's 115/11/23 fallback metadata date because the tabular price sheet omits the prose `自 116 年 1 月 1 日生效` header while preserving 116/01/01 verbatim inside each extracted price row.
 
 > **Key Takeaway:** Pairing PDF bounding-box geometry (`bbox.l < 48%`) with clause-level `status="superseded"` metadata lets regulated teams ingest live policy amendments safely without losing historical auditability.
 

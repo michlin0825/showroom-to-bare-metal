@@ -21,9 +21,9 @@ call_maas() {
   code=$(curl -sk -o "$tmp" -w "%{http_code}" -H "$CT" -H "Authorization: Bearer $key" -d "$body" "$MAAS")
   echo ">>> $label  [HTTP $code]"
   if [ "$code" = "200" ]; then
-    jq -c '{model, usage: {prompt: .usage.prompt_tokens, completion: .usage.completion_tokens, total: .usage.total_tokens}}' "$tmp"
+    jq -r '"    model=" + .model + " | tok(in=" + (.usage.prompt_tokens|tostring) + ", out=" + (.usage.completion_tokens|tostring) + ", tot=" + (.usage.total_tokens|tostring) + ")"' "$tmp"
   else
-    txt=$(tr '\n' ' ' < "$tmp" | cut -c1-82)
+    txt=$(tr '\n' ' ' < "$tmp" | cut -c1-120)
     echo "    ${txt:-<empty body — rejected at Envoy/Authorino edge>}"
   fi
   rm -f "$tmp"

@@ -34,7 +34,7 @@ Figure 1 maps how the Hosted Control Plane orchestrates three strictly isolated 
 
 ![ROSA HCP 4.22.25 Dual-Lane Compute Architecture](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/00-h3-karpenter-lanes-hcp-arch.png?v=3)
 
-*Figure 1: Three-lane compute architecture on ROSA HCP 4.22.25 — Red Hat's Hosted Control Plane runs both Cluster Autoscaler and Karpenter AutoNode with zero worker overhead, cleanly separating Lane 0 (untainted platform base), Lane 1 (fixed m5.xlarge CAPI MachineDeployments), and Lane 2 (right-sized Karpenter Spot/On-Demand instances).*
+*Figure 1: Three-lane compute architecture on ROSA HCP 4.22.25 — Hosted Control Plane runs both autoscalers with zero worker overhead, isolating Lane 0 (base), Lane 1 (fixed CAPI), and Lane 2 (Karpenter Spot/OD).*
 
 > **Key Takeaway:** Hosting Karpenter AutoNode inside the ROSA HCP control plane eliminates controller node overhead and upgrade toil while giving burst workloads direct, multi-family EC2 Fleet bin-packing.
 
@@ -44,9 +44,11 @@ Figure 1 maps how the Hosted Control Plane orchestrates three strictly isolated 
 
 Before diving into controller mechanics and live terminal proofs, Figure 2 puts our measured 50-pod telemetry side by side with an auditable monthly FinOps model at public us-east-1 list rates ($0.25/hour HCP, $0.192/hour m5.xlarge EC2, $0.171 per 4 vCPU/hour ROSA On-Demand license, and a 60% Spot EC2 discount):
 
-![Live 50-Pod Burst Telemetry and Monthly ROSA HCP FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/01-h3-burst-latency-and-finops-chart.png?v=2)
+![Live 50-Pod Burst Telemetry and Monthly ROSA HCP FinOps Model](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/01-h3-burst-latency-and-finops-chart.png?v=3)
 
-*Figure 2: Panel A summarizes live measured timings across all four benchmark phases; Panel B models monthly cluster compute and ROSA spend for an 8-hour/day business burst (240 hours/month active, 490 hours/month idle) across four operating postures.*
+*Figure 2: Panel A summarizes measured timings across all four benchmark phases; Panel B models monthly cluster compute and ROSA spend for an 8-hour/day burst (240h active, 490h idle) across four postures.*
+
+The table below puts Cluster Autoscaler and Karpenter AutoNode side by side across every phase of our live 50-pod burst and drain test:
 
 | Benchmark Phase / Metric | Cluster Autoscaler (steady-1a/1b) | Karpenter AutoNode (burst-spot) | Observed Advantage |
 | :--- | :---: | :---: | :--- |
@@ -61,12 +63,12 @@ One FinOps nuance separates ROSA HCP from raw EKS and deserves explicit attentio
 
 Modeling an 8-hour/day business burst (240 hours/month active, 490 hours/month idle) at public us-east-1 list rates reconciles the monthly economics across both the elastic burst lane and the full cluster:
 
-| Operating Posture (us-east-1 List Rates) | Fixed 2-Worker Base | Elastic Burst Lane | Monthly Total | Savings vs. Static Peak / vs. CA |
-| :--- | :---: | :---: | :---: | :--- |
-| **Static Peak 24×7** (7× m5.xlarge OD, 730h) | $712 ($0.98/hr) | $1,325 (5 OD × 730h) | **$2,037/mo** | Baseline |
-| **Cluster Autoscaler Burst** (2 base + 5 OD × 240h) | $712 ($0.98/hr) | $436 (20 vCPU OD) | **$1,148/mo** | **44% lower** total vs. Static Peak |
-| **Karpenter AutoNode Spot** (2 base + 16 vCPU Spot × 240h) | $712 ($0.98/hr) | **$238** (**45.4% lower** vs. CA) | **$950/mo** | **53% lower** total vs. Static Peak (**17.2% lower** total vs. CA) |
-| **AutoNode Spot + 3-Yr Commit** (3-yr ROSA + EC2 SP on base) | ~$442 | **$238** (16 vCPU Spot) | **~$680/mo** | **67% lower** total vs. Static Peak |
+| Operating Posture (us-east-1 List) | Base / Burst Lane | Monthly Total | Savings vs. Peak / CA |
+| :--- | :---: | :---: | :--- |
+| **Static Peak 24×7** *(7× m5.xl OD)* | $712 / $1,325 | **$2,037/mo** | Baseline (730h/mo) |
+| **Cluster Autoscaler** *(5 OD × 240h)* | $712 / $436 | **$1,148/mo** | **44% lower** vs. Static Peak |
+| **Karpenter AutoNode Spot** *(16 vCPU)* | $712 / **$238** | **$950/mo** | **53% lower** vs. Peak (**17.2%** vs. CA; **45.4%** burst) |
+| **AutoNode Spot + 3-Yr Base Commit** | ~$442 / **$238** | **~$680/mo** | **67% lower** vs. Static Peak |
 
 > **Denominator & Scope Clarity (Public us-east-1 List Rates, Dec 2026 — Illustrative Estimate, Not a Project Quote):**
 > - **Reconciling the three savings figures:** Cluster Autoscaler alone captures **44%** total savings vs. 24×7 static peak ($2,037 → $1,148). Switching the elastic burst lane from CA On-Demand to Karpenter Spot trims **burst-lane spend by 45.4%** ($436 → $238) and **total cluster spend by 17.2%** ($1,148 → $950, or **53%** below static peak), with fixed 2-worker base dilution shrinking on larger burst ratios.
@@ -104,15 +106,15 @@ Watching the live second-by-second telemetry log (`h3-burst.log`) makes that div
 
 In the peak-burst terminal capture below, verify the two heterogeneous Spot NodeClaims (m6i.2xlarge in us-east-1a and m5.2xlarge in us-east-1b) running cleanly alongside the five fixed steady nodes and two untainted platform baseline nodes:
 
-![Live Peak 50-Pod Burst Showing Karpenter Spot NodeClaims Alongside Fixed Steady Nodes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/02-h3-live-karpenter-burst-nodeclaims.png?v=2)
+![Live Peak 50-Pod Burst Showing Karpenter Spot NodeClaims Alongside Fixed Steady Nodes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/02-h3-live-karpenter-burst-nodeclaims.png?v=3)
 
-*Figure 3: Live `oc get nodeclaims` and node summary at peak 50+50 pod burst — Karpenter AutoNode right-sized into m6i.2xlarge (us-east-1a) and m5.2xlarge (us-east-1b) Spot nodes, while Cluster Autoscaler launched 5 fixed m5.xlarge nodes across both zones.*
+*Figure 3: Live `oc get nodeclaims` and nodes at peak 50+50 burst — Karpenter launched m6i.2xlarge (1a) and m5.2xlarge (1b) Spot nodes alongside Cluster Autoscaler's 5 fixed m5.xlarge nodes.*
 
 Switching to the Workload AWS EC2 Console (account 222222222222) at peak, look at the **Instances (10)** counter and the far-right **Instance lifecycle** column — confirming `spot` on both Karpenter 2xlarge instances versus On-Demand (`-`) across all five steady-1a/1b and two workers-0/1 nodes:
 
-![AWS EC2 Console at Peak Burst Showing Spot Karpenter Instances Alongside On-Demand Fixed Pools](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/05-h3-live-aws-ec2-spot-vs-fixed-lanes.png)
+![AWS EC2 Console at Peak Burst Showing Spot Karpenter Instances Alongside On-Demand Fixed Pools](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/05-h3-live-aws-ec2-spot-vs-fixed-lanes.png?v=2)
 
-*Figure 4: Workload AWS EC2 Console (222222222222, us-east-1) at peak 50+50 burst — 10 Running instances showing both Karpenter Spot 2xlarge VMs (ip-10-2-10-14 and ip-10-2-11-60) alongside 5 On-Demand steady-1a/1b nodes, 2 baseline workers-0/1 nodes, and the t3.micro SSM Bastion.*
+*Figure 4: Workload AWS EC2 Console (222222222222, us-east-1) at peak 50+50 burst — 10 Running instances showing both Karpenter Spot 2xlarge VMs alongside 5 On-Demand steady nodes, 2 baseline workers, and the bastion.*
 
 ### Live PDB-Safe Consolidation (50 → 10 → 0)
 
@@ -123,7 +125,7 @@ Fast scale-out solves only half the FinOps equation; retiring underutilized node
 
 In the aligned CSV telemetry below, confirm every phase across both autoscalers end-to-end:
 
-![Live Aligned Telemetry Table Across Burst, PDB Consolidation, and Drain to Zero](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03b-h3-live-karpenter-pdb-consolidation-50to10to0.png?v=2)
+![Live Aligned Telemetry Table Across Burst, PDB Consolidation, and Drain to Zero](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03b-h3-live-karpenter-pdb-consolidation-50to10to0.png?v=3)
 
 *Figure 5: Live telemetry summary from `h3-burst-latency.csv` verifying 453s (5 On-Demand nodes) vs. 210s (2 Spot nodes), 138s PDB-safe shrink (50 → 10 on 1 Spot node), and 144s full reclamation (10 → 0).*
 
@@ -219,9 +221,9 @@ spec:
 
 During the peak 50+50 burst, our programmatic pod-to-node audit verified **0 cross-lane leaks** in either direction alongside `burst-spot-class` (Ready=True) and the exact `karpenter.sh/discovery=rosa-h3` tags on both private subnets and the worker Security Group:
 
-![Live Dual-Lane Isolation Verification, OpenshiftEC2NodeClass Status, and Discovery Tags](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03-h3-live-dual-lane-isolation-and-tags.png?v=2)
+![Live Dual-Lane Isolation Verification, OpenshiftEC2NodeClass Status, and Discovery Tags](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/03-h3-live-dual-lane-isolation-and-tags.png?v=3)
 
-*Figure 6: Live dual-lane isolation audit confirming zero cross-lane leaks across all 100 burst pods, custom `burst-spot-class` (4.22.25, Ready=True) vs. `default` (False), and explicit `karpenter.sh/discovery=rosa-h3` tags on both private subnets and the worker Security Group.*
+*Figure 6: Live dual-lane isolation audit confirming zero cross-lane leaks across 100 pods, custom `burst-spot-class` Ready=True vs. `default` False, and `karpenter.sh/discovery=rosa-h3` tags on subnets and SG.*
 
 ### Live Battle Scar #1: PascalCase IMDSv2 Enum on OpenshiftEC2NodeClass
 
@@ -283,13 +285,13 @@ vol-0defd5c483d27f139  300G  in-use   |  vol-0882c023d03b81d68  300G  in-use   |
 
 In the terminal verification capture below, check the bottom two sections showing the verbatim `CLUSTERS-MGMT-400` rejection alongside the **Live EBS Volumes: 3 in-use** audit proving all 7× 300 GiB (2.1 TB) of combined burst and steady root volumes vanished:
 
-![Live Scale-to-Zero Verification Showing Zero Burst Pools, CLUSTERS-MGMT-400 Floor, and 2.1 TB EBS Deletion](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/04-h3-live-nonprod-scale-to-zero-idle.png)
+![Live Scale-to-Zero Verification Showing Zero Burst Pools, CLUSTERS-MGMT-400 Floor, and 2.1 TB EBS Deletion](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/04-h3-live-nonprod-scale-to-zero-idle.png?v=2)
 
-*Figure 7: Live ROSA HCP 4.22.25 scale-to-zero audit — steady-1a/1b and Karpenter burst-spot at 0 nodes with 7× 300 GiB (2.1 TB) of combined burst and steady root EBS deleted, alongside OCM's verbatim `CLUSTERS-MGMT-400` 2-worker untainted floor.*
+*Figure 7: Live ROSA HCP 4.22.25 scale-to-zero audit — burst and steady pools at 0 nodes with 7× 300 GiB (2.1 TB) root EBS deleted, alongside OCM's verbatim `CLUSTERS-MGMT-400` 2-worker untainted floor.*
 
 Refreshing the Workload AWS EC2 Console (account 222222222222) right after scale-to-zero delivers the visual CFO proof: **10 Running instances dropped cleanly to 3** — leaving only workers-0, workers-1, and the t3.micro bastion while all 7 burst and steady EC2 instances vanished:
 
-![AWS EC2 Console After Scale-to-Zero Showing Only 2 Baseline Workers and Bastion Remaining](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/05b-h3-live-aws-ec2-idle-after-scale-to-zero.png)
+![AWS EC2 Console After Scale-to-Zero Showing Only 2 Baseline Workers and Bastion Remaining](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/h3/05b-h3-live-aws-ec2-idle-after-scale-to-zero.png?v=2)
 
 *Figure 8: Same AWS EC2 Console view (222222222222) after scale-to-zero — Instances (3) remaining (workers-0, workers-1, and ssm-bastion), confirming all 7 burst and steady VMs terminated cleanly.*
 

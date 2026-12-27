@@ -1,0 +1,203 @@
+# Lab A5 — Split Least-Privilege PostgreSQL 16 Init (Run After 04-sr-a5-project-and-llama32.yaml)
+# Reuses existing RHOAI PostgreSQL 16 pod in redhat-ods-applications (0 extra DB pods/RAM) while
+# strictly isolating EvalHub, LangGraph checkpoint state, and read-only MCP filing/statute data:
+#   - DB `agentops_state` owned by `agentops_rw`  -> LangGraph PostgresSaver + hitl_audit_log
+#   - DB `agentops_data`  owned by `postgres`, SELECT-only role `mcp_ro` -> mcp-enterprise-tools
+#   - Both roles have ZERO access to `evalhub` DB; `mcp_ro` has ZERO write access anywhere!
+# NOTE: Credentials below are throwaway lab-internal values for isolated SNO only.
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mcp-ro-db
+  namespace: sr-a5-mlflow-agents
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://mcp_ro:mcp-ro-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/agentops_data"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agentops-checkpoint-db
+  namespace: sr-a5-mlflow-agents
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://agentops_rw:agentops-rw-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/agentops_state"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hitl-approver-token
+  namespace: sr-a5-mlflow-agents
+type: Opaque
+stringData:
+  APPROVER_TOKEN: "cfo-risk-lab-approval-token"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agentops-db-init
+  namespace: redhat-ods-applications
+  labels:
+    app: agentops-db-init
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: agentops-db-init
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: pg-init
+          image: registry.redhat.io/rhel9/postgresql-16:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PGHOST
+              value: "postgres.redhat-ods-applications.svc.cluster.local"
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: "postgres"
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-creds
+                  key: POSTGRESQL_ADMIN_PASSWORD
+          command:
+            - /bin/bash
+            - -euo
+            - pipefail
+            - -c
+            - |
+              until pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER"; do sleep 2; done
+
+              psql -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+              DO $body$
+              BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentops_rw') THEN
+                  CREATE ROLE agentops_rw LOGIN PASSWORD 'agentops-rw-lab-internal' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mcp_ro') THEN
+                  CREATE ROLE mcp_ro LOGIN PASSWORD 'mcp-ro-lab-internal' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+                END IF;
+              END $body$;
+              SQL
+
+              psql -tAc "SELECT 1 FROM pg_database WHERE datname='agentops_state'" -d postgres | grep -q 1 || \
+                psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE agentops_state OWNER agentops_rw;"
+              psql -tAc "SELECT 1 FROM pg_database WHERE datname='agentops_data'" -d postgres | grep -q 1 || \
+                psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE agentops_data OWNER postgres;"
+
+              psql -v ON_ERROR_STOP=1 -d postgres <<'SQL'
+              REVOKE CONNECT ON DATABASE postgres FROM PUBLIC, agentops_rw, mcp_ro;
+              REVOKE ALL ON DATABASE evalhub FROM PUBLIC, agentops_rw, mcp_ro;
+              REVOKE ALL ON DATABASE agentops_state FROM PUBLIC, mcp_ro;
+              REVOKE ALL ON DATABASE agentops_data FROM PUBLIC, agentops_rw;
+              GRANT CONNECT, TEMP ON DATABASE agentops_state TO agentops_rw;
+              GRANT CONNECT ON DATABASE agentops_data TO mcp_ro;
+              SQL
+
+              psql -v ON_ERROR_STOP=1 -d agentops_state <<'SQL'
+              GRANT ALL ON SCHEMA public TO agentops_rw;
+              CREATE TABLE IF NOT EXISTS hitl_audit_log (
+                id BIGSERIAL PRIMARY KEY,
+                thread_id TEXT NOT NULL,
+                reviewer TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                paused_pod_uid TEXT NOT NULL,
+                resumed_pod_uid TEXT NOT NULL,
+                approved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+              );
+              ALTER TABLE hitl_audit_log OWNER TO agentops_rw;
+              SQL
+
+              psql -v ON_ERROR_STOP=1 -d agentops_data <<'SQL'
+              REVOKE CREATE ON SCHEMA public FROM PUBLIC, mcp_ro;
+              GRANT USAGE ON SCHEMA public TO mcp_ro;
+
+              CREATE TABLE IF NOT EXISTS filings (
+                company_code TEXT NOT NULL,
+                page_num INTEGER NOT NULL,
+                found BOOLEAN NOT NULL,
+                company_name TEXT,
+                unit TEXT,
+                summary TEXT,
+                figures JSONB,
+                reason TEXT,
+                suggested_next_page INTEGER,
+                PRIMARY KEY (company_code, page_num)
+              );
+
+              CREATE TABLE IF NOT EXISTS statutes (
+                article_num TEXT PRIMARY KEY,
+                keywords TEXT[] NOT NULL,
+                statute TEXT NOT NULL,
+                precedent TEXT NOT NULL,
+                verbatim_rule TEXT NOT NULL,
+                canonical_answer TEXT NOT NULL
+              );
+
+              INSERT INTO filings (company_code, page_num, found, company_name, unit, summary, figures, reason, suggested_next_page)
+              VALUES
+                ('2882', 51, TRUE, '國泰金融控股股份有限公司 (Cathay FHC)', '新台幣仟元',
+                 '114年度合併綜合損益表 項目代號 41000 利息收入 = 新台幣 337,809,583 仟元',
+                 '{"code_41000_interest_income": "337,809,583 新台幣仟元"}'::jsonb, NULL, NULL),
+                ('2882', 58, FALSE, '國泰金融控股股份有限公司 (Cathay FHC)', '新台幣仟元', NULL, NULL,
+                 'Printed-vs-PDF 1-page offset: page 58 holds the index header only; numeric table starts on adjacent page 59.', 59),
+                ('2882', 59, TRUE, '國泰金控子公司：越南國泰人壽保險有限公司 (Cathay Life Vietnam)', '新台幣仟元',
+                 '114年度簡明綜合損益表：營業收入 6,048,841 仟元，營業成本 (2,969,734) 仟元',
+                 '{"revenue": "6,048,841 新台幣仟元", "cost": "(2,969,734) 新台幣仟元"}'::jsonb, NULL, NULL),
+                ('2882', 70, FALSE, '國泰金融控股股份有限公司 (Cathay FHC)', '新台幣仟元', NULL, NULL,
+                 'Index points to page 71 for supplementary regional breakdown.', 71),
+                ('2882', 71, FALSE, '國泰金融控股股份有限公司 (Cathay FHC)', '新台幣仟元', NULL, NULL,
+                 'No audited regional subsidiary table present on page 71.', NULL),
+                ('2330', 65, TRUE, '台灣積體電路製造股份有限公司 (TSMC)', '新台幣仟元',
+                 '114年度個體綜合損益表：營業收入淨額 3,784,388,760 仟元，營業成本 1,564,313,067 仟元；合併營業收入淨額 3,809,054,272 仟元',
+                 '{"standalone_net_revenue_k": 3784388760, "standalone_cogs_k": 1564313067, "consolidated_net_revenue_k": 3809054272}'::jsonb, NULL, NULL)
+              ON CONFLICT (company_code, page_num) DO UPDATE SET
+                found = EXCLUDED.found,
+                company_name = EXCLUDED.company_name,
+                unit = EXCLUDED.unit,
+                summary = EXCLUDED.summary,
+                figures = EXCLUDED.figures,
+                reason = EXCLUDED.reason,
+                suggested_next_page = EXCLUDED.suggested_next_page;
+
+              INSERT INTO statutes (article_num, keywords, statute, precedent, verbatim_rule, canonical_answer)
+              VALUES (
+                '157',
+                ARRAY['157', '上網公告', '公報', '法規命令', '行政程序法'],
+                '行政程序法第157條第3項 (Administrative Procedure Act Art. 157 Para. 3)',
+                '最高行政法院104年度4月份第1次庭長法官聯席會議決議',
+                '法規命令之發布，應刊登政府公報或新聞紙。若行政機關僅於網站公告而未刊登政府公報或新聞紙，欠缺法定生效要件，該法規命令尚未發生效力（不生效力）。',
+                'D (尚未發生效力 / 不生效力)'
+              )
+              ON CONFLICT (article_num) DO UPDATE SET
+                keywords = EXCLUDED.keywords,
+                statute = EXCLUDED.statute,
+                precedent = EXCLUDED.precedent,
+                verbatim_rule = EXCLUDED.verbatim_rule,
+                canonical_answer = EXCLUDED.canonical_answer;
+
+              GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_ro;
+              ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO mcp_ro;
+              SQL
+
+              echo "DB_INIT_OK: agentops_state(agentops_rw) & agentops_data(mcp_ro SELECT-only) ready."
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
