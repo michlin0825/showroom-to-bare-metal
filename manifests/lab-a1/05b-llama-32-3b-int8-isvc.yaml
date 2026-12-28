@@ -1,6 +1,22 @@
 # Optional A/B variant: Red Hat W8A8-INT8 quantized OCI ModelCar on Ampere RTX A1000 (SM 8.6).
-# Uses native INT8 Tensor Cores (no FP8 Tensor Cores on Ampere) via Red Hat llmcompressor W8A8.
-# Apply in place of the InferenceService in 05-llama-32-3b-runtime-isvc.yaml (1 GPU on SNO).
+# Uses its own connection Secret (llama-32-3b-instruct-int8) so a fresh InferenceService create
+# never gets overwritten with the FP16 URI by the RHOAI connection controller.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: llama-32-3b-instruct-int8
+  namespace: my-first-model
+  labels:
+    opendatahub.io/dashboard: "true"
+  annotations:
+    opendatahub.io/connection-type-protocol: uri
+    opendatahub.io/connection-type-ref: uri-v1
+    openshift.io/description: Llama-3.2-3B-Instruct Red Hat W8A8-INT8 OCI ModelCar (digest-pinned)
+    openshift.io/display-name: llama-32-3b-instruct-int8
+stringData:
+  URI: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:e03e3372be9b774e9724933cea5f5d915548f274bfe958cd5c9a5256e90fb1e5
+type: Opaque
+---
 apiVersion: serving.kserve.io/v1beta1
 kind: InferenceService
 metadata:
@@ -18,11 +34,14 @@ metadata:
     serving.kserve.io/deploymentMode: RawDeployment
     opendatahub.io/hardware-profile-namespace: redhat-ods-applications
     opendatahub.io/hardware-profile-name: gpu-profile
-    opendatahub.io/connections: llama-32-3b-instruct
+    opendatahub.io/connections: llama-32-3b-instruct-int8
     opendatahub.io/model-type: generative
 spec:
   predictor:
     automountServiceAccountToken: false
+    # Single-GPU SNO: Recreate terminates old pod first so updates never deadlock on 1 GPU
+    deploymentStrategy:
+      type: Recreate
     minReplicas: 1
     maxReplicas: 1
     model:

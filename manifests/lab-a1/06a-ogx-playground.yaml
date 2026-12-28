@@ -1,6 +1,7 @@
 # Declarative OGXServer CR captured from RHOAI 3.5.6 (ogx.io/v1beta1)
-# Tunes VLLM_MAX_TOKENS_1 from default 4096 -> 1024 to fit max-model-len=2048 on 8 GB VRAM.
-# Requires Secret/genai-pgvector-credentials and ConfigMap/llama-stack-config in my-first-model.
+# Prerequisite: create the Playground once in the RHOAI UI first (which provisions genai-pgvector,
+# Secret/genai-pgvector-credentials, and ConfigMap/llama-stack-config), then apply this file to lock
+# VLLM_MAX_TOKENS_1 from default 4096 -> 1024 to fit max-model-len=2048 on 8 GB VRAM.
 apiVersion: ogx.io/v1beta1
 kind: OGXServer
 metadata:

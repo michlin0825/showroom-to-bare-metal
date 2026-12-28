@@ -2,7 +2,7 @@
 """Lab A1 verified-TLS streaming benchmark harness (FP16 vs Red Hat W8A8-INT8).
 
 Measures TTFT (p50/p95), true completion decode tok/s (p50/p10), and active GPU load
-temperature/VRAM via the llm-d ClusterIP Gateway + passthrough Route using verified
+temperature/VRAM via the ClusterIP Gateway API + passthrough Route using verified
 cluster CA TLS (zero insecure/unverified SSL).
 """
 import argparse
