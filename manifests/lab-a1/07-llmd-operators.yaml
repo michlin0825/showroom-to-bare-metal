@@ -19,6 +19,7 @@ metadata:
   namespace: openshift-lws-operator
 spec:
   channel: stable-v1.1
+  # Lab convenience: tracks stable-v1.1; pin startingCSV + Manual in regulated GitOps prod
   installPlanApproval: Automatic
   name: leader-worker-set
   source: redhat-operators
@@ -49,6 +50,7 @@ metadata:
   namespace: kuadrant-system
 spec:
   channel: stable
+  # Lab convenience: tracks stable; pin startingCSV + Manual in regulated GitOps prod
   installPlanApproval: Automatic
   name: rhcl-operator
   source: redhat-operators

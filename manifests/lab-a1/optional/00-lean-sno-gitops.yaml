@@ -1,0 +1,20 @@
+# Optional SNO-only helper (not for multi-node production clusters with dedicated infra nodes).
+# Disables the default Argo CD instance (~1,875m CPU requests) while leaving the operator installed.
+# Combined with 01-rhoai-operator.yaml (+1,200m), declarative tuning reclaims 3,075m CPU requests
+# (or 3,575m if you also remove the idle openshift-gitops-operator Subscription on a non-GitOps lab SNO).
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-gitops-operator
+  namespace: openshift-operators
+spec:
+  channel: latest
+  # SNO-only optional helper; pin startingCSV + Manual in regulated GitOps prod
+  installPlanApproval: Automatic
+  name: openshift-gitops-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  config:
+    env:
+      - name: DISABLE_DEFAULT_ARGOCD_INSTANCE
+        value: "true"

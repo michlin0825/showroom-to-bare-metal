@@ -1,0 +1,456 @@
+{
+  "fp16": {
+    "mode": "fp16",
+    "timestamp_utc": "2026-12-28T13:19:26.996656+00:00",
+    "host": "inference-gateway.apps.ai.lab.local",
+    "tls_verified": true,
+    "model": "llama-32-3b-instruct",
+    "runs": 20,
+    "warmup": 2,
+    "max_tokens": 80,
+    "startup": {
+      "pod": "pod/llama-32-3b-instruct-predictor-7bc4d86586-gsxfl",
+      "vllm_version": "v0.24.0+rhaiv.16",
+      "model_loading_line": "Model loading took 6.04 GiB and 7.023690 seconds",
+      "kv_cache_mem_line": "Available KV cache memory: 0.45 GiB",
+      "kv_cache_tokens_line": "GPU KV cache size: 4,208 tokens",
+      "init_engine_line": "init engine (profile, create kv cache, warmup model) took 7.59 s",
+      "weights_gib": 6.04,
+      "kv_cache_gib": 0.45,
+      "kv_cache_tokens": 4208
+    },
+    "idle_gpu": {
+      "gpu_name": "NVIDIA RTX A1000",
+      "temp_c": 58,
+      "gpu_util_pct": 0,
+      "vram_used_mib": 7471,
+      "vram_total_mib": 8188,
+      "power_w": null,
+      "power_limit_w": 50.0
+    },
+    "peak_load_gpu": {
+      "peak_temp_c": 90,
+      "peak_gpu_util_pct": 100,
+      "peak_vram_used_mib": 7473,
+      "peak_power_w": null,
+      "samples_collected": 32
+    },
+    "metrics": {
+      "ttft_p50_ms": 49.3,
+      "ttft_p95_ms": 75.1,
+      "decode_tps_p50": 28.02,
+      "decode_tps_p10": 27.98,
+      "e2e_tps_p50": 27.87,
+      "mean_completion_tokens": 79.4
+    },
+    "raw_runs": [
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 74,
+        "ttft_ms": 69.7,
+        "wall_ms": 2651.6,
+        "decode_tps": 28.27,
+        "e2e_tps": 27.91
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 80,
+        "ttft_ms": 75.1,
+        "wall_ms": 2891.0,
+        "decode_tps": 28.06,
+        "e2e_tps": 27.67
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 67,
+        "completion_tokens": 80,
+        "ttft_ms": 49.3,
+        "wall_ms": 2865.3,
+        "decode_tps": 28.05,
+        "e2e_tps": 27.92
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 48.7,
+        "wall_ms": 2868.1,
+        "decode_tps": 28.02,
+        "e2e_tps": 27.89
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 49.1,
+        "wall_ms": 2868.0,
+        "decode_tps": 28.03,
+        "e2e_tps": 27.89
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 49.4,
+        "wall_ms": 2866.9,
+        "decode_tps": 28.04,
+        "e2e_tps": 27.9
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 49.6,
+        "wall_ms": 2870.3,
+        "decode_tps": 28.01,
+        "e2e_tps": 27.87
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 48.1,
+        "wall_ms": 2868.8,
+        "decode_tps": 28.01,
+        "e2e_tps": 27.89
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 48.0,
+        "wall_ms": 2867.6,
+        "decode_tps": 28.02,
+        "e2e_tps": 27.9
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 47.6,
+        "wall_ms": 2867.8,
+        "decode_tps": 28.01,
+        "e2e_tps": 27.9
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 74,
+        "ttft_ms": 48.0,
+        "wall_ms": 2652.0,
+        "decode_tps": 28.03,
+        "e2e_tps": 27.9
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 80,
+        "ttft_ms": 100.8,
+        "wall_ms": 2896.4,
+        "decode_tps": 28.26,
+        "e2e_tps": 27.62
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 67,
+        "completion_tokens": 80,
+        "ttft_ms": 50.3,
+        "wall_ms": 2871.3,
+        "decode_tps": 28.0,
+        "e2e_tps": 27.86
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 50.6,
+        "wall_ms": 2873.2,
+        "decode_tps": 27.99,
+        "e2e_tps": 27.84
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 54.3,
+        "wall_ms": 2873.2,
+        "decode_tps": 28.03,
+        "e2e_tps": 27.84
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 46.7,
+        "wall_ms": 2886.0,
+        "decode_tps": 27.82,
+        "e2e_tps": 27.72
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 49.6,
+        "wall_ms": 2873.0,
+        "decode_tps": 27.98,
+        "e2e_tps": 27.85
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 48.2,
+        "wall_ms": 2871.8,
+        "decode_tps": 27.98,
+        "e2e_tps": 27.86
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 50.2,
+        "wall_ms": 2870.3,
+        "decode_tps": 28.01,
+        "e2e_tps": 27.87
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 47.3,
+        "wall_ms": 2882.6,
+        "decode_tps": 27.86,
+        "e2e_tps": 27.75
+      }
+    ]
+  },
+  "int8_w8a8": {
+    "mode": "int8_w8a8",
+    "timestamp_utc": "2026-12-28T14:08:37.198333+00:00",
+    "host": "inference-gateway.apps.ai.lab.local",
+    "tls_verified": true,
+    "model": "llama-32-3b-instruct",
+    "runs": 20,
+    "warmup": 2,
+    "max_tokens": 80,
+    "startup": {
+      "pod": "pod/llama-32-3b-instruct-predictor-6848486796-dlb5k",
+      "vllm_version": "v0.24.0+rhaiv.16",
+      "model_loading_line": "Model loading took 3.45 GiB and 2.644543 seconds",
+      "kv_cache_mem_line": "Available KV cache memory: 3.03 GiB",
+      "kv_cache_tokens_line": "GPU KV cache size: 28,384 tokens",
+      "init_engine_line": "init engine (profile, create kv cache, warmup model) took 7.57 s",
+      "weights_gib": 3.45,
+      "kv_cache_gib": 3.03,
+      "kv_cache_tokens": 28384
+    },
+    "idle_gpu": {
+      "gpu_name": "NVIDIA RTX A1000",
+      "temp_c": 54,
+      "gpu_util_pct": 0,
+      "vram_used_mib": 7477,
+      "vram_total_mib": 8188,
+      "power_w": null,
+      "power_limit_w": 50.0
+    },
+    "peak_load_gpu": {
+      "peak_temp_c": 85,
+      "peak_gpu_util_pct": 100,
+      "peak_vram_used_mib": 7479,
+      "peak_power_w": null,
+      "samples_collected": 21
+    },
+    "metrics": {
+      "ttft_p50_ms": 44.8,
+      "ttft_p95_ms": 59.3,
+      "decode_tps_p50": 41.95,
+      "decode_tps_p10": 41.79,
+      "e2e_tps_p50": 41.56,
+      "mean_completion_tokens": 78.7
+    },
+    "raw_runs": [
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 67,
+        "ttft_ms": 46.9,
+        "wall_ms": 1610.0,
+        "decode_tps": 42.23,
+        "e2e_tps": 41.62
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 80,
+        "ttft_ms": 59.3,
+        "wall_ms": 1931.5,
+        "decode_tps": 42.2,
+        "e2e_tps": 41.42
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 67,
+        "completion_tokens": 80,
+        "ttft_ms": 48.1,
+        "wall_ms": 1922.3,
+        "decode_tps": 42.15,
+        "e2e_tps": 41.62
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 45.2,
+        "wall_ms": 1923.0,
+        "decode_tps": 42.07,
+        "e2e_tps": 41.6
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 44.4,
+        "wall_ms": 1923.4,
+        "decode_tps": 42.04,
+        "e2e_tps": 41.59
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 33.7,
+        "wall_ms": 1919.3,
+        "decode_tps": 41.9,
+        "e2e_tps": 41.68
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 53.6,
+        "wall_ms": 1930.1,
+        "decode_tps": 42.1,
+        "e2e_tps": 41.45
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 33.5,
+        "wall_ms": 1919.8,
+        "decode_tps": 41.88,
+        "e2e_tps": 41.67
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 33.1,
+        "wall_ms": 1920.6,
+        "decode_tps": 41.86,
+        "e2e_tps": 41.65
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 47.8,
+        "wall_ms": 1923.5,
+        "decode_tps": 42.12,
+        "e2e_tps": 41.59
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 67,
+        "ttft_ms": 47.9,
+        "wall_ms": 1610.0,
+        "decode_tps": 42.25,
+        "e2e_tps": 41.62
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 58,
+        "completion_tokens": 80,
+        "ttft_ms": 66.2,
+        "wall_ms": 1937.9,
+        "decode_tps": 42.21,
+        "e2e_tps": 41.28
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 67,
+        "completion_tokens": 80,
+        "ttft_ms": 37.2,
+        "wall_ms": 1926.7,
+        "decode_tps": 41.81,
+        "e2e_tps": 41.52
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 37.2,
+        "wall_ms": 1927.6,
+        "decode_tps": 41.79,
+        "e2e_tps": 41.5
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 47.3,
+        "wall_ms": 1929.5,
+        "decode_tps": 41.97,
+        "e2e_tps": 41.46
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 35.1,
+        "wall_ms": 1924.6,
+        "decode_tps": 41.81,
+        "e2e_tps": 41.57
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 66,
+        "completion_tokens": 80,
+        "ttft_ms": 46.3,
+        "wall_ms": 1930.7,
+        "decode_tps": 41.92,
+        "e2e_tps": 41.44
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 34.3,
+        "wall_ms": 1924.8,
+        "decode_tps": 41.79,
+        "e2e_tps": 41.56
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 61,
+        "completion_tokens": 80,
+        "ttft_ms": 34.4,
+        "wall_ms": 1924.8,
+        "decode_tps": 41.79,
+        "e2e_tps": 41.56
+      },
+      {
+        "http": 200,
+        "prompt_tokens": 63,
+        "completion_tokens": 80,
+        "ttft_ms": 34.6,
+        "wall_ms": 1926.5,
+        "decode_tps": 41.76,
+        "e2e_tps": 41.53
+      }
+    ]
+  }
+}

@@ -49,6 +49,7 @@ metadata:
     opendatahub.io/genai-asset: "true"
   annotations:
     serving.kserve.io/stop: "false"
+    # Lab A1 single-user baseline only; Post #02 adds Kuadrant/Authorino auth & token quotas
     security.opendatahub.io/enable-auth: "false"
     openshift.io/description: Llama-3.2-3B-Instruct tuned for MS-01 RTX A1000 8GB
     openshift.io/display-name: llama-32-3b-instruct
@@ -67,7 +68,8 @@ spec:
         name: vLLM
       name: ""
       runtime: llama-32-3b-instruct
-      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+      # Pinned digest for quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:86547525f5ec2f1641215b7ee4bb1a591952ff7098b75461dfaae0477c46fbc4
       args:
         - --dtype=half
         - --max-model-len=2048
