@@ -2,11 +2,10 @@
 # Runs on immutable internal UBI9 image (`sr-a5-builds/agentops-worker:latest`) under `restricted-v2`
 # SCC with `automountServiceAccountToken: false` (0 K8s API access) and strictly SELECT-only PG role
 # `mcp_ro` on isolated DB `agentops_data` (cannot touch `evalhub` or `agentops_state` checkpoints!).
-# Exposes 4 strictly read-only enterprise tools:
-#   1. lookup_filing_page    -> Parameterized SQL on `filings` (+ optional labeled pg_sleep chaos)
-#   2. calc_financial_ratio  -> Exact Python Decimal Gross Profit & Margin % (0.00 bps drift)
-#   3. lookup_taiwan_statute -> Parameterized SQL on `statutes` (Art. 157 + Supreme Admin Court)
-#   4. verify_unit_and_hitl  -> Issuer-agnostic DB `unit` scale verifier (fulfills Post #07 L227!)
+# Exposes 3 strictly read-only Financial Disclosure MCP tools:
+#   1. lookup_filing_page   -> Parameterized SQL on `filings` (+ optional labeled pg_sleep chaos)
+#   2. calc_financial_ratio -> Exact Python Decimal Gross Profit & Margin % (0.00 bps drift)
+#   3. verify_unit_and_hitl -> Issuer-agnostic numeric magnitude & DB `unit` scale verifier (HITL)
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -75,24 +74,10 @@ data:
             },
         },
         {
-            "name": "lookup_taiwan_statute",
-            "description": (
-                "Read-only SQL lookup of Taiwan Administrative Procedure Act statutes and "
-                "Supreme Administrative Court resolutions."
-            ),
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "article_or_topic": {"type": "string"},
-                },
-                "required": ["article_or_topic"],
-            },
-        },
-        {
             "name": "verify_unit_and_hitl",
             "description": (
-                "Verifies financial claims against the issuer's authoritative DB unit scale "
-                "(e.g. '新台幣仟元') to catch 1,000x unit-drop errors and trigger HITL approval."
+                "Verifies financial claims against the issuer's authoritative DB filing amounts and unit scale "
+                "(e.g. '新台幣仟元') to catch 1,000x unit-drop or magnitude errors and trigger HITL approval."
             ),
             "inputSchema": {
                 "type": "object",
@@ -105,7 +90,21 @@ data:
         },
     ]
 
-    _LARGE_NTD_YUAN_RE = re.compile(r"((?:\d{1,3},){2,}\d{3}|\d{7,})\s*元")
+    _CLAIM_AMT_RE = re.compile(r"((?:\d{1,3},){2,}\d{3}|\d{7,})\s*(仟元|千元|元)")
+
+    def _extract_auth_k_values(rows):
+        vals = set()
+        for r in rows:
+            figs = r.get("figures") or {}
+            if not isinstance(figs, dict):
+                continue
+            for v in figs.values():
+                if isinstance(v, int):
+                    vals.add(abs(v))
+                else:
+                    for m in re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,}", str(v)):
+                        vals.add(abs(int(m.replace(",", ""))))
+        return vals
 
     def call_tool(name, args, chaos_sleep_sec=0.0):
         if name == "lookup_filing_page":
@@ -153,43 +152,18 @@ data:
                 "engine": "python-decimal-exact",
             }, False
 
-        if name == "lookup_taiwan_statute":
-            q = str(args.get("article_or_topic", "")).strip()
-            with POOL.connection() as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        "SELECT article_num, statute, precedent, verbatim_rule, canonical_answer "
-                        "FROM statutes "
-                        "WHERE article_num = %s "
-                        "   OR EXISTS (SELECT 1 FROM unnest(keywords) kw WHERE %s ILIKE ('%%' || kw || '%%')) "
-                        "LIMIT 1",
-                        (q, q),
-                    )
-                    row = cur.fetchone()
-            if row:
-                out = dict(row)
-                out["found"] = True
-                out["_db_backend"] = "postgresql-16-mcp_ro"
-                return out, False
-            return {
-                "found": False,
-                "query": q,
-                "error": "No matching Taiwan statute precedent found in PostgreSQL.",
-                "_db_backend": "postgresql-16-mcp_ro",
-            }, False
-
         if name == "verify_unit_and_hitl":
             code = str(args.get("company_code", "")).strip()
             text = str(args.get("claim_text", ""))
             with POOL.connection() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
-                        "SELECT company_name, unit FROM filings "
-                        "WHERE company_code = %s AND unit IS NOT NULL LIMIT 1",
+                        "SELECT company_name, unit, figures FROM filings "
+                        "WHERE company_code = %s AND unit IS NOT NULL",
                         (code,),
                     )
-                    row = cur.fetchone()
-            if not row:
+                    rows = cur.fetchall()
+            if not rows:
                 return {
                     "found": False,
                     "hitl_required": False,
@@ -197,34 +171,80 @@ data:
                     "error": f"Unknown issuer company_code={code!r} in filings table.",
                     "_db_backend": "postgresql-16-mcp_ro",
                 }, False
-            expected_unit = row["unit"]
-            expects_thousands = ("仟元" in expected_unit) or ("千元" in expected_unit)
-            missing_k = ("仟元" not in text) and ("千元" not in text) and ("仟" not in text)
-            match = _LARGE_NTD_YUAN_RE.search(text)
-            if expects_thousands and missing_k and match:
-                fixed = _LARGE_NTD_YUAN_RE.sub(r"\1 仟元", text)
+            company_name = rows[0]["company_name"]
+            expected_unit = rows[0]["unit"]
+            auth_k_vals = _extract_auth_k_values(rows)
+            match = _CLAIM_AMT_RE.search(text)
+            if not match:
                 return {
                     "found": True,
                     "company_code": code,
-                    "company_name": row["company_name"],
+                    "company_name": company_name,
+                    "hitl_required": True,
+                    "severity": "HIGH",
+                    "expected_unit": expected_unit,
+                    "reason": f"No parseable NT$ figure with unit found in claim for issuer {code}.",
+                    "suggested_correction": "Supply exact numeric figure and unit for verification.",
+                    "_db_backend": "postgresql-16-mcp_ro",
+                }, False
+
+            raw_num, claim_unit = match.group(1), match.group(2)
+            claim_num = int(raw_num.replace(",", ""))
+            is_k_unit = claim_unit in ("仟元", "千元")
+
+            if (not is_k_unit) and (claim_num in auth_k_vals):
+                fixed = _CLAIM_AMT_RE.sub(lambda m: f"{m.group(1)} 仟元", text, count=1)
+                return {
+                    "found": True,
+                    "company_code": code,
+                    "company_name": company_name,
                     "hitl_required": True,
                     "severity": "HIGH",
                     "expected_unit": expected_unit,
                     "reason": (
-                        f"1,000x unit-drop detected for issuer {code}: DB authoritative unit is "
-                        f"'{expected_unit}', but claim emits raw '元' without '仟'."
+                        f"1,000x unit-drop detected for issuer {code}: numeric value {raw_num} matches "
+                        f"authoritative '{expected_unit}' filing but omits '仟'."
                     ),
                     "suggested_correction": fixed,
                     "_db_backend": "postgresql-16-mcp_ro",
                 }, False
+
+            if (not is_k_unit) and (claim_num % 1000 == 0) and ((claim_num // 1000) in auth_k_vals):
+                return {
+                    "found": True,
+                    "company_code": code,
+                    "company_name": company_name,
+                    "hitl_required": False,
+                    "severity": "OK",
+                    "expected_unit": expected_unit,
+                    "reason": "Claimed full-NT$ value matches authoritative filing scaled by 1,000x.",
+                    "_db_backend": "postgresql-16-mcp_ro",
+                }, False
+
+            if is_k_unit and (claim_num in auth_k_vals):
+                return {
+                    "found": True,
+                    "company_code": code,
+                    "company_name": company_name,
+                    "hitl_required": False,
+                    "severity": "OK",
+                    "expected_unit": expected_unit,
+                    "reason": "Claimed amount and unit match authoritative DB filing.",
+                    "_db_backend": "postgresql-16-mcp_ro",
+                }, False
+
             return {
                 "found": True,
                 "company_code": code,
-                "company_name": row["company_name"],
-                "hitl_required": False,
-                "severity": "OK",
+                "company_name": company_name,
+                "hitl_required": True,
+                "severity": "HIGH",
                 "expected_unit": expected_unit,
-                "reason": "Unit scale matches authoritative DB filing metadata.",
+                "reason": (
+                    f"Figure mismatch for issuer {code}: claimed '{raw_num} {claim_unit}' does not match "
+                    f"any authoritative filing amount in PostgreSQL — human review required."
+                ),
+                "suggested_correction": f"Verify exact figure against audited {company_name} filing table before release.",
                 "_db_backend": "postgresql-16-mcp_ro",
             }, False
 
@@ -282,10 +302,14 @@ data:
                 if method == "initialize":
                     res = {
                         "protocolVersion": "2025-03-26",
-                        "serverInfo": {"name": "mcp-enterprise-tools", "version": "2.0.0"},
+                        "serverInfo": {"name": "mcp-enterprise-tools", "version": "2.1.0"},
                         "capabilities": {"tools": {}},
                     }
                     self._send_json(200, {"jsonrpc": "2.0", "id": req_id, "result": res})
+                    return
+
+                if method == "notifications/initialized":
+                    self._send_json(200, {"jsonrpc": "2.0", "result": {}})
                     return
 
                 if method == "tools/list":

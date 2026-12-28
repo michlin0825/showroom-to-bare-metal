@@ -99,18 +99,4 @@ spec:
           cpu: "4"
           memory: 8Gi
           nvidia.com/gpu: "1"
----
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
-  name: llama-32-3b-vllm
-  namespace: sr-a5-mlflow-agents
-spec:
-  to:
-    kind: Service
-    name: llama-32-3b-instruct-predictor
-  port:
-    targetPort: 8080
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Redirect
+# Note: Zero external Route for vLLM — stays strictly ClusterIP-only behind vllm-predictor-egress NetworkPolicy.

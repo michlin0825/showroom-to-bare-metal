@@ -1,6 +1,6 @@
 # Lab A5 — Split Least-Privilege PostgreSQL 16 Init (Run After 04-sr-a5-project-and-llama32.yaml)
 # Reuses existing RHOAI PostgreSQL 16 pod in redhat-ods-applications (0 extra DB pods/RAM) while
-# strictly isolating EvalHub, LangGraph checkpoint state, and read-only MCP filing/statute data:
+# strictly isolating EvalHub, LangGraph checkpoint state, and read-only MCP financial filing data:
 #   - DB `agentops_state` owned by `agentops_rw`  -> LangGraph PostgresSaver + hitl_audit_log
 #   - DB `agentops_data`  owned by `postgres`, SELECT-only role `mcp_ro` -> mcp-enterprise-tools
 #   - Both roles have ZERO access to `evalhub` DB; `mcp_ro` has ZERO write access anywhere!
@@ -111,12 +111,21 @@ spec:
                 resumed_pod_uid TEXT NOT NULL,
                 approved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
               );
-              ALTER TABLE hitl_audit_log OWNER TO agentops_rw;
+              ALTER TABLE hitl_audit_log OWNER TO postgres;
+              DELETE FROM hitl_audit_log a USING hitl_audit_log b
+                WHERE a.id > b.id AND a.thread_id = b.thread_id;
+              CREATE UNIQUE INDEX IF NOT EXISTS hitl_audit_log_thread_id_uidx
+                ON hitl_audit_log (thread_id);
+              REVOKE ALL ON TABLE hitl_audit_log FROM PUBLIC, agentops_rw;
+              GRANT INSERT, SELECT ON TABLE hitl_audit_log TO agentops_rw;
+              GRANT USAGE, SELECT ON SEQUENCE hitl_audit_log_id_seq TO agentops_rw;
               SQL
 
               psql -v ON_ERROR_STOP=1 -d agentops_data <<'SQL'
               REVOKE CREATE ON SCHEMA public FROM PUBLIC, mcp_ro;
               GRANT USAGE ON SCHEMA public TO mcp_ro;
+
+              DROP TABLE IF EXISTS statutes;
 
               CREATE TABLE IF NOT EXISTS filings (
                 company_code TEXT NOT NULL,
@@ -129,15 +138,6 @@ spec:
                 reason TEXT,
                 suggested_next_page INTEGER,
                 PRIMARY KEY (company_code, page_num)
-              );
-
-              CREATE TABLE IF NOT EXISTS statutes (
-                article_num TEXT PRIMARY KEY,
-                keywords TEXT[] NOT NULL,
-                statute TEXT NOT NULL,
-                precedent TEXT NOT NULL,
-                verbatim_rule TEXT NOT NULL,
-                canonical_answer TEXT NOT NULL
               );
 
               INSERT INTO filings (company_code, page_num, found, company_name, unit, summary, figures, reason, suggested_next_page)
@@ -165,22 +165,6 @@ spec:
                 figures = EXCLUDED.figures,
                 reason = EXCLUDED.reason,
                 suggested_next_page = EXCLUDED.suggested_next_page;
-
-              INSERT INTO statutes (article_num, keywords, statute, precedent, verbatim_rule, canonical_answer)
-              VALUES (
-                '157',
-                ARRAY['157', '上網公告', '公報', '法規命令', '行政程序法'],
-                '行政程序法第157條第3項 (Administrative Procedure Act Art. 157 Para. 3)',
-                '最高行政法院104年度4月份第1次庭長法官聯席會議決議',
-                '法規命令之發布，應刊登政府公報或新聞紙。若行政機關僅於網站公告而未刊登政府公報或新聞紙，欠缺法定生效要件，該法規命令尚未發生效力（不生效力）。',
-                'D (尚未發生效力 / 不生效力)'
-              )
-              ON CONFLICT (article_num) DO UPDATE SET
-                keywords = EXCLUDED.keywords,
-                statute = EXCLUDED.statute,
-                precedent = EXCLUDED.precedent,
-                verbatim_rule = EXCLUDED.verbatim_rule,
-                canonical_answer = EXCLUDED.canonical_answer;
 
               GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_ro;
               ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO mcp_ro;

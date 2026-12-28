@@ -1,11 +1,12 @@
-# Lab A5 — Default-Deny + Per-Workload Least-Privilege NetworkPolicies
+# Lab A5 — Default-Deny Egress + Per-Workload Least-Privilege Ingress & Egress NetworkPolicies
 # Eliminates Kubernetes additive-NetworkPolicy union leaks completely:
 #   1. default-deny-egress (sr-a5-mlflow-agents): Blocks ALL egress by default (0 public internet).
 #   2. mcp-server-boundary: MCP ingress ONLY from agentops-langgraph :8080; MCP egress ONLY to
 #      CoreDNS + PostgreSQL (app=postgres :5432). Zero access to vLLM, MLflow, or public internet.
 #   3. agentops-app-egress: Agent egress ONLY to CoreDNS + MCP :8080 + vLLM :8080 + Postgres :5432
 #      + MLflow (app=mlflow :8443). Zero public internet egress.
-#   4. vllm-predictor-egress: KServe vLLM egress ONLY to CoreDNS (zero DB, zero MLflow, zero internet).
+#   4. vllm-predictor-egress: KServe vLLM ingress ONLY from agentops-langgraph :8080; egress
+#      ONLY to CoreDNS (zero direct pod bypass, zero DB, zero MLflow, zero internet).
 #   5. postgres-allow-agentops (redhat-ods-applications): Explicitly permits TCP :5432 ingress to
 #      app=postgres from same-namespace pods (EvalHub, agentops-db-init) plus agentops-langgraph
 #      and mcp-enterprise-tools in sr-a5-mlflow-agents.
@@ -136,7 +137,16 @@ spec:
     matchLabels:
       serving.kserve.io/inferenceservice: llama-32-3b-instruct
   policyTypes:
+    - Ingress
     - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: agentops-langgraph
+      ports:
+        - protocol: TCP
+          port: 8080
   egress:
     - to:
         - namespaceSelector:

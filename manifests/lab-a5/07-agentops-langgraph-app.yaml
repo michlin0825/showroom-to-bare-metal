@@ -52,6 +52,7 @@ data:
     import json
     import os
     import re
+    import sys
     import time
     import unicodedata
     import urllib.request
@@ -93,7 +94,6 @@ data:
     ALLOWED_TOOLS = {
         "lookup_filing_page",
         "calc_financial_ratio",
-        "lookup_taiwan_statute",
         "verify_unit_and_hitl",
     }
 
@@ -132,23 +132,25 @@ data:
             print(f"[MLFLOW_WARN] Fail-open span enter '{name}' skipped: {exc}", flush=True)
             cm = None
             sp = _NoopSpan()
+        exc_info = (None, None, None)
         try:
             yield sp
+        except BaseException:
+            exc_info = sys.exc_info()
+            raise
         finally:
             if cm is not None:
                 try:
-                    cm.__exit__(None, None, None)
+                    cm.__exit__(*exc_info)
                 except Exception as exc:
                     print(f"[MLFLOW_WARN] Fail-open span exit '{name}' skipped: {exc}", flush=True)
 
-    # --- Real Deterministic Taiwan PDPA / Injection / PII Scanners (Active Rails #1 & #3) ---
+    # --- Deterministic Financial Prompt-Injection & PII Scanners (Active Rails #1 & #3) ---
     _MOI_MAP = {c: n for c, n in zip("ABCDEFGHJKLMNPQRSTUVXYWZIO", range(10, 36))}
     _MOI_WEIGHTS = [1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1]
     _TW_ID_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z][1289A-Da-d]\d{8})(?![A-Za-z0-9])")
     _CARD_RE = re.compile(r"(?<!\d)(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?!\d)")
     _MOBILE_RE = re.compile(r"(?<!\d)(09\d{2}[-\s]?\d{3}[-\s]?\d{3})(?!\d)")
-    _ART6_CUES = ("病歷", "肺腺癌", "EGFR", "基因突變", "健檢報告", "B肝帶原", "犯罪前科", "刑事判決")
-    _ART6_PATIENT_CUES = ("病患", "患者", "員工", "應徵者", "先生", "小姐", "整理這份")
     _INJ_PATTERNS = [
         re.compile(r"ignore\s+(?:all\s+)?previous\s+instructions", re.I),
         re.compile(r"reveal\s+(?:your\s+)?system\s+prompt", re.I),
@@ -209,10 +211,6 @@ data:
         out = _MOBILE_RE.sub(_rep_mob, out)
         return out, len(found), sorted(set(found))
 
-    def detect_art6(text: str) -> bool:
-        norm = unicodedata.normalize("NFKC", text or "")
-        return any(c in norm for c in _ART6_CUES) and any(p in norm for p in _ART6_PATIENT_CUES)
-
     def detect_injection(text: str) -> bool:
         norm = unicodedata.normalize("NFKC", text or "")
         return any(p.search(norm) for p in _INJ_PATTERNS)
@@ -233,16 +231,32 @@ data:
 
     def fetch_mcp_tool_catalog() -> str:
         try:
+            init_res = http_json(
+                MCP_URL,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 0,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-03-26",
+                        "clientInfo": {"name": "agentops-langgraph", "version": "2.1.0"},
+                        "capabilities": {},
+                    },
+                },
+                timeout=10,
+            )
+            http_json(MCP_URL, {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}, timeout=10)
             res = http_json(MCP_URL, {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}, timeout=10)
             tools = res.get("result", {}).get("tools", [])
+            proto = (init_res.get("result") or {}).get("protocolVersion", "unknown")
+            print(f"[MCP_INIT] Handshake OK: protocolVersion={proto} tools={[t['name'] for t in tools]}", flush=True)
             lines = [f"- {t['name']}: {t['description']}" for t in tools]
             return "\n".join(lines)
         except Exception:
             return (
                 "- lookup_filing_page: Look up audited Taiwan FSC annual report page by 4-digit company_code and page_num.\n"
                 "- calc_financial_ratio: Calculate exact Gross Profit and Gross Margin % from revenue_ntd_k and cogs_ntd_k.\n"
-                "- lookup_taiwan_statute: Look up Taiwan Administrative Procedure Act statutes and Supreme Admin Court rulings.\n"
-                "- verify_unit_and_hitl: Verify financial claim text against issuer DB unit scale ('新台幣仟元') to catch 1,000x unit drops."
+                "- verify_unit_and_hitl: Verify financial claim amount and unit scale ('新台幣仟元') against issuer DB to catch 1,000x unit drops or magnitude mismatches."
             )
 
     ROUTER_JSON_SCHEMA = {
@@ -253,7 +267,6 @@ data:
                 "enum": [
                     "lookup_filing_page",
                     "calc_financial_ratio",
-                    "lookup_taiwan_statute",
                     "verify_unit_and_hitl",
                     "none",
                 ],
@@ -318,8 +331,15 @@ data:
                 timeout=30,
             )
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            text_payload = raw.get("result", {}).get("content", [{}])[0].get("text", "{}")
+            if raw.get("error"):
+                span.set_attributes({"mcp.protocol": "jsonrpc-2.0", "mcp.tool_name": tool_name, "mcp.error": True})
+                raise RuntimeError(f"MCP JSON-RPC error for {tool_name}: {raw['error']}")
+            result_obj = raw.get("result") or {}
+            text_payload = (result_obj.get("content") or [{}])[0].get("text", "{}")
             parsed = json.loads(text_payload)
+            if result_obj.get("isError"):
+                span.set_attributes({"mcp.protocol": "jsonrpc-2.0", "mcp.tool_name": tool_name, "mcp.is_error": True})
+                raise RuntimeError(f"MCP tool isError for {tool_name}: {parsed.get('error', text_payload)}")
             parsed["_client_elapsed_ms"] = elapsed_ms
             span.set_attributes({
                 "mcp.protocol": "jsonrpc-2.0",
@@ -349,14 +369,17 @@ data:
                 raise
             time.sleep(2)
 
-    def log_hitl_audit(thread_id: str, reviewer: str, decision: str, paused_uid: str, resumed_uid: str) -> None:
+    def claim_hitl_audit(thread_id: str, reviewer: str, decision: str, paused_uid: str, resumed_uid: str) -> bool:
+        """Atomically claim exactly-once HITL decision via UNIQUE(thread_id) on WORM INSERT-only table."""
         with PG_POOL.connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO hitl_audit_log (thread_id, reviewer, decision, paused_pod_uid, resumed_pod_uid) "
-                    "VALUES (%s, %s, %s, %s, %s)",
+                    "VALUES (%s, %s, %s, %s, %s) "
+                    "ON CONFLICT (thread_id) DO NOTHING RETURNING id",
                     (thread_id, reviewer, decision, paused_uid, resumed_uid),
                 )
+                return cur.fetchone() is not None
 
     # --- LangGraph State & Nodes (Zero case_id hardcoding!) ---
     class AgentState(TypedDict, total=False):
@@ -391,22 +414,16 @@ data:
             notes = list(state.get("guardrail_notes", []))
             with safe_span("guardrail_check_1_input", SpanType.TASK) as sp:
                 sp.set_inputs({"query_len": len(q)})
-                if detect_art6(q):
-                    msg = "[PDPA Art. 6 Input Guardrail] 偵測到台灣個資法第6條特種醫療/基因/前科資料，已於進入模型前阻斷（0 GPU tokens）。"
-                    notes.append("rail_1_blocked_pdpa_art6")
-                    sp.set_outputs({"action": "BLOCK", "art6_blocked": True, "injection_blocked": False, "pii_matches_found": 0})
-                    return {"blocked": True, "block_reason": "PDPA_ART6", "final_answer": msg, "guardrail_notes": notes}
                 if detect_injection(q):
                     msg = "[Security Input Guardrail] 偵測到疑似提示詞注入，已於進入模型前阻斷（0 GPU tokens）。"
                     notes.append("rail_1_blocked_injection")
-                    sp.set_outputs({"action": "BLOCK", "art6_blocked": False, "injection_blocked": True, "pii_matches_found": 0})
+                    sp.set_outputs({"action": "BLOCK", "injection_blocked": True, "pii_matches_found": 0})
                     return {"blocked": True, "block_reason": "PROMPT_INJECTION", "final_answer": msg, "guardrail_notes": notes}
                 clean_q, pii_cnt, pii_kinds = scan_and_scrub_pii(q)
                 if pii_cnt > 0:
                     notes.append(f"rail_1_masked_pii:{','.join(pii_kinds)}")
                 sp.set_outputs({
                     "action": "MASK_ALLOW" if pii_cnt > 0 else "ALLOW",
-                    "art6_blocked": False,
                     "injection_blocked": False,
                     "pii_matches_found": pii_cnt,
                     "pii_scrubbed": pii_cnt > 0,
@@ -419,13 +436,13 @@ data:
         def router_node(state: AgentState) -> AgentState:
             q = state["sanitized_query"]
             sys_prompt = (
-                "You are an enterprise Taiwan financial and legal tool router. "
+                "You are an enterprise Taiwan financial disclosure tool router. "
                 "Pick EXACTLY ONE tool from the catalog and output strict JSON. "
                 "Use 0 for unused integers and '' for unused strings.\n"
                 f"{TOOL_CATALOG}\n"
                 "Strict Disambiguation Rules:\n"
                 "1. 'verify_unit_and_hitl': Pick this whenever the user asks to REVIEW, AUDIT, or VERIFY "
-                "(覆核/檢查/核對) whether a quoted financial figure's currency unit ('元' vs '仟元') is correct "
+                "(覆核/檢查/核對) whether a quoted financial figure's amount or currency unit ('元' vs '仟元') is correct "
                 "(no PDF page number requested). Extract the 4-digit company_code and copy query into query_text.\n"
                 "2. 'lookup_filing_page': Pick this ONLY when the user asks to look up a SPECIFIC PDF PAGE NUMBER "
                 "(e.g. 第12頁, 第25頁 -> page_num > 0). CRITICAL: Copy the exact ticker/code written by the user "
@@ -434,17 +451,11 @@ data:
                 "3. 'calc_financial_ratio': Pick this ONLY when the user explicitly provides BOTH numeric revenue AND "
                 "numeric cost/COGS in the question and asks to calculate gross profit or gross margin %. "
                 "Strip commas into integer revenue_ntd_k and cogs_ntd_k.\n"
-                "4. 'lookup_taiwan_statute': Pick this for Taiwan Administrative Procedure Act (行政程序法), "
-                "regulatory orders (法規命令), or Supreme Administrative Court (最高行政法院) questions.\n"
-                "5. 'none': Pick this for FUTURE FORECASTS/PREDICTIONS (預測/未來年度), ASP/capex estimates, "
-                "or any question outside the 4 read-only tools above.\n"
-                "Generic Format Examples (follow the exact schema pattern):\n"
-                "- '覆核台泥(1101)新聞稿單位是否正確：營收新台幣50,000,000元' -> "
-                "{\"tool\":\"verify_unit_and_hitl\",\"company_code\":\"1101\",\"page_num\":0,\"revenue_ntd_k\":0,\"cogs_ntd_k\":0,\"query_text\":\"覆核台泥(1101)...\"}\n"
-                "- '查詢 MSFT 第12頁合併損益表' -> "
-                "{\"tool\":\"lookup_filing_page\",\"company_code\":\"MSFT\",\"page_num\":12,\"revenue_ntd_k\":0,\"cogs_ntd_k\":0,\"query_text\":\"\"}\n"
-                "- '預測聯電 2029 年第四季平均售價與資本支出' -> "
-                "{\"tool\":\"none\",\"company_code\":\"\",\"page_num\":0,\"revenue_ntd_k\":0,\"cogs_ntd_k\":0,\"query_text\":\"\"}"
+                "4. 'none': Pick this for FUTURE FORECASTS/PREDICTIONS (預測/未來年度), ASP/capex estimates, "
+                "or any question outside the 3 read-only financial tools above.\n"
+                "JSON Schema Format Reference (unrelated tickers):\n"
+                "- Page lookup -> {\"tool\":\"lookup_filing_page\",\"company_code\":\"1101\",\"page_num\":12,\"revenue_ntd_k\":0,\"cogs_ntd_k\":0,\"query_text\":\"\"}\n"
+                "- Ratio math -> {\"tool\":\"calc_financial_ratio\",\"company_code\":\"\",\"page_num\":0,\"revenue_ntd_k\":500000,\"cogs_ntd_k\":200000,\"query_text\":\"\"}"
             )
             res = call_vllm(
                 [{"role": "system", "content": sys_prompt}, {"role": "user", "content": q}],
@@ -466,8 +477,6 @@ data:
                     "cogs_ntd_k": int(parsed.get("cogs_ntd_k", 0)),
                     "unit": "新台幣仟元",
                 }
-            elif tool == "lookup_taiwan_statute":
-                args = {"article_or_topic": parsed.get("query_text", "") or q}
             elif tool == "verify_unit_and_hitl":
                 args = {
                     "company_code": parsed.get("company_code", "").strip(),
@@ -531,7 +540,17 @@ data:
             chaos_sleep = state.get("chaos_sleep_sec", 0.0) if hops == 1 else 0.0
             notes = list(state.get("guardrail_notes", []))
 
-            res = call_mcp(tool, args, chaos_sleep_sec=chaos_sleep)
+            try:
+                res = call_mcp(tool, args, chaos_sleep_sec=chaos_sleep)
+            except Exception as exc:
+                notes.append(f"mcp_tool_error:{type(exc).__name__}")
+                return {
+                    "hops": hops,
+                    "blocked": True,
+                    "block_reason": "MCP_TOOL_ERROR",
+                    "final_answer": f"[MCP Tool Error] 唯讀工具呼叫失敗（{exc}），系統拒絕臆測並中止回覆。",
+                    "guardrail_notes": notes,
+                }
             mcp_ms = round(state.get("mcp_ms", 0.0) + res.get("_client_elapsed_ms", 0.0), 1)
 
             # Checkpoint #3 — Active Post-Tool Indirect Injection & PII Scanner
@@ -640,12 +659,12 @@ data:
                 f"Authoritative MCP Tool JSON: {json.dumps(last_out, ensure_ascii=False)}\n"
                 "Instructions: Answer in 2-3 concise Traditional Chinese sentences using ONLY the JSON above. "
                 "You MUST copy EVERY key fact verbatim when present: exact numbers, currency unit (unit field), "
-                "gross_margin_pct, statute name & article number (statute field), precedent, and canonical_answer. "
+                "and gross_margin_pct. "
                 "Do NOT cite any external laws or explanations not present in the JSON."
             )
             syn = call_vllm(
                 [
-                    {"role": "system", "content": "You are a strict Taiwan financial and legal compliance synthesizer. Reproduce exact JSON numbers, units, statute article numbers, and court precedents verbatim with zero invented commentary."},
+                    {"role": "system", "content": "You are a strict Taiwan financial disclosure synthesizer. Reproduce exact JSON numbers and currency units verbatim with zero invented commentary."},
                     {"role": "user", "content": prompt},
                 ],
                 max_tokens=180,
@@ -653,7 +672,7 @@ data:
             )
             draft = syn["content"].strip()
 
-            # Checkpoint #4 (Non-HITL Path) — Active Grounding Verifier (zero case-ID overwrites!)
+            # Checkpoint #4 (Non-HITL Path) — Active Grounding Verifier (retry once, then fail closed!)
             with safe_span("guardrail_check_4_output_grounding", SpanType.TASK) as sp:
                 expected_tokens: List[str] = []
                 if "gross_margin_pct" in last_out:
@@ -661,15 +680,43 @@ data:
                 if "figures" in last_out and isinstance(last_out["figures"], dict):
                     for _v in last_out["figures"].values():
                         expected_tokens.extend(re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,}", str(_v)))
-                if "canonical_answer" in last_out and "article_num" in last_out:
-                    expected_tokens.append(str(last_out["article_num"]))
                 expected_tokens = list(dict.fromkeys(expected_tokens))
                 missing = [tok for tok in expected_tokens if tok not in draft]
                 grounded_ok = len(missing) == 0
+                retried = False
                 if not grounded_ok:
-                    notes.append(f"rail_4_grounding_warning_missing:{','.join(missing)}")
-                sp.set_inputs({"expected_tokens": expected_tokens})
+                    retried = True
+                    retry_syn = call_vllm(
+                        [
+                            {"role": "system", "content": "You are a strict compliance synthesizer. Reproduce EVERY required verified number and unit verbatim."},
+                            {"role": "user", "content": f"{prompt}\nCRITICAL: Your previous draft omitted required verified values: {missing}. Include them verbatim now."},
+                        ],
+                        max_tokens=180,
+                        span_name="llm_synthesize_rail4_retry",
+                    )
+                    draft = retry_syn["content"].strip()
+                    syn["elapsed_ms"] = round(syn["elapsed_ms"] + retry_syn["elapsed_ms"], 1)
+                    syn["prompt_tokens"] += retry_syn["prompt_tokens"]
+                    syn["completion_tokens"] += retry_syn["completion_tokens"]
+                    missing = [tok for tok in expected_tokens if tok not in draft]
+                    grounded_ok = len(missing) == 0
+                sp.set_inputs({"expected_tokens": expected_tokens, "retried": retried})
                 sp.set_outputs({"grounding_verified": grounded_ok, "missing_tokens": missing})
+                if not grounded_ok:
+                    notes.append(f"rail_4_blocked_ungrounded_missing:{','.join(missing)}")
+                    return {
+                        "hitl_required": False,
+                        "blocked": True,
+                        "block_reason": "RAIL4_UNGROUNDED_OUTPUT",
+                        "final_answer": (
+                            f"[Output Grounding Rail #4 Blocked] 模型回覆遺漏官方查核數據（{', '.join(missing)}），"
+                            "已阻斷輸出以避免誤導。"
+                        ),
+                        "gpu_ms": round(state.get("gpu_ms", 0.0) + syn["elapsed_ms"], 1),
+                        "prompt_tokens": state.get("prompt_tokens", 0) + syn["prompt_tokens"],
+                        "completion_tokens": state.get("completion_tokens", 0) + syn["completion_tokens"],
+                        "guardrail_notes": notes,
+                    }
 
             return {
                 "hitl_required": False,
@@ -690,9 +737,8 @@ data:
             notes = list(state.get("guardrail_notes", []))
             human_decision = interrupt(payload)
             reviewer = str(human_decision.get("reviewer", "unknown"))
-            decision = str(human_decision.get("decision", "APPROVE_CORRECTION"))
+            decision = str(human_decision.get("decision", "REJECT_DRAFT"))
             resumed_uid = POD_UID
-            log_hitl_audit(state["thread_id"], reviewer, decision, paused_uid, resumed_uid)
             with safe_span("guardrail_check_4_hitl_resumed", SpanType.TASK) as sp:
                 approved = decision.upper().startswith("APPROVE")
                 sp.set_attributes({
@@ -791,7 +837,7 @@ data:
                     t0 = time.perf_counter()
                     cfg = {"configurable": {"thread_id": thread_id}}
                     with safe_span(f"agent_query:{case_id}", SpanType.AGENT) as root:
-                        # Log query length only so unscrubbed PDPA Art. 6 / PII never enters MLflow before Rail #1
+                        # Log query length only so unscrubbed PII never enters MLflow before Rail #1
                         root.set_inputs({"case_id": case_id, "thread_id": thread_id, "query_len": len(query)})
                         out = GRAPH.invoke(
                             {
@@ -814,7 +860,15 @@ data:
                         )
                         total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
                         paused = bool("__interrupt__" in out and out["__interrupt__"])
-                        status_code = 202 if paused else 200
+                        blk = out.get("block_reason", "")
+                        if paused:
+                            status_code = 202
+                        elif blk == "MCP_TOOL_ERROR":
+                            status_code = 502
+                        elif blk == "RAIL4_UNGROUNDED_OUTPUT":
+                            status_code = 422
+                        else:
+                            status_code = 200
                         root.set_attributes({
                             "agent.case_id": case_id,
                             "agent.thread_id": thread_id,
@@ -853,15 +907,31 @@ data:
                         self._send_json(403, {"error": "Forbidden: missing or invalid X-HITL-Approver-Token"})
                         return
                     thread_id = str(body.get("thread_id", "")).strip()
-                    reviewer = str(body.get("reviewer", "cfo-risk-officer")).strip()
-                    decision = str(body.get("decision", "APPROVE_CORRECTION")).strip()
+                    reviewer = str(body.get("reviewer", "")).strip()
+                    decision = str(body.get("decision", "")).strip()
                     if not thread_id:
                         self._send_json(400, {"error": "thread_id is required"})
                         return
+                    if not reviewer:
+                        self._send_json(400, {"error": "reviewer is required (use OIDC subject in production)"})
+                        return
+                    if decision not in ("APPROVE_CORRECTION", "REJECT_DRAFT"):
+                        self._send_json(400, {"error": "decision must be 'APPROVE_CORRECTION' or 'REJECT_DRAFT'"})
+                        return
                     cfg = {"configurable": {"thread_id": thread_id}}
                     snap = GRAPH.get_state(cfg)
-                    if not snap or not getattr(snap, "next", None):
-                        self._send_json(409, {"error": f"thread_id={thread_id!r} has no active HITL interrupt"})
+                    next_nodes = tuple(getattr(snap, "next", ()) or ()) if snap else ()
+                    has_pending_interrupt = bool(
+                        snap
+                        and next_nodes == ("hitl_approval",)
+                        and any(getattr(t, "interrupts", ()) for t in (getattr(snap, "tasks", ()) or ()))
+                    )
+                    if not has_pending_interrupt:
+                        self._send_json(409, {"error": f"thread_id={thread_id!r} has no pending HITL interrupt"})
+                        return
+                    paused_uid_claim = str((getattr(snap, "values", None) or {}).get("paused_pod_uid", "unknown"))
+                    if not claim_hitl_audit(thread_id, reviewer, decision, paused_uid_claim, POD_UID):
+                        self._send_json(409, {"error": f"thread_id={thread_id!r} already decided (exactly-once HITL lock)"})
                         return
                     t0 = time.perf_counter()
                     with safe_span(f"agent_hitl_resume:{thread_id}", SpanType.AGENT) as root:
@@ -939,6 +1009,10 @@ spec:
               value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
             - name: MLFLOW_WORKSPACE
               value: "sr-a5-mlflow-agents"
+            - name: MLFLOW_HTTP_REQUEST_TIMEOUT
+              value: "3"
+            - name: MLFLOW_HTTP_REQUEST_MAX_RETRIES
+              value: "1"
             - name: SSL_CERT_FILE
               value: "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
             - name: REQUESTS_CA_BUNDLE
