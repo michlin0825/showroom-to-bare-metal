@@ -60,7 +60,7 @@ Follow one Free-tier call across Figure 2: a Bearer key hits the reencrypt Route
 
 Two boundaries stay clear: TelemetryPolicy emits Prometheus labels for showback (dashboards sit outside this build), and PostgreSQL 16 stores only control-plane metadata — never prompts or replies.
 
-> **Key Takeaway:** One linear Envoy pipeline lets internal apps call one URL and one Bearer token across local and external models.
+> **Key Takeaway:** One linear Envoy pipeline lets internal apps call one URL with one Bearer token across local and external models.
 
 ---
 
@@ -329,7 +329,7 @@ The table below summarizes all measured outcomes (n = 15 Gold requests at max_to
 Three findings:
 
 1. **Early-Disconnect Gap (10/10 HTTP 200; 5/10 With RateLimitPolicy):** Closing TCP after 20 SSE chunks bypassed Limitador all 10 times (200 chunks + ~460 prompt tokens vs. a 100-token cap) because the final usage chunk never arrived before disconnect (the next completed stream of 107 tokens hit 429). Applying a live Kuadrant RateLimitPolicy (`07b-free-early-abort-rlp.yaml`, limit 5, window 1m, Enforced=True) capped the same 10-call loop to `[200×5, 429×5]`. The limit is counted per user on Free only (`selected_subscription_key` + `userid`), so Free traffic cannot use up Gold's allowance — though aborted long replies still burn unbilled tokens.
-2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. In a separate 33-second flood (962 × 429, logged in `lab_a2_evidence_extras.json`), `oc adm top pod` pointed to Authorino as the likely cause: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
+2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. In a separate 33-second flood (4 × 200, 962 × 429; `lab_a2_evidence_extras.json`), `oc adm top pod` pointed to Authorino as the likely cause: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
 3. **Why Four Requests Slipped Through (And GPU Overlap):** In Arm 3, timestamps logged all 4 Free workers passing the empty window at t = 0.09 s, followed by 605 consecutive HTTP 429s (size buckets with concurrency × max_tokens headroom for post-response debiting). During that 2–3 s GPU overlap, Gold Call #1 (t = 0.60 s) hit **165.8 ms** (+59–68 ms above Call #1 in Solo 106.5 ms and Edge-Only 98.1 ms) and Call #2 (t = 2.21 s) hit **148.7 ms**, before Call #3 (t = 3.76 s) returned to **96.5 ms** (p50 101.2 ms). Hardware isolation requires dedicated GPU pools or MIG slices.
 
 > **Production Guardrails Beyond This Benchmark**

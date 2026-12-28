@@ -60,6 +60,11 @@
       "limitador": { "idle": 1, "t18s": 1, "t33s": 6, "memory_t33s_mi": 12 },
       "maas-api": { "idle": 1, "t18s": 1, "t33s": 2, "memory_t33s_mi": 18 },
       "llama-32-3b-instruct-kserve": { "idle": 12, "t18s": 12, "t33s": 164, "memory_t33s_mi": 6053 }
-    }
+    },
+    "raw_oc_adm_top_pod": [
+      "IDLE  | kuadrant-system/authorino-cf4f7799-ktx7v: 4m 357Mi | limitador: 1m 12Mi | maas-default-gateway: 2m 274Mi | router-default: 1m 62Mi | maas-api: 1m 18Mi | llama-32-3b: 12m 6007Mi",
+      "t=18s | kuadrant-system/authorino-cf4f7799-ktx7v: 1388m 454Mi | limitador: 1m 12Mi | maas-default-gateway: 2m 274Mi | router-default: 42m 62Mi | maas-api: 1m 18Mi | llama-32-3b: 12m 6007Mi",
+      "t=33s | kuadrant-system/authorino-cf4f7799-ktx7v: 2777m 485Mi | limitador: 6m 12Mi | maas-default-gateway: 102m 274Mi | router-default: 81m 62Mi | maas-api: 2m 18Mi | llama-32-3b: 164m 6053Mi"
+    ]
   }
 }
