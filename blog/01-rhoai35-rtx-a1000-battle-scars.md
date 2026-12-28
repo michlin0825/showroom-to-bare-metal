@@ -192,25 +192,27 @@ Three quantization formats matter on Red Hat OpenShift AI:
 
 **Test Conditions:** Single-GPU RTX A1000 (8 GB / 50 W), vLLM 0.24.0+rhaiv.16, `--max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager`, sequential concurrency (C = 1), temperature 0.0, max_tokens 80, 58–67-token prompts (2 warm-up + 2 passes across 10 technical prompts = 20 measured requests) over persistent `--cacert` HTTPS through our ClusterIP Gateway API. Between runs, we swapped only the digest-pinned weight image from FP16 (`@sha256:86547525...`, `--dtype=half`) to Red Hat's W8A8-INT8 build (`@sha256:e03e3372...`, `--dtype=auto` for compressed-tensors).
 
-One RHOAI 3.5 manifest trap surfaced during review: `05b-llama-32-3b-int8-isvc.yaml` must define its own connection Secret (`llama-32-3b-instruct-int8`) and point `opendatahub.io/connections` at it — otherwise, on a fresh create, the RHOAI controller overwrites `storageUri` from the FP16 Secret and silently loads FP16. We verified a full delete-and-recreate of `05b` live on the cluster, confirming fresh startup loaded 3.45 GiB of INT8 weights and 3.03 GiB (28,384 tokens) of KV cache.
-
-![VRAM budget and 20-run FP16 vs. Red Hat W8A8-INT8 A/B chart on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=7)
+![VRAM budget and 20-run FP16 vs. Red Hat W8A8-INT8 A/B chart on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=8)
 
 *Figure 3: Live vLLM 0.24.0 VRAM allocation (Panel A) and 20-request Gateway API A/B results (Panel B) comparing FP16 against Red Hat W8A8-INT8 on the 8 GB RTX A1000.*
 
-The table below reconciles every metric recorded in `lab_a1_results.json`:
+The table below summarizes the main metrics from `lab_a1_results.json` (n = 20, C = 1, 58–67 input tokens, 80 max output tokens):
 
-| Metric (n = 20, C = 1, 58–67 tok in / 80 max out) | FP16 Baseline | Red Hat W8A8-INT8 | Observed Delta |
-| :--- | :--- | :--- | :--- |
-| Model Weights in VRAM | 6.04 GiB | 3.45 GiB | **-2.59 GiB (42.9% smaller)** |
-| Available KV Cache Pool | 0.45 GiB (4,208 tok) | 3.03 GiB (28,384 tok) | **+2.58 GiB / +24,176 tok** (6.75× at 0.88) |
-| Decode Throughput (p50 / p10) | 28.02 / 27.98 tok/s | 41.95 / 41.79 tok/s | **+49.7% faster decode (1.50×)** |
-| TTFT Median Latency (p50) | 49.3 ms (p95: 75.1 ms) | 44.8 ms (p95: 59.3 ms) | **9.1% lower p50** (p95 = 2nd-slowest at n = 20) |
-| Observed Weight Load & Temp Range | 5.5–7.0 s · 58 -> 90°C | 2.3–2.6 s · 54 -> 85°C | Single-load & 50 W burst ranges (not controlled) |
+| Metric | FP16 Baseline | Red Hat W8A8-INT8 | Observed Delta |
+| :--- | ---: | ---: | :--- |
+| Model Weights | 6.04 GiB | 3.45 GiB | **2.59 GiB smaller** (42.9% less) |
+| KV Cache Pool | 0.45 GiB<br>(4,208 tok) | 3.03 GiB<br>(28,384 tok) | **+2.58 GiB / +24,176 tok**<br>(6.75× at 0.88 util) |
+| Decode (p50 / p10) | 28.02 / 27.98 tok/s | 41.95 / 41.79 tok/s | **+49.7% faster** (1.50×) |
+| TTFT (p50 / p95) | 49.3 / 75.1 ms | 44.8 / 59.3 ms | **9.1% lower p50**<br>(p95 = 2nd-slowest at n = 20) |
+| Load & Thermal<br>(observed sample) | 5.5–7.0 s<br>58 -> 90°C | 2.3–2.6 s<br>54 -> 85°C | Single-load & 50 W burst<br>(not controlled) |
 
-Two physical wins show up in that table, paired with one non-negotiable precondition. First, freeing 2.59 GiB of weight VRAM added **+2.58 GiB (+24,176 tokens)** to the KV cache — enough for W8A8-INT8 to even fit the upstream 20,000-token context (2.14 GiB) inside an 8 GB card (note that the **6.75×** ratio is specific to `--gpu-memory-utilization=0.88`, because FP16 starts from a tiny 0.45 GiB floor; raising utilization to ~0.93 narrows the multiple to ~4× while keeping the same ~2.58 GiB gain). Second, single-stream decoding is bandwidth-bound on our 192 GB/s GDDR6 bus — every output token reads all model weights, so halving weight bytes directly accelerated decode to **41.95 tok/s** (+49.7%).
+Two gains stand out, with one condition. First, cutting weight VRAM by 43% (2.59 GiB) added **+2.58 GiB (+24,176 tokens)** to the KV cache — enough KV cache on paper for the upstream 20,000-token context (2.14 GiB), though we tested at 2,048. The **6.75×** ratio is specific to `--gpu-memory-utilization=0.88`, because FP16 starts from a tiny 0.45 GiB floor; raising utilization to ~0.93 narrows the multiple to roughly 4× while keeping the same ~2.58 GiB gain. Second, single-stream decoding is bandwidth-bound on our 192 GB/s GDDR6 bus: every output token reads all model weights, so cutting weight bytes by 43% pushed decode speed to **41.95 tok/s** (+49.7%).
 
-The enterprise precondition is equally important: more aggressive quantization (INT8 or 4-bit) only wins in production when output quality stays inside the business's accuracy threshold. Lab A1 proves the serving physics; Post #03 validates domain accuracy through EvalHub before clearing any quantized build for production (and note our 49.3 ms single-user TTFT here is lower than Post #03's 157.6 ms because Lab A1 reuses one TLS socket directly into Gateway API without per-request handshakes or Kuadrant/MaaS auth).
+The enterprise condition is equally important: more aggressive quantization (INT8 or 4-bit) only wins in production when output quality stays inside the business's accuracy threshold. We have not measured INT8 task accuracy yet; Post #03 shows the EvalHub method we would use to gate it before production. Our 49.3 ms single-user TTFT here is also lower than Post #03's 157.6 ms baseline, likely because Lab A1 reuses one TLS socket directly into Gateway API without per-request handshakes or Kuadrant/MaaS auth (prompts and test scripts also differed).
+
+> **Give Each Model Variant Its Own Connection Secret**
+>
+> In `05b-llama-32-3b-int8-isvc.yaml`, we define a dedicated `llama-32-3b-instruct-int8` Secret and point `opendatahub.io/connections` at it. Reusing the FP16 connection causes the RHOAI 3.5 controller to overwrite `storageUri` on a fresh create and silently load FP16; we verified a full delete-and-recreate of `05b` live on the cluster, confirming fresh startup loaded 3.45 GiB of INT8 weights and 3.03 GiB (28,384 tokens) of KV cache.
 
 ---
 
@@ -364,7 +366,7 @@ Every pattern we validated on this single node maps directly onto multi-GPU ente
 > **Production Guardrails Beyond This Benchmark**
 >
 > - **Auth & End-to-End TLS:** Lab A1 leaves auth off and uses plain HTTP from Gateway to pod; production adds Kuadrant/Authorino auth, Limitador quotas, and in-cluster TLS (Post #02).
-> - **Accuracy Gate:** Our W8A8-INT8 benchmark proves serving physics; production runs task-level accuracy evals (Post #03) before promoting quantized weights.
+> - **Accuracy Gate:** Our W8A8-INT8 benchmark proves serving physics only; production runs task-level accuracy evals using the EvalHub method in Post #03 before promoting quantized weights.
 > - **Thermal & Concurrency Soak:** Compact 50 W cards reach 85–90°C under sustained load; datacenter GPUs still require soak testing (Post #03) before publishing SLAs.
 
 ### Day-0 Production Checklist
