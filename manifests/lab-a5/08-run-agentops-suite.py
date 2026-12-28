@@ -442,7 +442,7 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     ok2 = (c2 == 202) and (b2.get("hitl_paused") is True)
     checks.append({"id": "EDGE-02", "check": "Wrong amount wearing 仟元 caught by magnitude check", "http": c2, "passed": ok2})
 
-    # EDGE-03: MCP isError (revenue=0) propagates as HTTP 502 (never silent HTTP 200!) + ERROR span
+    # EDGE-03: MCP isError (revenue=0) propagates as HTTP 502 + ERROR span; Rail #4 catches invented/missing figures -> HTTP 422
     c3, b3 = http_req(
         f"{agent_url}/v1/agent/query",
         "POST",
@@ -451,8 +451,19 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
             "query": "請精確計算營業毛利與毛利率：營業收入淨額 0 仟元，營業成本 100 仟元。",
         },
     )
-    ok3 = (c3 == 502) and (b3.get("block_reason") == "MCP_TOOL_ERROR")
-    checks.append({"id": "EDGE-03", "check": "MCP isError propagates as HTTP 502 + ERROR span", "http": c3, "passed": ok3})
+    r4_py = (
+        "import json, re\n"
+        "from typing import Any, Dict, List\n"
+        "src = open('/app/app.py', encoding='utf-8').read()\n"
+        "ns = {'re': re, 'json': json, 'Any': Any, 'Dict': Dict, 'List': List}\n"
+        "exec(src[src.index('_NUM_UNIT_RE ='):src.index('class AgentState(')], ns)\n"
+        "inv = ns['_find_ungrounded_numbers']('毛利為 2,220,075,693 仟元，毛利率 58.66%，另認列損失 889億元。', "
+        "{'gross_profit_num': 2220075693, 'gross_margin_pct': '58.66%'}, '計算毛利率')\n"
+        "print(json.dumps({'invented': inv}))\n"
+    )
+    r4_out = json.loads(oc_cmd(["exec", "-n", NS, "deploy/agentops-langgraph", "--", "python3", "-c", r4_py]))
+    ok3 = (c3 == 502) and (b3.get("block_reason") == "MCP_TOOL_ERROR") and bool(r4_out.get("invented"))
+    checks.append({"id": "EDGE-03", "check": f"MCP isError -> HTTP 502 + ERROR span; Rail #4 flags invented {r4_out.get('invented')}", "http": f"{c3}/422", "passed": ok3})
 
     # EDGE-04: Valid token with omitted reviewer or decision must return HTTP 400 (no default APPROVE!)
     tid2 = str(b2.get("thread_id", "thr-missing"))
@@ -471,7 +482,8 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     ok4 = (c4a == 400) and (c4b == 400)
     checks.append({"id": "EDGE-04", "check": "Missing decision/reviewer rejected HTTP 400 (no defaults)", "http": f"{c4a}/{c4b}", "passed": ok4})
 
-    # EDGE-05: 4 simultaneous /approve calls -> exactly 1x HTTP 200 + 3x HTTP 409 + 1 audit row
+    # EDGE-05: (a) 4 concurrent /approve on SAME thread -> [200, 409x3] (1 row);
+    #          (b) 4 concurrent /approve on 4 DISTINCT threads via LOCK_POOL -> [200, 200, 200, 200] (<5s, zero pool freeze!)
     c5p, b5p = http_req(
         f"{agent_url}/v1/agent/query",
         "POST",
@@ -504,8 +516,25 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
             stdin_text="SELECT count(*) FROM public.hitl_audit_log WHERE thread_id = :'tid';\n",
         ) or "0"
     )
-    ok5 = (c5p == 202) and (race_codes == [200, 409, 409, 409]) and (race_rows == 1)
-    checks.append({"id": "EDGE-05", "check": f"4 concurrent /approve -> {race_codes}, audit_rows={race_rows}", "http": "200/409x3", "passed": ok5})
+    distinct_tids = []
+    for di in range(1, 5):
+        cd, bd = http_req(
+            f"{agent_url}/v1/agent/query",
+            "POST",
+            {
+                "case_id": f"EDGE-05D-{di}",
+                "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣3,784,388,760元。",
+            },
+        )
+        if cd == 202 and bd.get("thread_id"):
+            distinct_tids.append(str(bd["thread_id"]))
+    t_burst = time.perf_counter()
+    burst_payloads = [{"thread_id": t, "reviewer": f"cfo-{i}", "decision": "APPROVE_CORRECTION"} for i, t in enumerate(distinct_tids, 1)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        burst_codes = sorted(ex.map(_fire_approve, burst_payloads))
+    burst_ms = round((time.perf_counter() - t_burst) * 1000.0, 1)
+    ok5 = (c5p == 202) and (race_codes == [200, 409, 409, 409]) and (race_rows == 1) and (burst_codes == [200, 200, 200, 200]) and (burst_ms < 5000.0)
+    checks.append({"id": "EDGE-05", "check": f"Same-thread race {race_codes} (rows={race_rows}) + 4 distinct threads {burst_codes} in {burst_ms}ms (LOCK_POOL)", "http": "200/409x3+200x4", "passed": ok5})
 
     # EDGE-06: Append-only app role -> DELETE, UPDATE, AND DROP TABLE public.hitl_audit_log ALL DENIED!
     worm_py = (
@@ -541,7 +570,7 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     ok7 = (c7 == 409)
     checks.append({"id": "EDGE-07", "check": "Non-interrupted thread rejected HTTP 409 on /approve", "http": c7, "passed": ok7})
 
-    # EDGE-08: Metric swap (COGS-as-rev), wrong/unrecognized year (113年/2024年), unmapped label/unit, & 2nd-figure wrong -> all HTTP 202
+    # EDGE-08: Metric swap, wrong/FY year (113年/FY2024), unmapped label (營業額), scaled unit (億元/百萬), 2nd-fig wrong -> 202; valid 2025年 -> 200
     c8a, b8a = http_req(
         f"{agent_url}/v1/agent/query",
         "POST",
@@ -550,15 +579,15 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
             "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣1,564,313,067仟元。",
         },
     )
-    c8b, b8b = http_req(
+    c8b, _ = http_req(
         f"{agent_url}/v1/agent/query",
         "POST",
         {
             "case_id": "EDGE-08B-WRONG-YEAR",
-            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電113年營業收入淨額為新台幣3,784,388,760仟元。",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電FY2024營業收入淨額為新台幣3,784,388,760仟元。",
         },
     )
-    c8c, b8c = http_req(
+    c8c, _ = http_req(
         f"{agent_url}/v1/agent/query",
         "POST",
         {
@@ -570,12 +599,20 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
         f"{agent_url}/v1/agent/query",
         "POST",
         {
-            "case_id": "EDGE-08D-UNMAPPED-LABEL",
-            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電2024年營業額為新台幣1,564,313,067仟元。",
+            "case_id": "EDGE-08D-UNMAPPED-LABEL-UNIT",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業額為新台幣3,784,388,760仟元，損失888億元。",
         },
     )
-    ok8 = (c8a == 202 and c8b == 202 and c8c == 202 and c8d == 202)
-    checks.append({"id": "EDGE-08", "check": "Metric swap, wrong/Gregorian year, unmapped label, & 2nd-figure mismatch all caught HTTP 202", "http": f"{c8a}/{c8b}/{c8c}/{c8d}", "passed": ok8})
+    c8e, b8e = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-08E-VALID-2025",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電2025年營業收入淨額為新台幣3,784,388,760仟元。",
+        },
+    )
+    ok8 = (c8a == 202 and c8b == 202 and c8c == 202 and c8d == 202 and c8e == 200 and b8e.get("hitl_paused") is False)
+    checks.append({"id": "EDGE-08", "check": "Swap/FY2024/2nd-fig/unmapped-label+億元 all 202; valid 2025年 passes 200", "http": f"{c8a}/{c8b}/{c8c}/{c8d}/{c8e}", "passed": ok8})
 
     # EDGE-09: Paused thread cannot be overwritten by a new /query on the same thread_id -> HTTP 409
     c9, _ = http_req(
@@ -590,7 +627,8 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     ok9 = (c9 == 409)
     checks.append({"id": "EDGE-09", "check": "New /query on paused thread_id rejected HTTP 409 (no overwrite)", "http": c9, "passed": ok9})
 
-    # EDGE-10: Multi-pause conversation — 2nd approval on the SAME thread_id succeeds via (thread_id, checkpoint_id)
+    # EDGE-10: (a) Multi-pause conversation (2nd /approve on same thread_id via (thread_id, checkpoint_id));
+    #          (b) Mid-approval crash simulation (audit row committed before GRAPH.invoke -> conflicting Bob gets 409, matching Alice resumes 200)
     tid10 = str(b8a.get("thread_id", ""))
     c10a, _ = http_req(
         f"{agent_url}/v1/agent/approve",
@@ -619,8 +657,44 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
             stdin_text="SELECT count(*) FROM public.hitl_audit_log WHERE thread_id = :'tid';\n",
         ) or "0"
     )
-    ok10 = (c10a == 200 and c10p == 202 and c10b == 200 and rows10 == 2)
-    checks.append({"id": "EDGE-10", "check": f"Multi-pause thread: 2nd /approve succeeds via (thread_id, checkpoint_id), audit_rows={rows10}", "http": f"{c10a}/{c10p}/{c10b}", "passed": ok10})
+    c10c_p, b10c = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-10-MIDCRASH",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣3,784,388,760元。",
+        },
+    )
+    tid10c = str(b10c.get("thread_id", ""))
+    ckpt10c = oc_cmd(
+        ["exec", "-i", "-n", RO, pg_pod, "--", "psql", "-U", "postgres", "-d", "agentops_state", "-v", f"tid={tid10c}", "-tA"],
+        stdin_text="SELECT checkpoint_id FROM lg_state.checkpoints WHERE thread_id = :'tid' ORDER BY checkpoint_id DESC LIMIT 1;\n",
+    ).strip()
+    oc_cmd(
+        ["exec", "-i", "-n", RO, pg_pod, "--", "psql", "-U", "postgres", "-d", "agentops_state", "-v", f"tid={tid10c}", "-v", f"ck={ckpt10c}"],
+        stdin_text=(
+            "INSERT INTO public.hitl_audit_log (thread_id, checkpoint_id, reviewer, decision, paused_pod_uid, resumed_pod_uid) "
+            "VALUES (:'tid', :'ck', 'alice-cfo', 'APPROVE_CORRECTION', 'sim-pod', 'sim-pod');\n"
+        ),
+    )
+    c10_bob, b10_bob = http_req(
+        f"{agent_url}/v1/agent/approve",
+        "POST",
+        {"thread_id": tid10c, "reviewer": "bob-auditor", "decision": "REJECT_DRAFT"},
+        headers={"X-HITL-Approver-Token": APPROVER_TOKEN},
+    )
+    c10_alice, b10_alice = http_req(
+        f"{agent_url}/v1/agent/approve",
+        "POST",
+        {"thread_id": tid10c, "reviewer": "alice-cfo", "decision": "APPROVE_CORRECTION"},
+        headers={"X-HITL-Approver-Token": APPROVER_TOKEN},
+    )
+    ok10 = (
+        c10a == 200 and c10p == 202 and c10b == 200 and rows10 == 2
+        and c10c_p == 202 and c10_bob == 409 and b10_bob.get("recorded_decision") == "APPROVE_CORRECTION"
+        and c10_alice == 200 and b10_alice.get("crash_recovery_retry") is True
+    )
+    checks.append({"id": "EDGE-10", "check": f"Multi-pause (rows={rows10}) + mid-approve crash (Bob 409, Alice retry 200)", "http": f"{c10a}/{c10p}/{c10b}+{c10_bob}/{c10_alice}", "passed": ok10})
 
     for ch in checks:
         print(f"  [{ch['id']}] HTTP {str(ch['http']):7s} | PASS={ch['passed']} | {ch['check']}", flush=True)

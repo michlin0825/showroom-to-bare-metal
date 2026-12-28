@@ -91,9 +91,9 @@ data:
     ]
 
     _CLAIM_AMT_RE = re.compile(r"((?:\d{1,3},){2,}\d{3}|\d{7,})\s*(仟元|千元|元)")
-    _ROC_YEAR_RE = re.compile(r"(?:民國\s*)?(\d{2,3})\s*年")
-    _GREG_YEAR_RE = re.compile(r"(?:FY\s*|西元\s*)?((?:19|20)\d{2})(?:\s*年|\b)", re.I)
-    _UNMAPPED_UNIT_RE = re.compile(r"(?:\d[\d,\.]*)\s*(?:億元|萬元|百萬元|十億元|億|萬|美元|USD)", re.I)
+    _ROC_YEAR_RE = re.compile(r"(?<!\d)(\d{2,3})\s*年")
+    _GREG_YEAR_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
+    _UNMAPPED_UNIT_RE = re.compile(r"(?:\d[\d,\.]*)\s*(?:億元|萬元|百萬元|百萬|十億元|億|萬|美元|USD)", re.I)
     _METRIC_RULES = [
         ("cost", ("營業成本", "銷貨成本", "成本")),
         ("interest", ("利息收入",)),
@@ -217,10 +217,10 @@ data:
 
             # 1. Fail-closed fiscal-year check: audited filings table covers ROC 114 (FY2025) only
             roc_years = {int(y) for y in _ROC_YEAR_RE.findall(text)}
-            greg_years = {int(y) for y in _GREG_YEAR_RE.findall(text)}
+            greg_years = {int(y) for y in _GREG_YEAR_RE.findall(text.replace(code, ""))}
             wrong_roc = sorted(y for y in roc_years if y != 114)
             wrong_greg = sorted(y for y in greg_years if y != 2025)
-            if wrong_roc or wrong_greg:
+            if wrong_roc or wrong_greg or not (roc_years or greg_years):
                 return {
                     "found": True,
                     "company_code": code,
