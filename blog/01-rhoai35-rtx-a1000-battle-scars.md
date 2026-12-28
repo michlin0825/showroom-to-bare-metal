@@ -21,7 +21,7 @@ Our starting point was Red Hat's official OpenShift AI (RHOAI) 3.x showcase (`rh
 
 - Serving an LLM from an OCI ModelCar (containerized model weights in a registry) on vLLM via KServe RawDeployment.
 - Chatting inside RHOAI's Gen AI Studio Playground — powered by OGX (Red Hat's RHOAI 3.5 rename of Llama Stack, Technology Preview) — connected to tools over Model Context Protocol (MCP).
-- Preparing the Kubernetes Gateway API layer (via Red Hat Connectivity Link and OpenShift Ingress) for multi-tenant Model-as-a-Service (MaaS) and `LLMInferenceService` routing in Post #02.
+- Preparing the Kubernetes Gateway API layer (via Red Hat Connectivity Link and OpenShift Ingress) for multi-tenant Model-as-a-Service (MaaS) in Post #02.
 
 Production clusters run on multi-GPU L40S, H100, H200, or B200 servers rather than an 8 GB card, yet hit identical physics once 70B+ models, scheduling budgets, and on-premises ingress without a cloud load balancer enter the picture.
 
@@ -381,11 +381,11 @@ Every pattern we validated on this single node maps directly onto multi-GPU ente
 
 ## What's Next & Join the Conversation
 
-We now have a digest-pinned, verified-TLS Gateway API endpoint running at **28.02 tok/s** (FP16) and **41.95 tok/s** (Red Hat W8A8-INT8, +2.58 GiB KV cache) — raising the next enterprise question: **how do we upgrade this single-user baseline into multi-tenant llm-d (`LLMInferenceService`) routing with Kuadrant token limits and hybrid escalation to an external 120B model?**
+We now have a digest-pinned, verified-TLS Gateway API endpoint running at **28.02 tok/s** (FP16) and **41.95 tok/s** (Red Hat W8A8-INT8, +2.58 GiB KV cache). That raises the next enterprise question: **how do we turn this single-user endpoint into a governed, multi-tenant service, with per-user token limits and one gateway for both our local model and an external 120B model?**
 
 If you've sized vLLM or Gateway API on edge or on-premises GPUs, which caught your team first — KV-cache sizing, single-GPU rollout deadlocks, or LoadBalancer Pending? Let's compare notes in the comments.
 
-**Series Navigation:** *Part 01 (You are here)* · **[Next: Post #02 — Governing Hybrid AI with MaaS & Gateway API ->](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)**
+**Series Navigation:** *Part 01 (You are here)* · **[Next: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5 ->](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [OpenShift AI 3.5 on an 8 GB GPU: 6 Setup Fixes and a 50% Faster INT8 Model](https://michlin0825.github.io/showroom-to-bare-metal/track-a/01-rhoai35-rtx-a1000/)
