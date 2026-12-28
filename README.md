@@ -19,7 +19,7 @@ See the [Track A Index](tracks/track-a.md) for the full Dev.to and Retina GitHub
 | 05 | Lab A3 (Pt 2) | **Taming Real Taiwan PDFs** — Zero pre-slicing across 292 untouched pages + 1 synthetic CPA scan (3.55% CER), Docling TableFormer, and spatial clause superseding | [Post #05](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/) | [lab-a3](manifests/lab-a3/) |
 | 06 | Lab A3 (Pt 3) | **Milvus ICU Retrieval & 8 GB GPU Physics** — Hybrid RRF search, abstention gates, prefix-cache latency gains, and MLflow dev-bank evaluation | [Post #06](https://michlin0825.github.io/showroom-to-bare-metal/track-a/06-milvus-icu-8gb-gpu-tmmlu-rag/) | [lab-a3](manifests/lab-a3/) |
 | 07 | Lab A4 | **Sovereign NeMo Guardrails & Taiwan PDPA Art. 6** — TrustyAI Operator, 24-probe showdown, 100% attack recall, +39.5 ms clean p95, and zero extra GPU VRAM | [Post #07](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/) | [lab-a4](manifests/lab-a4/) |
-| 08 | Lab A5 | **Debugging Silent HTTP 200 Failures in AI Agents** — GA MLflow 3.14 tracing, PostgresSaver pod-crash HITL, split PostgreSQL 16 MCP, and 12.5% to 100.0% organic showdown | [Post #08](https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/) | [lab-a5](manifests/lab-a5/) |
+| 08 | Lab A5 | **Debugging Silent HTTP 200 Failures in AI Agents** — GA MLflow 3.14 tracing, SIGKILL-safe HITL, append-only PostgreSQL 16 MCP, and 28.6% to 100.0% financial suite + 10/10 adversarial checks | [Post #08](https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/) | [lab-a5](manifests/lab-a5/) |
 
 ---
 

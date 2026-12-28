@@ -91,20 +91,54 @@ data:
     ]
 
     _CLAIM_AMT_RE = re.compile(r"((?:\d{1,3},){2,}\d{3}|\d{7,})\s*(仟元|千元|元)")
+    _YEAR_RE = re.compile(r"(?:民國\s*)?(1\d{2})\s*年")
+    _METRIC_RULES = [
+        ("cost", ("營業成本", "銷貨成本", "成本")),
+        ("interest", ("利息收入",)),
+        ("gross_profit", ("營業毛利", "毛利")),
+        ("revenue", ("營業收入", "營收淨額", "營收", "收入淨額")),
+    ]
 
-    def _extract_auth_k_values(rows):
-        vals = set()
+    def _extract_auth_by_metric(rows):
+        by_metric = {"revenue": set(), "cost": set(), "interest": set(), "gross_profit": set(), "all": set()}
         for r in rows:
             figs = r.get("figures") or {}
             if not isinstance(figs, dict):
                 continue
-            for v in figs.values():
-                if isinstance(v, int):
-                    vals.add(abs(v))
-                else:
-                    for m in re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,}", str(v)):
-                        vals.add(abs(int(m.replace(",", ""))))
-        return vals
+            rev_val = None
+            cost_val = None
+            for k, v in figs.items():
+                nums = [abs(v)] if isinstance(v, int) else [
+                    abs(int(m.replace(",", ""))) for m in re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,}", str(v))
+                ]
+                kl = k.lower()
+                for n in nums:
+                    by_metric["all"].add(n)
+                    if "interest" in kl:
+                        by_metric["interest"].add(n)
+                    elif "cogs" in kl or "cost" in kl:
+                        by_metric["cost"].add(n)
+                        if "standalone" in kl or cost_val is None:
+                            cost_val = n
+                    elif "revenue" in kl:
+                        by_metric["revenue"].add(n)
+                        if "standalone" in kl or rev_val is None:
+                            rev_val = n
+            if rev_val is not None and cost_val is not None and rev_val > cost_val:
+                gp = rev_val - cost_val
+                by_metric["gross_profit"].add(gp)
+                by_metric["all"].add(gp)
+        return by_metric
+
+    def _detect_metric_label(prefix):
+        best_metric, best_pos = None, -1
+        for metric, kws in _METRIC_RULES:
+            for kw in kws:
+                p = prefix.rfind(kw)
+                if p > best_pos:
+                    best_pos = p
+                    best_metric = metric
+        return best_metric
 
     def call_tool(name, args, chaos_sleep_sec=0.0):
         if name == "lookup_filing_page":
@@ -173,14 +207,36 @@ data:
                 }, False
             company_name = rows[0]["company_name"]
             expected_unit = rows[0]["unit"]
-            auth_k_vals = _extract_auth_k_values(rows)
-            match = _CLAIM_AMT_RE.search(text)
-            if not match:
+            auth_map = _extract_auth_by_metric(rows)
+
+            # 1. Fiscal-year check: audited filings table holds ROC 114 (FY2025) rows only
+            years = {int(y) for y in _YEAR_RE.findall(text)}
+            wrong_years = sorted(y for y in years if y != 114)
+            if wrong_years:
                 return {
                     "found": True,
                     "company_code": code,
                     "company_name": company_name,
                     "hitl_required": True,
+                    "mismatch_kind": "YEAR_MISMATCH",
+                    "severity": "HIGH",
+                    "expected_unit": expected_unit,
+                    "reason": (
+                        f"Fiscal-year mismatch for issuer {code}: claim cites ROC year(s) {wrong_years}, "
+                        "whereas audited filings in PostgreSQL cover ROC 114 (2025) only."
+                    ),
+                    "suggested_correction": f"Verify fiscal year against audited {company_name} ROC 114 filing before release.",
+                    "_db_backend": "postgresql-16-mcp_ro",
+                }, False
+
+            matches = list(_CLAIM_AMT_RE.finditer(text))
+            if not matches:
+                return {
+                    "found": True,
+                    "company_code": code,
+                    "company_name": company_name,
+                    "hitl_required": True,
+                    "mismatch_kind": "UNPARSEABLE_CLAIM",
                     "severity": "HIGH",
                     "expected_unit": expected_unit,
                     "reason": f"No parseable NT$ figure with unit found in claim for issuer {code}.",
@@ -188,48 +244,58 @@ data:
                     "_db_backend": "postgresql-16-mcp_ro",
                 }, False
 
-            raw_num, claim_unit = match.group(1), match.group(2)
-            claim_num = int(raw_num.replace(",", ""))
-            is_k_unit = claim_unit in ("仟元", "千元")
+            # 2. Validate EVERY figure against its named metric (revenue vs cost vs profit) and unit scale
+            unit_drops = []
+            for m in matches:
+                raw_num, claim_unit = m.group(1), m.group(2)
+                claim_num = int(raw_num.replace(",", ""))
+                is_k_unit = claim_unit in ("仟元", "千元")
+                prefix = text[max(0, m.start() - 28):m.start()]
+                metric = _detect_metric_label(prefix)
+                allowed_vals = auth_map.get(metric) if (metric and auth_map.get(metric)) else auth_map["all"]
 
-            if (not is_k_unit) and (claim_num in auth_k_vals):
-                fixed = _CLAIM_AMT_RE.sub(lambda m: f"{m.group(1)} 仟元", text, count=1)
+                if (not is_k_unit) and (claim_num in allowed_vals):
+                    unit_drops.append((m, raw_num))
+                    continue
+                if (not is_k_unit) and (claim_num % 1000 == 0) and ((claim_num // 1000) in allowed_vals):
+                    continue
+                if is_k_unit and (claim_num in allowed_vals):
+                    continue
+                metric_note = f" for metric '{metric}'" if metric else ""
                 return {
                     "found": True,
                     "company_code": code,
                     "company_name": company_name,
                     "hitl_required": True,
+                    "mismatch_kind": "FIGURE_OR_METRIC_MISMATCH",
                     "severity": "HIGH",
                     "expected_unit": expected_unit,
                     "reason": (
-                        f"1,000x unit-drop detected for issuer {code}: numeric value {raw_num} matches "
-                        f"authoritative '{expected_unit}' filing but omits '仟'."
+                        f"Figure/metric mismatch for issuer {code}{metric_note}: claimed '{raw_num} {claim_unit}' "
+                        "does not match audited ROC 114 PostgreSQL figures — human review required."
+                    ),
+                    "suggested_correction": f"Verify exact figure and metric label against audited {company_name} filing table before release.",
+                    "_db_backend": "postgresql-16-mcp_ro",
+                }, False
+
+            if unit_drops:
+                fixed = text
+                for m, _ in reversed(unit_drops):
+                    fixed = fixed[:m.start()] + f"{m.group(1)} 仟元" + fixed[m.end():]
+                dropped_str = ", ".join(r for _, r in unit_drops)
+                return {
+                    "found": True,
+                    "company_code": code,
+                    "company_name": company_name,
+                    "hitl_required": True,
+                    "mismatch_kind": "UNIT_DROP",
+                    "severity": "HIGH",
+                    "expected_unit": expected_unit,
+                    "reason": (
+                        f"1,000x unit-drop detected for issuer {code}: numeric value(s) {dropped_str} match "
+                        f"authoritative '{expected_unit}' filing but omit '仟'."
                     ),
                     "suggested_correction": fixed,
-                    "_db_backend": "postgresql-16-mcp_ro",
-                }, False
-
-            if (not is_k_unit) and (claim_num % 1000 == 0) and ((claim_num // 1000) in auth_k_vals):
-                return {
-                    "found": True,
-                    "company_code": code,
-                    "company_name": company_name,
-                    "hitl_required": False,
-                    "severity": "OK",
-                    "expected_unit": expected_unit,
-                    "reason": "Claimed full-NT$ value matches authoritative filing scaled by 1,000x.",
-                    "_db_backend": "postgresql-16-mcp_ro",
-                }, False
-
-            if is_k_unit and (claim_num in auth_k_vals):
-                return {
-                    "found": True,
-                    "company_code": code,
-                    "company_name": company_name,
-                    "hitl_required": False,
-                    "severity": "OK",
-                    "expected_unit": expected_unit,
-                    "reason": "Claimed amount and unit match authoritative DB filing.",
                     "_db_backend": "postgresql-16-mcp_ro",
                 }, False
 
@@ -237,14 +303,11 @@ data:
                 "found": True,
                 "company_code": code,
                 "company_name": company_name,
-                "hitl_required": True,
-                "severity": "HIGH",
+                "hitl_required": False,
+                "mismatch_kind": "NONE",
+                "severity": "OK",
                 "expected_unit": expected_unit,
-                "reason": (
-                    f"Figure mismatch for issuer {code}: claimed '{raw_num} {claim_unit}' does not match "
-                    f"any authoritative filing amount in PostgreSQL — human review required."
-                ),
-                "suggested_correction": f"Verify exact figure against audited {company_name} filing table before release.",
+                "reason": f"All {len(matches)} claimed figure(s), metric(s), and unit scale match audited ROC 114 filing.",
                 "_db_backend": "postgresql-16-mcp_ro",
             }, False
 

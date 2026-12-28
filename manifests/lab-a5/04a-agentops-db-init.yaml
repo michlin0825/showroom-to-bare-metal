@@ -1,7 +1,7 @@
 # Lab A5 — Split Least-Privilege PostgreSQL 16 Init (Run After 04-sr-a5-project-and-llama32.yaml)
 # Reuses existing RHOAI PostgreSQL 16 pod in redhat-ods-applications (0 extra DB pods/RAM) while
 # strictly isolating EvalHub, LangGraph checkpoint state, and read-only MCP financial filing data:
-#   - DB `agentops_state` owned by `agentops_rw`  -> LangGraph PostgresSaver + hitl_audit_log
+#   - DB `agentops_state` & schema `public` owned by `postgres` (append-only `public.hitl_audit_log`); schema `lg_state` owned by `agentops_rw` for LangGraph PostgresSaver
 #   - DB `agentops_data`  owned by `postgres`, SELECT-only role `mcp_ro` -> mcp-enterprise-tools
 #   - Both roles have ZERO access to `evalhub` DB; `mcp_ro` has ZERO write access anywhere!
 # NOTE: Credentials below are throwaway lab-internal values for isolated SNO only.
@@ -87,38 +87,50 @@ spec:
               SQL
 
               psql -tAc "SELECT 1 FROM pg_database WHERE datname='agentops_state'" -d postgres | grep -q 1 || \
-                psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE agentops_state OWNER agentops_rw;"
+                psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE agentops_state OWNER postgres;"
+              psql -v ON_ERROR_STOP=1 -d postgres -c "ALTER DATABASE agentops_state OWNER TO postgres;"
               psql -tAc "SELECT 1 FROM pg_database WHERE datname='agentops_data'" -d postgres | grep -q 1 || \
                 psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE agentops_data OWNER postgres;"
 
               psql -v ON_ERROR_STOP=1 -d postgres <<'SQL'
               REVOKE CONNECT ON DATABASE postgres FROM PUBLIC, agentops_rw, mcp_ro;
               REVOKE ALL ON DATABASE evalhub FROM PUBLIC, agentops_rw, mcp_ro;
-              REVOKE ALL ON DATABASE agentops_state FROM PUBLIC, mcp_ro;
+              REVOKE ALL ON DATABASE agentops_state FROM PUBLIC, mcp_ro, agentops_rw;
               REVOKE ALL ON DATABASE agentops_data FROM PUBLIC, agentops_rw;
               GRANT CONNECT, TEMP ON DATABASE agentops_state TO agentops_rw;
               GRANT CONNECT ON DATABASE agentops_data TO mcp_ro;
               SQL
 
               psql -v ON_ERROR_STOP=1 -d agentops_state <<'SQL'
-              GRANT ALL ON SCHEMA public TO agentops_rw;
-              CREATE TABLE IF NOT EXISTS hitl_audit_log (
+              -- Keep public schema owned by postgres (ZERO CREATE/DROP for agentops_rw!)
+              ALTER SCHEMA public OWNER TO postgres;
+              REVOKE CREATE ON SCHEMA public FROM PUBLIC, agentops_rw;
+              GRANT USAGE ON SCHEMA public TO agentops_rw;
+
+              -- Dedicated lg_state schema for LangGraph PostgresSaver checkpoint tables
+              CREATE SCHEMA IF NOT EXISTS lg_state AUTHORIZATION agentops_rw;
+              ALTER ROLE agentops_rw IN DATABASE agentops_state SET search_path TO lg_state, public;
+
+              CREATE TABLE IF NOT EXISTS public.hitl_audit_log (
                 id BIGSERIAL PRIMARY KEY,
                 thread_id TEXT NOT NULL,
+                checkpoint_id TEXT NOT NULL DEFAULT '',
                 reviewer TEXT NOT NULL,
                 decision TEXT NOT NULL,
                 paused_pod_uid TEXT NOT NULL,
                 resumed_pod_uid TEXT NOT NULL,
                 approved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
               );
-              ALTER TABLE hitl_audit_log OWNER TO postgres;
-              DELETE FROM hitl_audit_log a USING hitl_audit_log b
-                WHERE a.id > b.id AND a.thread_id = b.thread_id;
-              CREATE UNIQUE INDEX IF NOT EXISTS hitl_audit_log_thread_id_uidx
-                ON hitl_audit_log (thread_id);
-              REVOKE ALL ON TABLE hitl_audit_log FROM PUBLIC, agentops_rw;
-              GRANT INSERT, SELECT ON TABLE hitl_audit_log TO agentops_rw;
-              GRANT USAGE, SELECT ON SEQUENCE hitl_audit_log_id_seq TO agentops_rw;
+              ALTER TABLE public.hitl_audit_log ADD COLUMN IF NOT EXISTS checkpoint_id TEXT NOT NULL DEFAULT '';
+              ALTER TABLE public.hitl_audit_log OWNER TO postgres;
+              DROP INDEX IF EXISTS public.hitl_audit_log_thread_id_uidx;
+              DELETE FROM public.hitl_audit_log a USING public.hitl_audit_log b
+                WHERE a.id > b.id AND a.thread_id = b.thread_id AND a.checkpoint_id = b.checkpoint_id;
+              CREATE UNIQUE INDEX IF NOT EXISTS hitl_audit_log_thread_ckpt_uidx
+                ON public.hitl_audit_log (thread_id, checkpoint_id);
+              REVOKE ALL ON TABLE public.hitl_audit_log FROM PUBLIC, agentops_rw;
+              GRANT INSERT, SELECT ON TABLE public.hitl_audit_log TO agentops_rw;
+              GRANT USAGE, SELECT ON SEQUENCE public.hitl_audit_log_id_seq TO agentops_rw;
               SQL
 
               psql -v ON_ERROR_STOP=1 -d agentops_data <<'SQL'

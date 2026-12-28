@@ -4,7 +4,7 @@
 Single cohesive domain: Taiwan Financial Disclosure AgentOps (3 read-only MCP tools over 6 audited
 FSC filing rows). Zero graph.invoke(), zero mocked HTTP 200, fair v1 baseline at max_tokens=512:
   Part A — 7 Core Financial AgentOps Dev Cases (v1-direct-3b vs. v2-langgraph-mcp)
-  Part B — 7 Live Adversarial, Concurrency, & WORM Regression Checks (EDGE-01..EDGE-07)
+  Part B — 10 Live Adversarial, Concurrency, & Append-Only Regression Checks (EDGE-01..EDGE-10)
   Part C — 3 Live Fault Drills (SIGKILL HITL, Labeled pg_sleep(1.85) Chaos, Live MLflow Outage)
 """
 import concurrent.futures
@@ -331,13 +331,13 @@ def run_pod_crash_hitl_drill(pf_agent: PortForward, agent_url: str) -> Dict[str,
     pod2 = h2["pod_name"]
     print(f"  [STEP 4] Pod #2 Ready ({pod2} | uid={uid2[:8]}) | new_uid={uid1 != uid2}", flush=True)
 
-    # Verify checkpoints row persisted in PostgreSQL 16 (stdin + psql -v variable!)
+    # Verify checkpoints row persisted in PostgreSQL 16 lg_state schema (stdin + psql -v variable!)
     pg_pod = oc_cmd(["get", "pods", "-n", RO, "-l", "app=postgres", "-o", "name"]).splitlines()[0].split("/", 1)[1]
     ckpt_cnt = oc_cmd(
         ["exec", "-i", "-n", RO, pg_pod, "--", "psql", "-U", "postgres", "-d", "agentops_state", "-v", f"tid={tid}", "-tA"],
-        stdin_text="SELECT count(*) FROM checkpoints WHERE thread_id = :'tid';\n",
+        stdin_text="SELECT count(*) FROM lg_state.checkpoints WHERE thread_id = :'tid';\n",
     )
-    print(f"  [STEP 5] PostgreSQL agentops_state.checkpoints rows for {tid}: {ckpt_cnt}", flush=True)
+    print(f"  [STEP 5] PostgreSQL agentops_state.lg_state.checkpoints rows for {tid}: {ckpt_cnt}", flush=True)
 
     # Resume with valid approver token on Pod #2
     code_resume, res_body = http_req(
@@ -348,7 +348,7 @@ def run_pod_crash_hitl_drill(pf_agent: PortForward, agent_url: str) -> Dict[str,
     )
     audit_cnt = oc_cmd(
         ["exec", "-i", "-n", RO, pg_pod, "--", "psql", "-U", "postgres", "-d", "agentops_state", "-v", f"tid={tid}", "-tA"],
-        stdin_text="SELECT count(*) FROM hitl_audit_log WHERE thread_id = :'tid';\n",
+        stdin_text="SELECT count(*) FROM public.hitl_audit_log WHERE thread_id = :'tid';\n",
     )
     ok = (
         code_pause == 202
@@ -414,8 +414,8 @@ def run_chaos_latency_drill(agent_url: str) -> Dict[str, Any]:
 
 
 def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
-    """7 live adversarial, concurrency, & WORM regression checks verifying every red-team fix."""
-    print("\n--- Adversarial, Concurrency, & WORM Suite (7 Live Checks: EDGE-01..EDGE-07) ---", flush=True)
+    """10 live adversarial, concurrency, metric-swap, & append-only SQL checks verifying every red-team fix."""
+    print("\n--- Adversarial, Concurrency, & Append-Only Suite (10 Live Checks: EDGE-01..EDGE-10) ---", flush=True)
     checks = []
 
     # EDGE-01: Valid full-NT$ (3,784,388,760,000元) must NOT false-positive as 1,000x drop
@@ -501,29 +501,35 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     race_rows = int(
         oc_cmd(
             ["exec", "-i", "-n", RO, pg_pod, "--", "psql", "-U", "postgres", "-d", "agentops_state", "-v", f"tid={tid5}", "-tA"],
-            stdin_text="SELECT count(*) FROM hitl_audit_log WHERE thread_id = :'tid';\n",
+            stdin_text="SELECT count(*) FROM public.hitl_audit_log WHERE thread_id = :'tid';\n",
         ) or "0"
     )
     ok5 = (c5p == 202) and (race_codes == [200, 409, 409, 409]) and (race_rows == 1)
     checks.append({"id": "EDGE-05", "check": f"4 concurrent /approve -> {race_codes}, audit_rows={race_rows}", "http": "200/409x3", "passed": ok5})
 
-    # EDGE-06: WORM INSERT-only audit log -> agentops_rw DELETE & UPDATE denied!
+    # EDGE-06: Append-only app role -> DELETE, UPDATE, AND DROP TABLE public.hitl_audit_log ALL DENIED!
     worm_py = (
-        "import os, psycopg\n"
+        "import os, psycopg, json\n"
         "url = os.environ['CHECKPOINT_DB_URL']\n"
         "res = {}\n"
         "with psycopg.connect(url, autocommit=True) as conn:\n"
-        "  for op, sql in [('delete', 'DELETE FROM hitl_audit_log WHERE id = -1'), ('update', \"UPDATE hitl_audit_log SET decision='X' WHERE id = -1\")]:\n"
+        "  ops = [\n"
+        "    ('delete', 'DELETE FROM public.hitl_audit_log WHERE id = -1'),\n"
+        "    ('update', \"UPDATE public.hitl_audit_log SET decision='X' WHERE id = -1\"),\n"
+        "    ('drop', 'DROP TABLE public.hitl_audit_log'),\n"
+        "  ]\n"
+        "  for op, sql in ops:\n"
         "    try:\n"
         "      conn.execute(sql)\n"
         "      res[op] = 'ALLOWED'\n"
         "    except Exception as e:\n"
-        "      res[op] = 'DENIED' if 'permission denied' in str(e).lower() else str(e)[:60]\n"
-        "import json; print(json.dumps(res))\n"
+        "      el = str(e).lower()\n"
+        "      res[op] = 'DENIED' if ('permission denied' in el or 'must be owner' in el) else str(e)[:60]\n"
+        "print(json.dumps(res))\n"
     )
     worm_out = json.loads(oc_cmd(["exec", "-n", NS, "deploy/agentops-langgraph", "--", "python3", "-c", worm_py]))
-    ok6 = (worm_out.get("delete") == "DENIED") and (worm_out.get("update") == "DENIED")
-    checks.append({"id": "EDGE-06", "check": f"WORM hitl_audit_log (agentops_rw): {worm_out}", "http": "SQL", "passed": ok6})
+    ok6 = (worm_out.get("delete") == "DENIED") and (worm_out.get("update") == "DENIED") and (worm_out.get("drop") == "DENIED")
+    checks.append({"id": "EDGE-06", "check": f"Append-only public.hitl_audit_log (agentops_rw): {worm_out}", "http": "SQL", "passed": ok6})
 
     # EDGE-07: /approve on non-interrupted thread returns HTTP 409
     c7, _ = http_req(
@@ -534,6 +540,79 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     )
     ok7 = (c7 == 409)
     checks.append({"id": "EDGE-07", "check": "Non-interrupted thread rejected HTTP 409 on /approve", "http": c7, "passed": ok7})
+
+    # EDGE-08: Metric swap (COGS presented as revenue) + wrong fiscal year (113年) + 2nd figure wrong -> all HTTP 202
+    c8a, b8a = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-08A-METRIC-SWAP",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣1,564,313,067仟元。",
+        },
+    )
+    c8b, b8b = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-08B-WRONG-YEAR",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電113年營業收入淨額為新台幣3,784,388,760仟元。",
+        },
+    )
+    c8c, b8c = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-08C-SECOND-WRONG",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣3,784,388,760仟元，營業成本為新台幣9,999,999,999仟元。",
+        },
+    )
+    ok8 = (c8a == 202 and c8b == 202 and c8c == 202)
+    checks.append({"id": "EDGE-08", "check": "Metric swap (COGS-as-rev), wrong year (113年), & 2nd-figure mismatch all caught HTTP 202", "http": f"{c8a}/{c8b}/{c8c}", "passed": ok8})
+
+    # EDGE-09: Paused thread cannot be overwritten by a new /query on the same thread_id -> HTTP 409
+    c9, _ = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-09-OVERWRITE",
+            "thread_id": str(b8a.get("thread_id", "")),
+            "query": "查詢國泰金控（2882）114年報第59頁子公司越南國泰人壽營業收入。",
+        },
+    )
+    ok9 = (c9 == 409)
+    checks.append({"id": "EDGE-09", "check": "New /query on paused thread_id rejected HTTP 409 (no overwrite)", "http": c9, "passed": ok9})
+
+    # EDGE-10: Multi-pause conversation — 2nd approval on the SAME thread_id succeeds via (thread_id, checkpoint_id)
+    tid10 = str(b8a.get("thread_id", ""))
+    c10a, _ = http_req(
+        f"{agent_url}/v1/agent/approve",
+        "POST",
+        {"thread_id": tid10, "reviewer": "cfo-risk-officer", "decision": "REJECT_DRAFT"},
+        headers={"X-HITL-Approver-Token": APPROVER_TOKEN},
+    )
+    c10p, _ = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-10-PAUSE2",
+            "thread_id": tid10,
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣3,784,388,760元。",
+        },
+    )
+    c10b, _ = http_req(
+        f"{agent_url}/v1/agent/approve",
+        "POST",
+        {"thread_id": tid10, "reviewer": "cfo-risk-officer", "decision": "APPROVE_CORRECTION"},
+        headers={"X-HITL-Approver-Token": APPROVER_TOKEN},
+    )
+    rows10 = int(
+        oc_cmd(
+            ["exec", "-i", "-n", RO, pg_pod, "--", "psql", "-U", "postgres", "-d", "agentops_state", "-v", f"tid={tid10}", "-tA"],
+            stdin_text="SELECT count(*) FROM public.hitl_audit_log WHERE thread_id = :'tid';\n",
+        ) or "0"
+    )
+    ok10 = (c10a == 200 and c10p == 202 and c10b == 200 and rows10 == 2)
+    checks.append({"id": "EDGE-10", "check": f"Multi-pause thread: 2nd /approve succeeds via (thread_id, checkpoint_id), audit_rows={rows10}", "http": f"{c10a}/{c10p}/{c10b}", "passed": ok10})
 
     for ch in checks:
         print(f"  [{ch['id']}] HTTP {str(ch['http']):7s} | PASS={ch['passed']} | {ch['check']}", flush=True)
@@ -670,7 +749,7 @@ def main() -> None:
         print(f"  NetPol Matrix    : PASS={netpol['passed']}", flush=True)
         print(f"  v1-direct-3b     : {v1['passed']}/{v1['total']} ({v1['accuracy_pct']}%) | p50={v1['p50_ms']} ms (max_tokens=512)", flush=True)
         print(f"  v2-langgraph-mcp : {v2['passed']}/{v2['total']} ({v2['accuracy_pct']}%) | p50={v2['p50_ms']} ms", flush=True)
-        print(f"  Edge Suite (#1-7): {edge['passed']}/{edge['total']} | PASS={edge['all_passed']}", flush=True)
+        print(f"  Edge Suite (#1-10): {edge['passed']}/{edge['total']} | PASS={edge['all_passed']}", flush=True)
         print(f"  Drill #1 (SIGKILL): PASS={drill1['passed']} (HTTP {drill1['pause_http']} -> 403 -> SIGKILL -> HTTP {drill1['resume_http']})", flush=True)
         print(f"  Drill #2 (Chaos) : PASS={drill2['passed']} (GPU={drill2['gpu_share_pct']}% vs PG16+MCP={drill2['mcp_share_pct']}%)", flush=True)
         print(f"  Drill #3 (MLflow): PASS={drill3['passed']} (HTTP {drill3['http_status']} | err_logged={drill3['mlflow_warn_logged']})", flush=True)

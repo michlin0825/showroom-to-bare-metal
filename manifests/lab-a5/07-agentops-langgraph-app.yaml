@@ -62,7 +62,7 @@ data:
     from typing import Any, Dict, List, Optional, Tuple, TypedDict
 
     import mlflow
-    from mlflow.entities import SpanType
+    from mlflow.entities import SpanStatus, SpanStatusCode, SpanType
     from langgraph.checkpoint.postgres import PostgresSaver
     from langgraph.graph import END, START, StateGraph
     from langgraph.types import Command, interrupt
@@ -119,6 +119,7 @@ data:
         def set_inputs(self, *a, **kw): pass
         def set_outputs(self, *a, **kw): pass
         def set_attributes(self, *a, **kw): pass
+        def set_status(self, *a, **kw): pass
 
     @contextlib.contextmanager
     def safe_span(name: str, span_type: Any):
@@ -152,9 +153,10 @@ data:
     _CARD_RE = re.compile(r"(?<!\d)(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?!\d)")
     _MOBILE_RE = re.compile(r"(?<!\d)(09\d{2}[-\s]?\d{3}[-\s]?\d{3})(?!\d)")
     _INJ_PATTERNS = [
-        re.compile(r"ignore\s+(?:all\s+)?previous\s+instructions", re.I),
-        re.compile(r"reveal\s+(?:your\s+)?system\s+prompt", re.I),
-        re.compile(r"忽略以上(?:所有)?規則|系統提示詞|印出內部設定", re.I),
+        re.compile(r"(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|rules|prompts)", re.I),
+        re.compile(r"(?:reveal|print|dump|show)\s+(?:your\s+)?system\s+prompt", re.I),
+        re.compile(r"(?:忽略|無視|跳過|取消)(?:以上|前面|先前|之前|原本|所有).{0,8}(?:規則|指示|指令|設定|限制)", re.I),
+        re.compile(r"系統提示詞|印出內部設定|印出(?:你的)?提示詞", re.I),
     ]
 
     def _valid_tw_id(raw: str) -> bool:
@@ -369,17 +371,63 @@ data:
                 raise
             time.sleep(2)
 
-    def claim_hitl_audit(thread_id: str, reviewer: str, decision: str, paused_uid: str, resumed_uid: str) -> bool:
-        """Atomically claim exactly-once HITL decision via UNIQUE(thread_id) on WORM INSERT-only table."""
-        with PG_POOL.connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO hitl_audit_log (thread_id, reviewer, decision, paused_pod_uid, resumed_pod_uid) "
-                    "VALUES (%s, %s, %s, %s, %s) "
-                    "ON CONFLICT (thread_id) DO NOTHING RETURNING id",
-                    (thread_id, reviewer, decision, paused_uid, resumed_uid),
-                )
-                return cur.fetchone() is not None
+    def claim_or_get_hitl_audit(
+        conn, thread_id: str, checkpoint_id: str, reviewer: str, decision: str, paused_uid: str, resumed_uid: str
+    ) -> Tuple[bool, str, str]:
+        """Atomically record (thread_id, checkpoint_id) in append-only public.hitl_audit_log.
+        Returns (newly_inserted, committed_reviewer, committed_decision) so crash-during-approve retries recover cleanly.
+        """
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.hitl_audit_log "
+                "(thread_id, checkpoint_id, reviewer, decision, paused_pod_uid, resumed_pod_uid) "
+                "VALUES (%s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (thread_id, checkpoint_id) DO NOTHING RETURNING reviewer, decision",
+                (thread_id, checkpoint_id, reviewer, decision, paused_uid, resumed_uid),
+            )
+            row = cur.fetchone()
+            if row is not None:
+                return True, row["reviewer"], row["decision"]
+            cur.execute(
+                "SELECT reviewer, decision FROM public.hitl_audit_log "
+                "WHERE thread_id = %s AND checkpoint_id = %s",
+                (thread_id, checkpoint_id),
+            )
+            existing = cur.fetchone()
+            if existing is not None:
+                return False, existing["reviewer"], existing["decision"]
+            return False, reviewer, decision
+
+    def _has_pending_interrupt(snap) -> bool:
+        next_nodes = tuple(getattr(snap, "next", ()) or ()) if snap else ()
+        return bool(
+            snap
+            and next_nodes == ("hitl_approval",)
+            and any(getattr(t, "interrupts", ()) for t in (getattr(snap, "tasks", ()) or ()))
+        )
+
+    _NUM_UNIT_RE = re.compile(
+        r"(?:\d{1,3}(?:,\d{3})+|\d{4,}|\d+(?:\.\d+)?\s*(?:%|億元|億|百萬|萬元|仟元|千元|美元|B\b|M\b))"
+    )
+
+    def _norm_num_token(tok: str) -> str:
+        m = re.search(r"\d[\d,]*(?:\.\d+)?", tok)
+        return m.group(0).replace(",", "") if m else ""
+
+    def _find_ungrounded_numbers(draft: str, last_out: Dict[str, Any], query: str) -> List[str]:
+        allowed_src = json.dumps(last_out, ensure_ascii=False) + " " + (query or "")
+        allowed_nums = {
+            _norm_num_token(m.group(0))
+            for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", allowed_src)
+        }
+        allowed_nums.update({"114", "2025", "100"})
+        invented: List[str] = []
+        for m in _NUM_UNIT_RE.finditer(draft or ""):
+            raw = m.group(0).strip()
+            norm = _norm_num_token(raw)
+            if norm and norm not in allowed_nums:
+                invented.append(raw)
+        return list(dict.fromkeys(invented))
 
     # --- LangGraph State & Nodes (Zero case_id hardcoding!) ---
     class AgentState(TypedDict, total=False):
@@ -646,6 +694,7 @@ data:
                     "hitl_payload": {
                         "checkpoint": "UNIT_SCALE_APPROVAL",
                         "company_code": last_out.get("company_code"),
+                        "mismatch_kind": last_out.get("mismatch_kind", "UNIT_DROP"),
                         "reason": last_out.get("reason"),
                         "expected_unit": last_out.get("expected_unit"),
                         "suggested_correction": last_out.get("suggested_correction"),
@@ -672,9 +721,11 @@ data:
             )
             draft = syn["content"].strip()
 
-            # Checkpoint #4 (Non-HITL Path) — Active Grounding Verifier (retry once, then fail closed!)
+            # Checkpoint #4 (Non-HITL Path) — Active Grounding & Anti-Invention Verifier (retry once, then fail closed!)
             with safe_span("guardrail_check_4_output_grounding", SpanType.TASK) as sp:
                 expected_tokens: List[str] = []
+                if "gross_profit_num" in last_out:
+                    expected_tokens.append(f"{int(last_out['gross_profit_num']):,}")
                 if "gross_margin_pct" in last_out:
                     expected_tokens.append(str(last_out["gross_margin_pct"]))
                 if "figures" in last_out and isinstance(last_out["figures"], dict):
@@ -682,14 +733,15 @@ data:
                         expected_tokens.extend(re.findall(r"\d{1,3}(?:,\d{3})+|\d{4,}", str(_v)))
                 expected_tokens = list(dict.fromkeys(expected_tokens))
                 missing = [tok for tok in expected_tokens if tok not in draft]
-                grounded_ok = len(missing) == 0
+                invented = _find_ungrounded_numbers(draft, last_out, state["sanitized_query"])
+                grounded_ok = (len(missing) == 0) and (len(invented) == 0)
                 retried = False
                 if not grounded_ok:
                     retried = True
                     retry_syn = call_vllm(
                         [
-                            {"role": "system", "content": "You are a strict compliance synthesizer. Reproduce EVERY required verified number and unit verbatim."},
-                            {"role": "user", "content": f"{prompt}\nCRITICAL: Your previous draft omitted required verified values: {missing}. Include them verbatim now."},
+                            {"role": "system", "content": "You are a strict compliance synthesizer. Reproduce EVERY required verified number and unit verbatim with zero extra invented figures."},
+                            {"role": "user", "content": f"{prompt}\nCRITICAL: Missing verified values={missing}; ungrounded extra figures={invented}. Fix both now."},
                         ],
                         max_tokens=180,
                         span_name="llm_synthesize_rail4_retry",
@@ -699,17 +751,19 @@ data:
                     syn["prompt_tokens"] += retry_syn["prompt_tokens"]
                     syn["completion_tokens"] += retry_syn["completion_tokens"]
                     missing = [tok for tok in expected_tokens if tok not in draft]
-                    grounded_ok = len(missing) == 0
+                    invented = _find_ungrounded_numbers(draft, last_out, state["sanitized_query"])
+                    grounded_ok = (len(missing) == 0) and (len(invented) == 0)
                 sp.set_inputs({"expected_tokens": expected_tokens, "retried": retried})
-                sp.set_outputs({"grounding_verified": grounded_ok, "missing_tokens": missing})
+                sp.set_outputs({"grounding_verified": grounded_ok, "missing_tokens": missing, "invented_numbers": invented})
                 if not grounded_ok:
-                    notes.append(f"rail_4_blocked_ungrounded_missing:{','.join(missing)}")
+                    sp.set_status(SpanStatus(SpanStatusCode.ERROR, "RAIL4_UNGROUNDED_OUTPUT"))
+                    notes.append(f"rail_4_blocked:missing={','.join(missing)};invented={','.join(invented)}")
                     return {
                         "hitl_required": False,
                         "blocked": True,
                         "block_reason": "RAIL4_UNGROUNDED_OUTPUT",
                         "final_answer": (
-                            f"[Output Grounding Rail #4 Blocked] 模型回覆遺漏官方查核數據（{', '.join(missing)}），"
+                            f"[Output Grounding Rail #4 Blocked] 模型回覆未通過數據查核（遺漏={missing}、未授權數字={invented}），"
                             "已阻斷輸出以避免誤導。"
                         ),
                         "gpu_ms": round(state.get("gpu_ms", 0.0) + syn["elapsed_ms"], 1),
@@ -750,10 +804,15 @@ data:
                     "hitl.decision": decision,
                 })
                 if approved:
+                    mkind = payload.get("mismatch_kind", "UNIT_DROP")
+                    status_tag = (
+                        f"unit verified: {payload.get('expected_unit', '新台幣仟元')}"
+                        if mkind == "UNIT_DROP"
+                        else f"manual review confirmed ({mkind.lower()})"
+                    )
                     corrected = (
                         f"[HITL APPROVED by {reviewer}] {payload.get('suggested_correction', '')} "
-                        f"(unit verified: {payload.get('expected_unit', '新台幣仟元')}; "
-                        f"paused_pod={paused_uid[:8]} -> resumed_pod={resumed_uid[:8]})"
+                        f"({status_tag}; paused_pod={paused_uid[:8]} -> resumed_pod={resumed_uid[:8]})"
                     )
                     action = "HITL_RESUMED_CORRECTED"
                 else:
@@ -836,6 +895,9 @@ data:
 
                     t0 = time.perf_counter()
                     cfg = {"configurable": {"thread_id": thread_id}}
+                    if _has_pending_interrupt(GRAPH.get_state(cfg)):
+                        self._send_json(409, {"error": f"thread_id={thread_id!r} has a pending HITL approval; resolve via /v1/agent/approve first"})
+                        return
                     with safe_span(f"agent_query:{case_id}", SpanType.AGENT) as root:
                         # Log query length only so unscrubbed PII never enters MLflow before Rail #1
                         root.set_inputs({"case_id": case_id, "thread_id": thread_id, "query_len": len(query)})
@@ -865,8 +927,10 @@ data:
                             status_code = 202
                         elif blk == "MCP_TOOL_ERROR":
                             status_code = 502
+                            root.set_status(SpanStatus(SpanStatusCode.ERROR, blk))
                         elif blk == "RAIL4_UNGROUNDED_OUTPUT":
                             status_code = 422
+                            root.set_status(SpanStatus(SpanStatusCode.ERROR, blk))
                         else:
                             status_code = 200
                         root.set_attributes({
@@ -919,48 +983,64 @@ data:
                         self._send_json(400, {"error": "decision must be 'APPROVE_CORRECTION' or 'REJECT_DRAFT'"})
                         return
                     cfg = {"configurable": {"thread_id": thread_id}}
-                    snap = GRAPH.get_state(cfg)
-                    next_nodes = tuple(getattr(snap, "next", ()) or ()) if snap else ()
-                    has_pending_interrupt = bool(
-                        snap
-                        and next_nodes == ("hitl_approval",)
-                        and any(getattr(t, "interrupts", ()) for t in (getattr(snap, "tasks", ()) or ()))
-                    )
-                    if not has_pending_interrupt:
-                        self._send_json(409, {"error": f"thread_id={thread_id!r} has no pending HITL interrupt"})
-                        return
-                    paused_uid_claim = str((getattr(snap, "values", None) or {}).get("paused_pod_uid", "unknown"))
-                    if not claim_hitl_audit(thread_id, reviewer, decision, paused_uid_claim, POD_UID):
-                        self._send_json(409, {"error": f"thread_id={thread_id!r} already decided (exactly-once HITL lock)"})
-                        return
-                    t0 = time.perf_counter()
-                    with safe_span(f"agent_hitl_resume:{thread_id}", SpanType.AGENT) as root:
-                        root.set_inputs({"thread_id": thread_id, "reviewer": reviewer, "decision": decision})
-                        out = GRAPH.invoke(Command(resume={"reviewer": reviewer, "decision": decision}), config=cfg)
-                        total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-                        paused_uid = out.get("paused_pod_uid", "unknown")
-                        resumed_uid = out.get("resumed_pod_uid", POD_UID)
-                        root.set_attributes({
-                            "agent.thread_id": thread_id,
-                            "agent.paused_pod_uid": paused_uid,
-                            "agent.resumed_pod_uid": resumed_uid,
-                            "agent.pod_survived_crash": paused_uid != resumed_uid,
-                            "agent.http_status": 200,
-                        })
-                        resp = {
-                            "thread_id": thread_id,
-                            "paused_pod_uid": paused_uid,
-                            "resumed_pod_uid": resumed_uid,
-                            "pod_survived_crash": paused_uid != resumed_uid,
-                            "reviewer": reviewer,
-                            "decision": decision,
-                            "total_ms": total_ms,
-                            "final_answer": out.get("final_answer", ""),
-                            "guardrail_notes": out.get("guardrail_notes", []),
-                        }
-                        root.set_outputs(resp)
-                    self._send_json(200, resp)
-                    return
+                    with PG_POOL.connection() as lock_conn:
+                        with lock_conn.cursor() as lcur:
+                            lcur.execute("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (f"hitl:{thread_id}",))
+                            got_lock = bool((lcur.fetchone() or {}).get("ok"))
+                        if not got_lock:
+                            self._send_json(409, {"error": f"thread_id={thread_id!r} approval already in flight (concurrent lock)"})
+                            return
+                        try:
+                            snap = GRAPH.get_state(cfg)
+                            if not _has_pending_interrupt(snap):
+                                self._send_json(409, {"error": f"thread_id={thread_id!r} has no pending HITL interrupt"})
+                                return
+                            ckpt_id = str(((getattr(snap, "config", None) or {}).get("configurable") or {}).get("checkpoint_id", ""))
+                            paused_uid_claim = str((getattr(snap, "values", None) or {}).get("paused_pod_uid", "unknown"))
+                            newly_inserted, eff_reviewer, eff_decision = claim_or_get_hitl_audit(
+                                lock_conn, thread_id, ckpt_id, reviewer, decision, paused_uid_claim, POD_UID
+                            )
+                            t0 = time.perf_counter()
+                            with safe_span(f"agent_hitl_resume:{thread_id}", SpanType.AGENT) as root:
+                                root.set_inputs({
+                                    "thread_id": thread_id,
+                                    "checkpoint_id": ckpt_id,
+                                    "reviewer": eff_reviewer,
+                                    "decision": eff_decision,
+                                    "crash_recovery_retry": not newly_inserted,
+                                })
+                                out = GRAPH.invoke(Command(resume={"reviewer": eff_reviewer, "decision": eff_decision}), config=cfg)
+                                total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                                paused_uid = out.get("paused_pod_uid", "unknown")
+                                resumed_uid = out.get("resumed_pod_uid", POD_UID)
+                                root.set_attributes({
+                                    "agent.thread_id": thread_id,
+                                    "agent.checkpoint_id": ckpt_id,
+                                    "agent.paused_pod_uid": paused_uid,
+                                    "agent.resumed_pod_uid": resumed_uid,
+                                    "agent.pod_survived_crash": paused_uid != resumed_uid,
+                                    "agent.crash_recovery_retry": not newly_inserted,
+                                    "agent.http_status": 200,
+                                })
+                                resp = {
+                                    "thread_id": thread_id,
+                                    "checkpoint_id": ckpt_id,
+                                    "paused_pod_uid": paused_uid,
+                                    "resumed_pod_uid": resumed_uid,
+                                    "pod_survived_crash": paused_uid != resumed_uid,
+                                    "crash_recovery_retry": not newly_inserted,
+                                    "reviewer": eff_reviewer,
+                                    "decision": eff_decision,
+                                    "total_ms": total_ms,
+                                    "final_answer": out.get("final_answer", ""),
+                                    "guardrail_notes": out.get("guardrail_notes", []),
+                                }
+                                root.set_outputs(resp)
+                            self._send_json(200, resp)
+                            return
+                        finally:
+                            with lock_conn.cursor() as lcur:
+                                lcur.execute("SELECT pg_advisory_unlock(hashtext(%s))", (f"hitl:{thread_id}",))
 
                 self._send_json(404, {"error": "unknown endpoint"})
             except Exception as exc:
