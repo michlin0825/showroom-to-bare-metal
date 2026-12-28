@@ -27,7 +27,7 @@ This episode focuses exclusively on **Taiwan Financial Disclosure Review** using
 2. **Exact financial ratio math (`calc_financial_ratio`):** Delegate gross-profit and gross-margin division to Python `Decimal` over MCP so a 3B model never drifts on multi-digit ratios.
 3. **Durable unit-scale and metric review (`verify_unit_and_hitl`):** Compare numeric figures, audited metric labels, ROC year (114), and NT$/仟元 units against PostgreSQL — failing closed to HTTP 202 CFO review on mismatches or unrecognized years, labels, and units.
 
-Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-digit FSC ticker validation) plus an out-of-scope 2028 forecast test, our 7-case suite exercises the full agentic control plane. Honest scope boundary: six filing rows and seven scenarios form a **dev-set plumbing and governance harness**, not a model-accuracy benchmark — model accuracy lives in Part 03, Milvus RAG in Parts 04–06, and Taiwan Personal Data Protection Act (PDPA) Article 6 filtering in Part 07.
+Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-digit ticker validation) plus an out-of-scope 2028 forecast test, our 7-case suite exercises the full control plane. Honest scope boundary: six filing rows and seven cases form a **dev-set plumbing and governance harness**, not a model-accuracy benchmark — accuracy lives in Part 03, Milvus RAG in Parts 04–06, and Taiwan Personal Data Protection Act (PDPA) Article 6 filtering in Part 07.
 
 > **Testbed & Context at a Glance**
 >
@@ -43,13 +43,13 @@ Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-dig
 Four findings from the raw exported JSON (`lab_a5_results.json`) stand out:
 
 - **Fair-input arithmetic drift (A5-02):** Given exact TSMC revenue (3,784,388,760 仟元) and cost (1,564,313,067 仟元) right inside the prompt with 512 tokens to finish cleanly, v1-direct-3b subtracted gross profit accurately (2,220,075,693 仟元) and still reported **58.73%** instead of **58.66%** (+7 bps drift). `calc_financial_ratio` returned exact Python `Decimal` 58.66% in 2.9 ms.
-- **Silent unit-drop endorsement & URL fabrication (A5-03 & A5-07):** On A5-03's 1,000× unit drop, v1-direct-3b replied that the draft was *"essentially correct"* (基本正確). On A5-07, v1 genuinely declined without fabricating revenue numbers (passing our scorer), yet still invented a dead FSC PDF URL (`9d4d9f5f-9f1c-...`) — proving even passing baseline refusals warrant audit.
+- **Silent unit-drop endorsement & URL fabrication (A5-03 & A5-07):** On A5-03's 1,000× unit drop, v1-direct-3b called the draft *"essentially correct"* (基本正確). On A5-07, v1 declined without fabricating revenue (passing our scorer), yet invented a dead FSC PDF URL (`9d4d9f5f-9f1c-...`) — proving even passing refusals warrant audit.
 - **Honest disclosure on a passing 3B output (A5-01):** Our v2 synthesis returned exact p.59 figures (6,048,841 and 2,969,734 仟元), yet phrased ticker 2882 as "2882年114年報" (treating the stock code as a year). Deterministic tools ground numbers; 3B models still benefit from a 70B/120B synthesis tier via Model-as-a-Service (MaaS) for client prose.
 - **Real MCP handshake & unrelated router examples:** On startup, `agentops-langgraph` logs `[MCP_INIT] Handshake OK: protocolVersion=2025-03-26` across our three tools. Its router prompt supplies only two unrelated syntax examples (`1101` p.12 and `500000/200000` ratio syntax), routing from mutually exclusive rules alone.
 
 Rather than hiding fast early exits behind an inflated speedup headline, Figure 1 reports v2 latency by path alongside Drill #2's PostgreSQL chaos split.
 
-![Two-panel Lab A5 telemetry chart showing 28.6 percent v1 vs 100 percent v2 across 7 financial cases, 10 of 10 adversarial checks including LOCK_POOL 51 ms burst, and Drill 2 69.3 percent GPU vs 30.4 percent PG16 chaos split](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01-a5-trace-waterfall-eval-chart.png?v=9)
+![Two-panel Lab A5 telemetry chart showing 28.6 percent v1 vs 100 percent v2 across 7 financial cases, 10 of 10 adversarial checks including LOCK_POOL 51 ms burst, and Drill 2 69.3 percent GPU vs 30.4 percent PG16 chaos split](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01-a5-trace-waterfall-eval-chart.png?v=10)
 
 _Figure 1: Exported telemetry from `lab_a5_results.json` — 7-case financial suite, 10/10 adversarial checks, latency by path, and Drill #2's 69.3% GPU vs. 30.4% PG16 split._
 
@@ -69,18 +69,19 @@ Three clean latency tiers emerge: grounded two-pass queries (A5-01, A5-02) take 
 
 ### Hardening Beyond Happy Paths: 10 Adversarial, Concurrency, & Privilege Checks
 
-Happy-path suites prove basic wiring — production agents fail on swapped metrics, database privilege gaps, concurrent approvals, and mid-approval crashes. The table below summarizes the ten adversarial checks (EDGE-01 through EDGE-10) exercised directly against our cluster:
+Happy-path tests prove basic wiring; production agents fail on swapped metrics, privilege gaps, races, and crashes. Below are our ten adversarial checks (EDGE-01 through EDGE-10):
 
 | Adversarial Check | Expected Behavior | Cluster Result |
 | :--- | :--- | :--- |
 | **EDGE-01 / 02: Unit magnitude**<br>Full-NT$ valid vs. bogus 仟元 | Pass valid full-NT$ (HTTP 200); pause wrong amount wearing 仟元 (HTTP 202) | **PASS** (200 / 202) |
-| **EDGE-03: MCP error & Rail #4**<br>`revenue_ntd_k = 0`; invented 889億元 | Propagate `isError` as HTTP 502 + root ERROR span; flag ungrounded 889億元 (HTTP 422) | **PASS** (502 / 422) |
-| **EDGE-04 / 07: Strict `/approve`**<br>Missing fields; idle thread | Reject missing decision/reviewer (HTTP 400); reject non-paused thread (HTTP 409) | **PASS** (400 / 409) |
-| **EDGE-05 / 09 / 10: Race, burst, & crash retry**<br>Same-thread race; 4 distinct threads; mid-crash | Same-thread [200, 409×3]; 4 distinct threads [200×4] in 51.1 ms (`LOCK_POOL`); overwrite 409; 2nd pause; mid-crash Bob 409 / Alice 200 | **PASS** (51.1 ms / 409 / 200) |
-| **EDGE-06: Append-only app role**<br>SQL DELETE, UPDATE, DROP | Deny all three for `agentops_rw` via postgres-owned DB/`public` + `lg_state` schema | **PASS** (all DENIED) |
-| **EDGE-08: Metric, year, & unit guard**<br>COGS-as-rev, FY2024, 營業額+億元, 2nd fig, 2025年 | Pause HTTP 202 on swaps, wrong/unrecognized years, labels, units, or bad 2nd fig; pass valid 2025年 (HTTP 200) | **PASS** (202×4 / 200) |
+| **EDGE-03: MCP error & Rail #4**<br>`revenue_ntd_k = 0`; invented 889億元 | Propagate `isError` as HTTP 502 + root ERROR span; verify Rail #4 flags 889億元 | **PASS** (502; Rail #4 fn flagged 889億元) |
+| **EDGE-04 / 07: Strict `/approve`**<br>Missing fields; idle thread | Reject missing decision/reviewer (HTTP 400); reject idle thread (HTTP 409) | **PASS** (400 / 409) |
+| **EDGE-05 / 09: Race & burst**<br>Same-thread race; 4 threads; overwrite | Same-thread [200, 409×3]; 4 distinct threads [200×4] in 51.1 ms (`LOCK_POOL`); overwrite 409 | **PASS** (51.1 ms / 409) |
+| **EDGE-06: Append-only app role**<br>SQL DELETE, UPDATE, DROP | Deny all three for `agentops_rw` via postgres-owned DB/`public` + `lg_state` | **PASS** (all DENIED) |
+| **EDGE-08: Metric, year, & unit guard**<br>Swap, FY2024, 營業額+億元, 2nd fig, 2025年 | Pause HTTP 202 on swaps, wrong/unrecognized years, labels, units, or 2nd fig; pass 2025年 | **PASS** (202×4 / 200) |
+| **EDGE-10: Multi-pause & crash sim**<br>2nd pause; simulated mid-approval crash | 2nd approval on same thread (2 rows); hand-inserted audit row rejects Bob (409), resumes Alice (200) | **PASS** (2 rows / 409 / 200) |
 
-*(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. This build does not catch swapped revenue/cost labels, negation words like 不是, or Chinese numerals in free-text LLM output — production systems should render financial figures from a deterministic template instead.)*
+*(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. This build does not catch swapped revenue/cost labels, negation words like 不是, Chinese numerals in free-text LLM output, or a full-year figure labeled as a quarter, half-year, or month — production systems should render financial figures from a deterministic template instead.)*
 
 > **What Our Own 100% Scorecard Missed:** Two real defects passed our initial 100%-green suite before stress testing caught them: (1) granting `agentops_rw` DB ownership blocked DELETE/UPDATE yet allowed DROP TABLE, and (2) running `pg_try_advisory_lock` on PostgresSaver's 4-connection `PG_POOL` passed 4 concurrent approvals on one thread (EDGE-05) yet starved on 4 distinct threads until isolated onto `LOCK_POOL`.
 
@@ -88,7 +89,7 @@ Figure 2 prints the scorecard from our exported JSON, and Figure 3 shows two run
 
 ![Dark terminal printout of lab_a5_results.json showing v1 2 of 7 vs v2 7 of 7, Edge Suite 10 of 10 PASS with LOCK_POOL and crash retry, and Drills 1 through 3 all passing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/04-a5-agentops-scorecard-terminal.png?v=6)
 
-_Figure 2: Scorecard from `lab_a5_results.json` — verifying 2/7 to 7/7 financial verification, 10/10 adversarial checks (LOCK_POOL, DROP, 422, 2025年, crash retry), and all three fault drills._
+_Figure 2: Scorecard from `lab_a5_results.json` — verifying 2/7 to 7/7 financial verification, 10/10 adversarial checks (LOCK_POOL, DROP, Rail #4 fn, 2025年, simulated crash retry), and all three fault drills._
 
 Filtering MLflow's Evaluation runs tab by `metrics.total = 7` preserves both runs in the audit ledger — showing a second run reproduced the exact same scores (3,202.8 ms vs. 3,208.5 ms on v2; 3,857.2 ms vs. 3,866.3 ms on v1; both 100% vs. 28.6%, Figure 3).
 
@@ -102,9 +103,9 @@ _Figure 3: RHOAI 3.5.6 MLflow 3.14 Evaluation runs filtered by `metrics.total = 
 
 ## 3. Cloud vs. Self-Hosted Ownership & Cluster Topology
 
-Managed cloud agent platforms — notably Amazon Bedrock AgentCore (AWS's strategic modular path since Bedrock Agents Classic entered maintenance mode on July 30, 2026) — feel effortless because their control plane bundles tool routing, session state, IAM boundaries, and tracing automatically. Even there, Agents Classic caps `idleSessionTTLInSeconds` at 90 minutes (5,400 seconds), pushing overnight approvals toward external database state anyway.
+Managed cloud platforms — notably Amazon Bedrock AgentCore (AWS's strategic modular path since Bedrock Agents Classic entered maintenance mode on July 30, 2026) — bundle tool routing, session state, IAM boundaries, and tracing automatically. Even there, Agents Classic caps `idleSessionTTLInSeconds` at 90 minutes (5,400 seconds), pushing overnight approvals to external databases anyway.
 
-On self-hosted OpenShift AI, those operational controls shift in-house across **OpenShift / Platform Engineers** and **App / AI Developers**:
+On self-hosted OpenShift AI, those controls split across **OpenShift / Platform Engineers** and **App / AI Developers**:
 
 | Concern | OpenShift / Platform Team (YAML, DB, NetPol) | App / AI Dev Team (LangGraph & MCP Code) |
 | :--- | :--- | :--- |
@@ -164,17 +165,17 @@ with LOCK_POOL.connection() as lock_conn:
     out = GRAPH.invoke(Command(resume={"reviewer": eff_reviewer, "decision": eff_decision}), config=cfg)
 ```
 
-*(Note on Rail #1 scope: our input guard in `07-agentops-langgraph-app.yaml` is a deterministic regex pre-filter catching common English and Traditional Chinese override patterns in 9.4 ms — not a semantic classifier. Production deployments pair it with dedicated NeMo Guardrails from Part 07.)*
+*(Note on Rail #1: our input guard in `07-agentops-langgraph-app.yaml` is a deterministic regex pre-filter catching common English and Traditional Chinese overrides in 9.4 ms — pair it with NeMo Guardrails from Part 07 in production.)*
 
 ### Drill #1 — SIGKILL Pod-Crash HITL Survival
 
-Drill #1 paused `thr-DRILL-HITL-CRASH-0ab7c2d1` on Pod #1 (3e0f625a), rejected an invalid token (HTTP 403), force-killed Pod #1 via SIGKILL (`oc delete pod -l app=agentops-langgraph --grace-period=0 --force`), waited for Pod #2 (7c79a25b), and approved as `cfo-risk-officer`. Figure 5 verifies the SIGKILL resume, 51.1 ms 4-thread burst, mid-crash retry, DELETE/UPDATE/DROP denial, and persisted `hitl_audit_log` row.
+Drill #1 paused `thr-DRILL-HITL-CRASH-0ab7c2d1` on Pod #1 (3e0f625a), rejected an invalid token (HTTP 403), force-killed Pod #1 via SIGKILL (`oc delete pod -l app=agentops-langgraph --grace-period=0 --force`), waited for Pod #2 (7c79a25b), and approved as `cfo-risk-officer`. Figure 5 verifies that real SIGKILL resume alongside our 51.1 ms 4-thread burst, simulated mid-approval crash retry, DELETE/UPDATE/DROP denial, and persisted `hitl_audit_log` row.
 
-![Dark terminal proof of Drill 1 showing SIGKILL pod kill from 3e0f625a to 7c79a25b, 4 distinct thread LOCK_POOL burst in 51 ms, mid-crash Bob 409 Alice 200, DELETE UPDATE DROP all DENIED, and PostgreSQL hitl_audit_log row](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/04b-a5-postgres-crash-hitl-resume.png?v=5)
+![Dark terminal proof of Drill 1 showing SIGKILL pod kill from 3e0f625a to 7c79a25b, 4 distinct thread LOCK_POOL burst in 51 ms, simulated mid-approval crash Bob 409 Alice 200, DELETE UPDATE DROP all DENIED, and PostgreSQL hitl_audit_log row](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/04b-a5-postgres-crash-hitl-resume.png?v=5)
 
-_Figure 5: Drill #1 terminal and PostgreSQL 16 proof — SIGKILL survival (3e0f625a → 7c79a25b), 51 ms LOCK_POOL burst, mid-crash retry, and DELETE/UPDATE/DROP denied._
+_Figure 5: Drill #1 terminal and PostgreSQL 16 proof — real SIGKILL survival (3e0f625a → 7c79a25b), 51 ms LOCK_POOL burst, simulated mid-approval crash retry, and DELETE/UPDATE/DROP denied._
 
-Figure 6 shows the matching MLflow 3.14 resume trace anatomy from the prior Drill #1 UI capture (paused 92b1a8d3 → resumed 2439d6f2) — confirming `checkpoint_id`, `pod_survived_crash: true`, and 6.72 ms span latency (29.6 ms wall-clock, no LLM replay).
+Figure 6 shows the same resume path in an earlier MLflow 3.14 UI capture (paused 92b1a8d3 → resumed 2439d6f2) — confirming `checkpoint_id`, `pod_survived_crash: true`, and 6.72 ms span latency (29.6 ms wall-clock, no LLM replay).
 
 ![RHOAI 3.5.6 MLflow 3.14 trace summary for thr-DRILL-HITL-CRASH-5ec01e41 showing checkpoint_id, paused_pod_uid 92b1a8d3, resumed_pod_uid 2439d6f2, pod_survived_crash true, and 6.72 ms span latency](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/02b-a5-mlflow-hitl-interrupt.png?v=5)
 
