@@ -1,15 +1,15 @@
 ---
-title: "Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Hybrid Routing"
+title: "Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5"
 published: true
-description: "Multi-tenant Model-as-a-Service (MaaS) on on-prem OpenShift AI 3.5.7: CVE-2026-13717 Gateway Selector, PostgreSQL 16 hostssl TLS, streaming caps plus 10/10 early-disconnect gap, and 3-arm TTFT isolation under concurrent flood."
+description: "Multi-tenant Model-as-a-Service (MaaS) on on-prem OpenShift AI 3.5.7: CVE-2026-13717 Gateway Selector, PostgreSQL 16 hostssl TLS, 10/10 early-disconnect gap + RateLimitPolicy test, and three-way latency isolation (Authorino 2,777m CPU)."
 tags: openshift, ai, kubernetes, devops
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png?v=4
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png?v=5
 ---
 
 Serving one unauthenticated model on a local GPU is a fine demo, not an enterprise AI platform. The moment multiple teams share a cluster, platform engineers have to contain noisy-neighbor floods, close gateway route-hijacking exposures, and verify where streaming token limits hold — and where they break.
 
-In this walkthrough, we hardened a multi-tenant **Model-as-a-Service (MaaS)** gateway on an on-premises **Red Hat OpenShift AI (RHOAI) 3.5.7** testbed serving a local 3B model and an external 120B cloud model behind one endpoint. Completed streaming calls enforced our 100-token Free cap with HTTP 429 while Gold stayed 15/15 HTTP 200 under flood — and controlled experiments exposed both an open early-disconnect bypass (10/10 HTTP 200) and the exact split between gateway edge-CPU contention (+17.8 ms median TTFT) and GPU queue overlap (+85.5 ms spike on overlapping calls).
+In this walkthrough, we hardened a multi-tenant **Model-as-a-Service (MaaS)** gateway on on-premises **Red Hat OpenShift AI (RHOAI) 3.5.7** serving local 3B and external 120B models behind one endpoint. Completed streams enforced our 100-token Free cap (HTTP 429) while Gold stayed 15/15 HTTP 200 under flood; our Section 7 tests then exposed where limits break — early disconnects bypassed the cap 10/10 times (cut to 5/10 by a live `RateLimitPolicy`), and pod CPU profiling traced Gold's +17.8 ms steady-state delay to Authorino spiking to 2,777m before a single Free call hit the GPU.
 
 *(Part 02 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -58,7 +58,7 @@ Follow one Free-tier call across Figure 2: a Bearer key hits the reencrypt Route
 | **TelemetryPolicy** | Attaches `cost_center`, `subscription`, `model`, and `user` labels to Prometheus metrics for showback. | `openshift-ingress` |
 | **PostgreSQL 16** *(LVMS PVC, hostssl TLS)* | Persists maas-api key hashes and expirations in the maas DB (plus the separate evalhub DB for Post #03). | `redhat-ods-applications` |
 
-Two boundaries stay clear here: TelemetryPolicy emits Prometheus labels for showback (dashboards sit outside this build), and PostgreSQL 16 stores strictly control-plane metadata — never user prompts or replies.
+Two boundaries stay clear: TelemetryPolicy emits Prometheus labels for showback (dashboards sit outside this build), and PostgreSQL 16 stores only control-plane metadata — never prompts or replies.
 
 > **Key Takeaway:** Keeping auth, token accounting, and outbound key injection inside one linear Envoy pipeline lets internal apps target one URL and one Bearer token across local and external models.
 
@@ -86,7 +86,7 @@ A 10-second `oc explain` check against the cluster also surfaced four schema dif
 | **External Model CRD** | `maas.opendatahub.io/v1alpha1` | Author `maas.opendatahub.io/v1alpha1`; reconciled into `inference.opendatahub.io/v1alpha1`. |
 | **Catalog Binding (MaaSModelRef)** | Local KServe only | `spec.modelRef.kind` accepts both LLMInferenceService and ExternalModel. |
 
-Checking support tiers and CRD schemas before `oc apply` eliminates silent field drops and keeps Technology Preview features distinct from GA Core MaaS.
+Checking support tiers and schemas before `oc apply` prevents silent field drops and keeps Technology Preview capabilities distinct from GA Core MaaS.
 
 > **Key Takeaway:** Pinning OLM startingCSV with Manual approval, inspecting CRD schemas via `oc explain`, and separating GA Core MaaS from Technology Preview External Models prevents silent upgrades and scope drift.
 
@@ -94,7 +94,7 @@ Checking support tiers and CRD schemas before `oc apply` eliminates silent field
 
 ## 4. Hardening On-Premises Ingress, CVE-2026-13717, & PostgreSQL hostssl TLS
 
-Deploying RHOAI, Kuadrant, MaaS, and PostgreSQL onto an 8 vCPU host (7,500m allocatable CPU) pushes default requests past 95%. We keep reusable practices everywhere (enabling only the 5 needed DataScienceCluster modules and sharing one gateway) while lowering operator, PostgreSQL, MLflow, and vLLM (LLMInferenceService) CPU requests to 25m–50m strictly on this 8 vCPU box (reclaiming > 1.1 vCPU; production keeps Red Hat's HA requests intact).
+Deploying RHOAI, Kuadrant, MaaS, and PostgreSQL onto 8 vCPUs (7,500m allocatable) pushes default requests past 95%. We keep reusable practices everywhere (5 DataScienceCluster modules, one shared gateway) while lowering operator, PostgreSQL, MLflow, and vLLM CPU requests to 25m–50m strictly on this lab box (> 1.1 vCPU reclaimed; production keeps HA defaults).
 
 ### On-Premises Ingress Without a Cloud Load Balancer
 
@@ -231,7 +231,7 @@ Opening the admin MaaS governance dashboard confirmed both subscriptions reconci
 
 *Figure 3: Admin MaaS governance dashboard confirming `maas-free-subscription` (priority 0, 1 model) and `maas-gold-subscription` (priority 10, 2 models) reconciled to Ready.*
 
-We then minted two 30-day test keys in Gen AI studio -> API keys (`tenant-free-key` and `tenant-gold-key`). The UI defaults to a 90-day ceiling because `Tenant.spec.apiKeys.maxExpirationDays` defaults to 90 when unset (configurable up to 365 days for newly minted keys). In our single-admin lab, admin sat in both groups to mint both keys; production syncs Microsoft Entra ID or LDAP groups via OIDC, with Authorino scoping both model discovery and inference strictly to that allowlist.
+We minted two 30-day keys in Gen AI studio -> API keys (`tenant-free-key` and `tenant-gold-key`). The UI caps keys at 90 days by default (`Tenant.spec.apiKeys.maxExpirationDays`, configurable up to 365). In this single-admin lab, admin sat in both groups; production syncs Entra ID or LDAP groups via OIDC, with Authorino scoping discovery and inference strictly to that allowlist.
 
 ![Red Hat OpenShift AI 3.5 API keys dashboard listing active tenant-gold-key and tenant-free-key with 30-day expiration](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/02-maas-api-keys-tiers.png)
 
@@ -303,15 +303,15 @@ The cluster verification output below confirms all three hardened control-plane 
 
 ---
 
-## 7. Real-Load Experiments: Early-Disconnect Gap & 3-Arm TTFT Isolation
+## 7. Real-Load Experiments: Early-Disconnect Gap & Three-Way Latency Test
 
-Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request telemetry to `lab_a2_results.json`) across three controlled tests: (1) **Early Client Disconnect** (10× Free streams closed after 20 SSE chunks); (2) **Completed Streaming Cap, Authz (403), & External 120B** (max_tokens = 1500, verifying `finish_reason: "stop"` and visible text); and (3) **3-Arm TTFT Isolation** (n = 15 Gold calls, max_tokens = 40, persistent TLS keep-alive, 4-worker Free flood in a separate OS subprocess to remove Python GIL bias) comparing Solo vs. Pre-Exhausted Edge-Only Flood (0 Free 200s) vs. Window-Reset Flood.
+Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request telemetry to `lab_a2_results.json`) across three tests: (1) **Early Client Disconnect** (10× Free streams closed after 20 SSE chunks, repeated with a live `RateLimitPolicy`); (2) **Completed Streaming Cap, Authz (403), & External 120B** (max_tokens = 1500, verifying `finish_reason: "stop"` and visible text); and (3) **Three-Way Latency Test** (n = 15 Gold calls, max_tokens = 40, persistent TLS keep-alive, 4-worker Free flood in a separate OS subprocess to remove Python GIL bias) comparing Solo vs. Pre-Exhausted Edge-Only Flood (0 Free 200s) vs. Window-Reset Flood.
 
 Here is the monochrome scorecard printed directly from `lab_a2_results.json`:
 
 ![Monochrome terminal scorecard showing completed streaming 200 to 429, early abort 10 of 10 HTTP 200 gap, 403 denials, External 120B 259 tokens, and 3-arm TTFT isolation 80.3 ms solo vs 98.1 ms edge-only vs 101.2 ms window reset](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=7)
 
-*Figure 6: Verified-TLS governance scorecard from `lab_a2_results.json` proving the 10/10 early-disconnect bypass, non-empty 120B output, and 3-arm TTFT isolation across solo, edge-only, and window-reset floods.*
+*Figure 6: Verified-TLS governance scorecard from `lab_a2_results.json` proving the 10/10 early-disconnect bypass, non-empty 120B output, and three-way latency test across solo, edge-only, and window-reset floods.*
 
 The table below summarizes all measured outcomes (n = 15 Gold requests at max_tokens = 40, temperature = 0.0, persistent verified Ingress CA TLS, 4 separate-process Free flood workers):
 
@@ -325,11 +325,11 @@ The table below summarizes all measured outcomes (n = 15 Gold requests at max_to
 | **Arm 2 — Edge-Only Flood** *(0 Free 200 · 649 × 429)* | GOLD -> Local 3B | 15/15 HTTP 200 · 0 5xx | 98.1 ms p50 (+17.8 ms) · 121.5 ms max |
 | **Arm 3 — Window-Reset Flood** *(4 Free 200 · 605 × 429)* | GOLD -> Local 3B | 15/15 HTTP 200 · 0 5xx | 101.2 ms p50 (+20.9 ms) · 165.8 ms max |
 
-Three empirical findings stand out immediately from those raw timestamps:
+Three findings:
 
-1. **Early-Disconnect Streaming Gap (10/10 HTTP 200):** Closing the TCP socket after 20 SSE chunks bypassed Limitador all 10 times — burning 200 chunks plus ~460 prompt tokens against a 100-token Free bucket — because the final `usage` chunk never arrived before disconnect. The next completed stream (107 tokens) hit HTTP 429 immediately. Close this gap by pairing `TokenRateLimitPolicy` with a **request-rate cap (`RateLimitPolicy`, requests/minute)** ahead of token accounting.
-2. **Isolating the +17.8 ms Median Lift (Gateway Edge CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT still rose **+17.8 ms** (80.3 -> 98.1 ms). That isolates the steady-state tax to **Envoy, Authorino, and Limitador edge-CPU contention** on our shared 8 vCPU host (~30 req/s of TLS, auth, and rate-limit checks). In production, pin gateway and Kuadrant HA replicas onto dedicated infra nodes with Authorino caching.
-3. **Why Four Requests Slipped Through (And Exact GPU Overlap):** In Arm 3, timestamps recorded all 4 Free workers slipping past the empty window at `t = 0.09 s`, followed by 605 consecutive HTTP 429s (size buckets with `concurrency × max_tokens` headroom for post-response debiting). During that 2–3 second GPU overlap, Gold Call #1 (`t = 0.60 s`) spiked to **165.8 ms** and Call #2 (`t = 2.21 s`) to **148.7 ms**, then Call #3 (`t = 3.76 s`) returned to **96.5 ms** (matching Arm 2's 98.1 ms edge-only baseline; overall p50 101.2 ms, only +3.1 ms above Arm 2). Hardware isolation for admitted bursts requires dedicated GPU pools or MIG slices.
+1. **Early-Disconnect Gap (10/10 HTTP 200; 5/10 With RateLimitPolicy):** Closing TCP after 20 SSE chunks bypassed Limitador all 10 times (200 chunks + ~460 prompt tokens vs. a 100-token cap) because the final usage chunk never arrived before disconnect (the next completed stream of 107 tokens hit 429). Applying a live Kuadrant RateLimitPolicy (limit 5, window 1m, Enforced=True) capped the same 10-call loop to `[200×5, 429×5]`. Request-rate caps limit the blast radius, though aborted long replies still burn unbilled tokens.
+2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. Running `oc adm top pod` during a 33-second flood (962 × 429) pinned the hotspot: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
+3. **Why Four Requests Slipped Through (And GPU Overlap):** In Arm 3, timestamps logged all 4 Free workers passing the empty window at t = 0.09 s, followed by 605 consecutive HTTP 429s (size buckets with concurrency × max_tokens headroom for post-response debiting). During that 2–3 s GPU overlap, Gold Call #1 (t = 0.60 s) hit **165.8 ms** (+59–68 ms above Call #1 in Solo 106.5 ms and Edge-Only 98.1 ms) and Call #2 (t = 2.21 s) hit **148.7 ms**, before Call #3 (t = 3.76 s) returned to **96.5 ms** (p50 101.2 ms). Hardware isolation requires dedicated GPU pools or MIG slices.
 
 > **Production Guardrails Beyond This Benchmark**
 >
@@ -341,10 +341,10 @@ Three empirical findings stand out immediately from those raw timestamps:
 1. **Pin operators and images:** Lock startingCSV with Manual approval on RHOAI/LWS/RHCL and pin both ModelCar and PostgreSQL images to immutable `@sha256` digests.
 2. **Close gateway route hijacking and auth timeouts:** Enforce allowedRoutes Selector (CVE-2026-13717 / RHOAIENG-80360), verify an unlabeled namespace fails with NotAllowedByListeners, and set AUTH_SERVICE_TIMEOUT=2s (RHOAIENG-71638).
 3. **Require verified PostgreSQL TLS:** Enable ssl = on, hostnossl reject, and OpenShift Service CA verify-full TLS (plus a pod-restart or reloader workflow for cert rotation).
-4. **Layer request-rate caps over token quotas:** Pair TokenRateLimitPolicy (sizing for per-user buckets and trailing-edge overshoot) with a RateLimitPolicy to close early-disconnect streaming abuse, keeping `--enable-force-include-usage` behind stream-usage-enforcer.
+4. **Layer request-rate caps over token quotas:** Pair TokenRateLimitPolicy (sizing for per-user buckets and trailing-edge overshoot) with a RateLimitPolicy to limit early-disconnect damage (knowing aborted streams still leave unbilled tokens), keeping `--enable-force-include-usage` behind stream-usage-enforcer.
 5. **Respect support boundaries and change control:** Treat Core MaaS as GA while gating External Models (Technology Preview) behind change-control approval, token-budget canaries, and Post #03 accuracy evaluations.
 
-> **Key Takeaway:** Controlled 3-arm testing separated gateway edge-CPU contention (+17.8 ms p50) from brief window-reset GPU overlap (165.8 ms peak) while proving that closing the early-disconnect streaming gap requires layering request-rate caps alongside token limits.
+> **Key Takeaway:** Our three-way latency test and pod CPU trace pinned the +17.8 ms flood overhead to Authorino (2,777m CPU) rather than the GPU, while proving that a request-rate cap limits — but does not eliminate unbilled tokens from — early-disconnect streaming aborts.
 
 ---
 
@@ -359,5 +359,5 @@ Have you tested early-disconnect streaming behavior or separated gateway CPU ove
 **Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — EvalHub, Taiwan TMMLU+, & Concurrency SLAs ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Hybrid Routing](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)
+- **Full Retina Edition (GitHub Pages):** [Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)
 - **Reproducible Code & Manifests:** All modular, zero-API-key YAML manifests (00–07; throwaway local lab DB password only), `demo-maas-enforcement.sh`, `bench-noisy-neighbor.py`, and raw timestamped `lab_a2_results.json` telemetry live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
