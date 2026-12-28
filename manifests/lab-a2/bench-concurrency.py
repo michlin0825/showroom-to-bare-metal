@@ -21,7 +21,8 @@ PROMPT = (
     "in 4 concise bullet points."
 )
 MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "128"))
-CTX = ssl._create_unverified_context()
+CA_BUNDLE = os.environ.get("CA_BUNDLE", "/tmp/ocp-a2-ingress-ca.crt")
+CTX = ssl.create_default_context(cafile=CA_BUNDLE)
 
 
 def run_one(_idx: int):

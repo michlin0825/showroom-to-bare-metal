@@ -123,8 +123,14 @@ spec:
       port: 443
       protocol: HTTPS
       allowedRoutes:
+        # RHOAIENG-80360: restrict Gateway HTTPRoute attachment by label selector
+        # Label legitimate route namespaces (sr-a2-evalhub-maas, redhat-ai-gateway-infra)
+        # with `maas-gateway-access=true` instead of `from: All`.
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              maas-gateway-access: "true"
       tls:
         mode: Terminate
         certificateRefs:

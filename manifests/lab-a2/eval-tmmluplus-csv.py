@@ -26,7 +26,8 @@ MAAS_URL = os.environ.get(
 )
 KEY = os.environ["GOLD_KEY"]
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 10
-CTX_MAAS = ssl._create_unverified_context()
+CA_BUNDLE = os.environ.get("CA_BUNDLE", "/tmp/ocp-a2-ingress-ca.crt")
+CTX_MAAS = ssl.create_default_context(cafile=CA_BUNDLE)
 
 MODELS = [
     ("Local 3B (RTX A1000)", "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct", 16),

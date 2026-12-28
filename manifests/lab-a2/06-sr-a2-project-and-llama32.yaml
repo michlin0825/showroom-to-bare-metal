@@ -1,6 +1,6 @@
 # Lab A2 — Project Namespace, Local 8 GB GPU Model (LLMInferenceService v1alpha2),
 # & MaaSModelRef registration into models-as-a-service.
-# Verified against live RHOAI 3.5.6:
+# Verified against live RHOAI 3.5.7:
 #   - v3-5-6-kserve-config-llm-template reads VLLM_ADDITIONAL_ARGS + HF_HOME=/tmp/hf_home
 #   - 8 GB RTX A1000 KV-cache budget: --max-model-len=2048 --gpu-memory-utilization=0.88
 ---
@@ -15,7 +15,7 @@ metadata:
     maas-gateway-access: "true"
   annotations:
     openshift.io/display-name: "Lab A2 - EvalHub & MaaS"
-    openshift.io/description: "Bare-metal RHOAI 3.5.6 EvalHub + Hybrid MaaS (Local 3B + External 70B)"
+    openshift.io/description: "On-prem RHOAI 3.5.7 EvalHub + Hybrid MaaS (Local 3B + External 120B)"
 ---
 apiVersion: serving.kserve.io/v1alpha2
 kind: LLMInferenceService
@@ -34,7 +34,7 @@ spec:
   replicas: 1
   model:
     name: llama-32-3b-instruct
-    uri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+    uri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:86547525f5ec2f1641215b7ee4bb1a591952ff7098b75461dfaae0477c46fbc4
   router:
     gateway:
       refs:
@@ -48,7 +48,7 @@ spec:
           - name: HF_HOME
             value: /tmp/hf_home
           - name: VLLM_ADDITIONAL_ARGS
-            value: "--dtype=half --max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager"
+            value: "--dtype=half --max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager --enable-force-include-usage"
         resources:
           requests:
             cpu: 50m

@@ -1,11 +1,11 @@
-# Lab A2 — Hybrid Cloud Burst ExternalModel (NVIDIA NIM 70B) & 2-Tier MaaS Governance
+# Lab A2 — Hybrid Routing ExternalModel (NVIDIA NIM 120B) & 2-Tier MaaS Governance
 # Prerequisite (create locally, NEVER commit API key to Git — label is REQUIRED by IPP):
 #   oc create secret generic nvidia-nim-api-key -n sr-a2-evalhub-maas --from-literal=api-key="$NGC_API_KEY"
 #   oc label secret nvidia-nim-api-key -n sr-a2-evalhub-maas inference.llm-d.ai/ipp-managed=true
 #
 # Governance Matrix proven live on ONE MaaS Gateway (maas.apps.ai.lab.local):
-#   - Free Tier (system:authenticated:oauth): Local 3B ONLY, 100 tok/1m -> trips HTTP 429; 70B -> HTTP 403
-#   - Gold Tier (maas-gold-users): Local 3B (20,000 tok/1m) + External 70B NIM (10,000 tok/1m) -> HTTP 200
+#   - Free Tier (system:authenticated:oauth): Local 3B ONLY, 100 tok/1m -> trips HTTP 429; External 120B -> HTTP 403
+#   - Gold Tier (maas-gold-users): Local 3B (20,000 tok/1m) + External 120B NIM (10,000 tok/1m) -> HTTP 200
 ---
 apiVersion: user.openshift.io/v1
 kind: Group
@@ -73,7 +73,7 @@ spec:
     - name: llama-32-3b-instruct
       namespace: sr-a2-evalhub-maas
 ---
-# Tier 2: Gold Tier (Local 3B + External 70B Cloud Burst with FinOps caps)
+# Tier 2: Gold Tier (Local 3B + External 120B Hybrid Routing with FinOps caps)
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:

@@ -1,15 +1,15 @@
 ---
-title: "Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Cloud-Burst Routing"
+title: "Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Hybrid Routing"
 published: true
-description: "Multi-tenant Model-as-a-Service (MaaS) on on-prem OpenShift AI 3.5.6: Free 429/403 containment vs. isolated Gold 200 tiers, Local 3B + External NVIDIA NIM 120B behind one Gateway, IPP secret label fix, & 4-second EOL control-plane swap."
+description: "Multi-tenant Model-as-a-Service (MaaS) on on-prem OpenShift AI 3.5.7: streaming token caps (HTTP 429), 776/780 Free flood shed vs. Gold 200 continuity, Gateway Selector (RHOAIENG-80360), Service CA PostgreSQL TLS, and local 3B + external 120B routing."
 tags: openshift, ai, kubernetes, devops
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png?v=2
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/02-cover.png?v=3
 ---
 
-Serving one unauthenticated model on a local GPU is a fine demo, not an enterprise AI platform. The moment multiple teams share a cluster, platform engineers have to stop noisy-neighbor saturation, cap token spend per tier, and prevent vendor model retirements from breaking internal apps.
+Serving one unauthenticated model on a local GPU is a fine demo, not an enterprise AI platform. The moment multiple teams share a cluster, platform engineers have to stop noisy-neighbor saturation, meter streaming tokens accurately, and keep vendor model retirements from breaking internal apps.
 
-In this walkthrough, we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)** gateway on bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** serving a local 3B model and an external 120B cloud model behind one governed endpoint. Across live adversarial tests, we enforced a 100 token-per-minute Free cap (HTTP 429/403) alongside uninterrupted Gold routing, and turned a live cloud model retirement into a **4-second** declarative control-plane swap with zero pod restarts or client URL/credential changes.
+In this walkthrough, we hardened a multi-tenant **Model-as-a-Service (MaaS)** gateway on an on-premises **Red Hat OpenShift AI (RHOAI) 3.5.7** testbed, serving a local 3B model and an external 120B cloud model behind one governed endpoint. Across streaming and concurrent flood tests, vLLM forced streaming token accounting to block Free-tier bursts with HTTP 429, Envoy shed 776 of 780 noisy-neighbor requests while Gold kept 10/10 HTTP 200 (+21.8 ms median TTFT), and maas-api persisted keys to PostgreSQL 16 over OpenShift Service CA verify-full TLS.
 
 *(Part 02 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -17,137 +17,183 @@ In this walkthrough, we built a multi-tenant, hybrid **Model-as-a-Service (MaaS)
 
 ## 1. From Single-Model Demo to Multi-Tenant Hybrid Governance
 
-Handing every application team direct GPU URLs and cloud-provider API keys works in a hackathon and collapses during the first week of enterprise rollout. One runaway script saturates shared GPU capacity for every other department, unmanaged external keys turn into surprise cloud bills, and a vendor retiring a model ID forces dozens of internal apps to redeploy at once.
+Handing application teams direct GPU URLs and raw cloud API keys fails in the first week of enterprise rollout: one runaway script saturates shared GPU queues, unmanaged keys trigger surprise bills, and an upstream model retirement breaks dozens of apps at once. Enterprises also mix tiers — fast, zero-egress local GPUs for routine queries alongside selective hybrid routing to external frontier models — all behind one internal OpenAI-compatible URL so developers never hold raw provider credentials.
 
-Real enterprise AI estates rarely run on a single model size either. Teams want fast, zero-egress local GPUs for routine queries and sensitive internal data, paired with selective bursts to frontier cloud models when complex reasoning justifies the external spend — all behind **one** internal OpenAI-compatible API so developers never hardcode vendor URLs or hold raw provider credentials.
+To test that control plane on-premises, we placed a local Llama-3.2-3B-Instruct model (via llm-d LLMInferenceService) and an external 120B NVIDIA NIM *(NVIDIA Inference Microservices)* model behind one shared RHOAI 3.5 MaaS Gateway with two contrasting tiers:
 
-To validate that hybrid control plane end-to-end on bare metal, we placed a local **Llama-3.2-3B-Instruct** model and an external **120B NVIDIA NIM** *(NVIDIA Inference Microservices)* cloud model behind the **exact same** RHOAI 3.5.6 MaaS Gateway, governed by two contrasting tenant tiers:
+- **Free Sandbox Tier:** Local 3B GPU only at 100 tokens per minute — tripping HTTP 429 on bursts (including streaming) and HTTP 403 on unauthorized external models.
+- **Gold Production Tier:** 20,000 tokens per minute local plus 10,000 tokens per minute routing to our external 120B backend.
 
-- **Free Sandbox Tier:** Restricted strictly to our local 3B GPU at **100 tokens per minute** — tripping HTTP 429 on bursts and HTTP 403 on unauthorized external cloud models.
-- **Gold Production Tier:** Granted **20,000 tokens per minute** on the local GPU **plus 10,000 tokens per minute** bursting cleanly to our external 120B cloud backend.
+> **On-Premises Testbed at a Glance**
+>
+> - **Hardware & Minimum-Size Disclosure:** One Minisforum MS-01 running Single-Node OpenShift (SNO) 4.20.43 and RHOAI 3.5.7 (eus-3.5) inside Free ESXi 8 (8 vCPU, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via PCIe passthrough, `platform: none`). This sits well below Red Hat's documented 32 CPU / 128 GiB SNO minimum — lab only, not a supported production footprint.
+> - **Series Continuity:** Adapted from Red Hat's AI inference workshop (`rhpds/redhat-ai-inference`), this post adds llm-d and MaaS governance atop [Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5). [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) layers automated evaluation and concurrency SLA testing onto this exact gateway.
 
-> **Bare-Metal Testbed at a Glance**
-> - **Hardware & Platform:** A single ~$3K **Minisforum MS-01** running Single-Node OpenShift (SNO) 4.20.43 and supported **RHOAI 3.5.6** on the Extended Update Support (`eus-3.5`) channel inside Free ESXi 8 (8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via PCIe passthrough, `platform: none` bare-metal install with no cloud load-balancer integration).
-> - **Lab vs. Production Scope:** Adapted from Red Hat's AI inference operations workshop (`rhpds/redhat-ai-inference`), this single-node host serves strictly as a compact testbed to prove MaaS governance and finite-VRAM discipline; enterprise deployments drop the exact same gateway manifests in front of multi-node L40S, H100, H200, or B200 GPU pools.
-> - **Series Scope:** This post focuses on multi-tenant MaaS governance and hybrid cloud-burst routing; [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) layers automated model evaluation and concurrency SLA benchmarking on top of this exact gateway.
+Here is the finished subscription view inside the RHOAI 3.5 console that we build and stress-test below:
 
-Here is the finished governance state inside the RHOAI 3.5.6 console that we are about to assemble and stress-test:
+![Red Hat OpenShift AI 3.5 MaaS Subscriptions view showing Free tier at 100 tokens per minute on local llama-32-3b-instruct and Gold tier with 20,000 tokens per minute local plus 10,000 tokens per minute external](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01-maas-governance-hero.png)
 
-![Red Hat OpenShift AI 3.5.6 MaaS Subscriptions view showing Free tier limited to 100 tokens per minute on local llama-32-3b-instruct and Gold tier with 20,000 tokens per minute local plus 10,000 tokens per minute external cloud burst](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01-maas-governance-hero.png)
+*Figure 1: Target end-state in RHOAI 3.5 Subscriptions separating Free (100 tok/1m local) from Gold (20,000 tok/1m local plus 10,000 tok/1m external) behind one gateway.*
 
-_Figure 1: Target end-state in Red Hat OpenShift AI 3.5.6 **Subscriptions** — isolating Free (100 tok/1m local) from Gold (20,000 tok/1m local + 10,000 tok/1m NVIDIA NIM cloud burst) behind one gateway._
-
-> **Key Takeaway:** Enterprise MaaS decouples internal applications from both local GPU hardware and external cloud vendors, giving platform teams one control plane for tenant isolation, token budgets, and upstream model lifecycle changes.
-
-Enforcing token accounting and mid-flight cloud-key injection at a single choke point asks far more than traditional HTTP ingress was designed to handle — which is why OpenShift AI 3.5 shifts its inference edge to Kubernetes Gateway API.
+> **Key Takeaway:** Enterprise MaaS decouples internal applications from both local GPUs and external vendors, centralizing identity, token budgets, and model lifecycle updates behind one gateway.
 
 ---
 
 ## 2. Plain-English Architecture: Why Gateway API & How a Request Travels
 
-Classic OpenShift `Route` objects excel at TLS termination and host/path forwarding. AI governance, however, has to inspect JSON request bodies (`{"model": "..."}`), count **streaming LLM tokens** inside response payloads, and inject cluster-owned external API keys on egress — tasks classic L7 routes were never built to perform.
+Classic OpenShift Routes handle TLS termination and host/path forwarding, but AI governance has to inspect JSON request bodies (`{"model": "..."}`), count streaming Server-Sent Events (SSE) tokens, and inject cluster-owned external API keys on outbound calls. OpenShift AI 3.5 therefore adopts the Kubernetes **Gateway API** (Gateway plus HTTPRoute) backed by Envoy and Istio: platform teams own one shared Gateway in `openshift-ingress` for auth, rate limits, and telemetry, while ML teams onboard models via HTTPRoutes without touching cluster ingress.
 
-That is why RHOAI 3.5 adopts the Kubernetes **Gateway API** (`Gateway` + `HTTPRoute`) backed by Envoy and Istio. That split solves an organizational headache as well as a technical one: platform and security teams own **one** shared `Gateway` in `openshift-ingress` where authentication, rate limits, and telemetry live, while ML teams onboard or retire individual models via `HTTPRoute`s without touching cluster-wide ingress rules.
+Unlike [Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)'s plain ClusterIP Gateway API front door (which carried no auth or token metering), this episode deploys the full MaaS gateway (`maas-default-gateway`), llm-d LLMInferenceService, Kuadrant policy enforcement, and OpenShift Service CA TLS down to PostgreSQL 16.
 
-On bare metal without a cloud load balancer, a standard OpenShift `Route` simply serves as the cluster front door forwarding traffic into Envoy (we unpack the exact bare-metal ingress wiring in Section 4).
+![Hybrid MaaS Governance Architecture on On-Premises OpenShift 4.20 SNO and RHOAI 3.5.7 showing scoped keys, Gateway Selector, Kuadrant plus IPP, local pinned 3B vLLM, external NIM 120B, and TLS PostgreSQL 16](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=6)
 
-![Hybrid MaaS Governance, EvalHub, and Bare-Metal Inference Architecture on OpenShift 4.20 SNO and RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=5)
+*Figure 2: End-to-end hybrid MaaS pipeline on OpenShift 4.20 SNO pairing maas-default-gateway (Selector), Authorino, Limitador, IPP, pinned local 3B vLLM, external NIM 120B, and verify-full TLS PostgreSQL 16.*
 
-_Figure 2: End-to-end hybrid MaaS architecture on bare-metal OpenShift 4.20 SNO — one `maas-default-gateway` behind an OpenShift `reencrypt` Route enforcing Authorino, Limitador, and IPP across local 3B and cloud 120B._
+Every request traverses one linear Envoy pipeline from left to right:
 
-Before looking at individual Kubernetes objects, it helps to trace **one single API request** straight through the pipeline from left to right:
+**Client App -> OpenShift reencrypt Route -> Envoy Gateway (maas-default-gateway) -> Authorino (identity & authz) -> Limitador (per-user token meter) -> IPP (external-model key injector) -> Local llm-d vLLM or External Cloud API.**
 
-**Client App -> OpenShift Route (cluster front door) -> Envoy Gateway (`maas-default-gateway`) -> Authorino (identity & model-access bouncer) -> Limitador (per-tier token meter) -> IPP (cloud-burst translator & key injector) -> Local vLLM or External Cloud API.**
+Each control-plane component owns one clear boundary:
 
-With that journey in mind, every moving part in the control plane maps cleanly to one job:
-
-| Control-Plane Component | Plain-English Role in the Pipeline | Namespace |
+| Component | Plain-English Role | Namespace |
 | :--- | :--- | :--- |
-| **`maas-default-gateway`** | Shared Envoy/Istio front door at `https://maas.apps.ai.lab.local`. Every tenant calls this single URL for both local GPUs and cloud-burst models. | `openshift-ingress` |
-| **Authorino** *(Kuadrant / Red Hat Connectivity Link)* | **The Bouncer.** Validates every Bearer API key (`sk-oai-...`), resolves the caller's subscription tier (Free vs. Gold), and rejects invalid keys or unauthorized models with **HTTP 403**. | `kuadrant-system` |
-| **Limitador** *(Kuadrant)* | **The Token Meter.** Reads actual prompt and completion token totals from every inference call and blocks over-quota bursts with **HTTP 429**. | `kuadrant-system` |
-| **Inference Payload Processing (IPP, `payload-processing`)** | **The Cloud-Burst Translator.** Inspects `"model"` in the JSON body, resolves external model registrations (`ExternalModel` CRDs), and injects the cluster-side NVIDIA NIM API key on outbound requests. | `openshift-ingress` |
-| **`TelemetryPolicy`** | **The FinOps Meter.** Attaches `cost_center`, `subscription`, `model`, and `user` labels to Prometheus gateway metrics so finance teams can wire downstream chargeback dashboards *(configured alongside the gateway; dashboarding sits outside this enforcement sweep)*. | `openshift-ingress` |
-| **PostgreSQL 16** *(on OpenShift Logical Volume Manager Storage, LVMS)* | **Shared Control-Plane DB.** One lightweight 5 Gi NVMe-backed database stores MaaS API key hashes and subscription state (and later hosts Post #03's evaluation job metadata). | `redhat-ods-applications` |
+| **MaaS Gateway** (`maas-default-gateway`) | Shared Envoy front door at `https://maas.apps.ai.lab.local` for both local and external models. | `openshift-ingress` |
+| **Authorino** *(Red Hat Connectivity Link / Kuadrant)* | Validates Bearer API keys (`sk-oai-...`), resolves tiers, and rejects forged keys or unauthorized models with HTTP 403. | `kuadrant-system` |
+| **Limitador** *(Kuadrant)* | Reads actual prompt and completion token totals and sheds over-quota traffic at Envoy with HTTP 429. | `kuadrant-system` |
+| **Inference Payload Processing (IPP)** | Inspects `"model"` in JSON payloads, resolves ExternalModel CRDs, and injects cluster-owned provider API keys on egress. | `openshift-ingress` |
+| **TelemetryPolicy** | Attaches `cost_center`, `subscription`, `model`, and `user` labels to Prometheus metrics for FinOps showback. | `openshift-ingress` |
+| **PostgreSQL 16** *(LVMS PVC, Service CA TLS)* | Persists maas-api API key hashes and expirations in the maas DB (plus the separate evalhub DB for Post #03). | `redhat-ods-applications` |
 
-> **Key Takeaway:** Keeping every policy in one linear Envoy pipeline means internal apps only ever learn one URL and one Bearer token — regardless of whether their prompt runs on a local GPU or bursts to an external cloud model.
+Note two boundaries here: TelemetryPolicy emits the Prometheus labels needed for showback (dashboards sit outside this build), and PostgreSQL 16 holds strictly control-plane metadata — never user prompts or model responses.
 
-With the architecture clear, we were ready to translate it into YAML — and immediately hit a trap every enterprise platform team encounters when adapting fast-moving upstream AI examples onto a supported release.
-
----
-
-## 3. Inspecting Live Schemas First: Avoiding Upstream vs. EUS Drift
-
-In fast-moving Kubernetes AI ecosystems — OpenShift AI, KServe, and Gateway API — vendor workshops and GitHub quickstarts frequently track early-access builds (3.6.0-ea.2), while regulated enterprises standardize on supported Extended Update Support channels (**RHOAI 3.5.6 `eus-3.5`**). Blindly running `oc apply` against upstream manifests produces silent field drops or cryptic admission rejections.
-
-Running a 10-second `oc explain` pass against the live cluster before authoring a single manifest surfaced **four genuine schema differences** up front:
-
-| Governance Layer | Upstream Workshop (3.6.0-ea.2) | Live RHOAI 3.5.6 (`eus-3.5`) Reality | Why It Matters |
-| :--- | :--- | :--- | :--- |
-| **Enable MaaS in `DataScienceCluster`** | `kserve.modelsAsService` (legacy field) | **Deprecated.** Admission blocks it; use `aigateway.modelsAsAService` with `managementState: Managed`. | Prevents immediate admission failure when activating the MaaS control plane. |
-| **Local Model Serving CRD** | `LLMInferenceService` `v1alpha1` | **`serving.kserve.io/v1alpha2`**; custom vLLM tuning flags pass via env **`VLLM_ADDITIONAL_ARGS`**. | Ensures local GPU flags (`--max-model-len`, `--enforce-eager`) actually reach vLLM instead of being ignored. |
-| **External Cloud Model Registration** | `maas.opendatahub.io/v1alpha1` | Accepted and auto-reconciled into **`inference.opendatahub.io/v1alpha1`** (`ExternalModel` + `ExternalProvider`) read by `payload-processing`. | Explains why debugging cloud-burst routing requires inspecting `ExternalProvider` status alongside `ExternalModel`. |
-| **Catalog Binding (`MaaSModelRef`)** | Local KServe only in basic labs | `spec.modelRef.kind` natively accepts both **`LLMInferenceService`** (local) and **`ExternalModel`** (cloud). | Proves one unified catalog can govern local and external models under identical token policies. |
-
-A single schema probe confirms the active `aigateway` block and valid `MaaSModelRef` kinds directly from the cluster's OpenAPI definitions:
-
-```bash
-oc explain datasciencecluster.spec.components.aigateway | head -n 18
-oc explain maasmodelref.spec.modelRef | grep -E "enum:|kind|name"
-```
-
-That quick check showed `modelsAsAService` sitting cleanly under `aigateway` (not `kserve`) and confirmed `ExternalModel` as a first-class `MaaSModelRef` enum target.
-
-> **Key Takeaway:** Treating `oc explain` on the target cluster as Step 0 eliminates hours of guesswork whenever upstream quickstarts outpace enterprise EUS channels.
-
-With the live 3.5.6 schemas confirmed, we applied the control plane — and immediately ran into the two realities that separate a cloud sandbox from bare-metal infrastructure: tight single-node CPU budgets and missing cloud load balancers.
+> **Key Takeaway:** Keeping auth, token accounting, and outbound key injection inside one linear Envoy pipeline lets internal apps target one URL and one Bearer token across local and external models.
 
 ---
 
-## 4. Surviving Bare-Metal Physics: Right-Sizing the Control Plane & Bare-Metal Ingress
+## 3. Cluster Schemas, Support Tiers, & Operator Pinning
 
-Deploying OpenShift AI, Kuadrant, MaaS, and PostgreSQL onto our 8 vCPU Free ESXi lab host (7,500m allocatable CPU) immediately pushed cluster CPU requests past 95% and left new pods stuck Pending. Resolving that taught us to keep a strict boundary between **real production practices** and **single-node lab survival tweaks**:
+Upstream AI workshops often track early-access builds (3.6.0-ea.2), whereas enterprise teams standardize on Extended Update Support (eus-3.5). Leaving OLM Subscriptions on Automatic approval carries real drift risk: when we cold-booted our lab VM during hardening, OLM silently upgraded rhods-operator from **3.5.6 to 3.5.7**. Matching Post #01's baseline, we pinned exact installed CSVs (`rhods-operator.3.5.7`, `leader-worker-set.v1.1.1`, `rhcl-operator.v1.4.3`) with `installPlanApproval: Manual` in `00-operators.yaml`.
 
-- **Production Practices (Any Cluster):** We keep the `DataScienceCluster` lean — enabling **only** the 5 modules required for our Lab A2 stack (`aigateway.modelsAsAService`, `dashboard`, `kserve`, plus `mlflowoperator` and `trustyai` for Post #03's evaluation layer) while leaving unused components Removed — and consolidate onto **one shared `maas-default-gateway`** rather than spinning up redundant gateways per team. Both shrink attack surface and control-plane overhead cleanly.
-- **8 vCPU Lab-Only Survival Tweaks (Not for Production):** On this constrained 8 vCPU single-node box only, we lowered idle operator controller requests (`Subscription.spec.config.resources`) and PostgreSQL/MLflow requests to 25m and patched Limitador's CPU request down to 50m so all pods could schedule cleanly alongside vLLM — reclaiming over **1.1 vCPU** total. In multi-node production, we keep Red Hat's default HA resource requests intact so Authorino and Limitador never throttle under peak inference traffic.
+Enterprise design reviews also require separating **Generally Available (GA)** primitives from **Technology Preview (TP)** features in RHOAI 3.5:
 
-Next came the bare-metal ingress hurdle — a classic gap between public cloud and on-premises OpenShift. On AWS, creating `Gateway/maas-default-gateway` triggers a cloud controller that provisions a Network Load Balancer (NLB) and writes the NLB's DNS address back into the gateway Service (`status.loadBalancer.ingress`). OpenShift AI's MaaS control plane (`maas-api`) watches that field as its readiness signal and waits until an external address appears before bringing the default tenant online.
+| Capability in RHOAI 3.5 | Support Tier | Architecture Implication |
+| :--- | :--- | :--- |
+| **KServe, Gateway API, LLMInferenceService, & RHCL** | **GA** | Production-supported serving and policy enforcement foundation. |
+| **MaaS vLLM Runtime & Multi-Tenant Observability** | **Technology Preview** | Validate quota accounting and dashboards carefully before broad rollout. |
+| **External Models & Multi-Provider Passthrough** | **Technology Preview** | Not SLA-backed for production critical paths yet; confirm GA roadmap first. |
 
-On bare-metal OpenShift (`platform: none`), there is no cloud load balancer controller to populate that address. Unlike [Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)'s standalone `ClusterIP` Gateway API gateway fronted by a `passthrough` Route, `maas-default-gateway` (declared with `opendatahub.io/managed: "false"` in `03-kuadrant-and-gateways.yaml`) intentionally keeps `type: LoadBalancer` so `status.loadBalancer.ingress` can propagate the external `maas.apps.ai.lab.local` hostname into `gateway.status.addresses` — the readiness address `maas-api` expects.
+A 10-second `oc explain` check against the cluster also surfaced four schema differences between early-access workshops and RHOAI 3.5:
 
-In multi-node on-premises production, teams deploy **MetalLB** (L2/BGP) or an external **F5 / HAProxy** load balancer to allocate a VIP and fill in `status.loadBalancer.ingress` automatically. Without one, the Envoy gateway Service (`maas-default-gateway-data-science-gateway-class`, auto-named from the Gateway and its GatewayClass) sits at `<pending>` indefinitely even though the gateway pod itself is healthy.
+| Governance Layer | Upstream Workshop (3.6-ea) | RHOAI 3.5 (eus-3.5) |
+| :--- | :--- | :--- |
+| **Enable MaaS in DataScienceCluster** | `kserve.modelsAsService` | Rejected; use `aigateway.modelsAsAService: Managed`. |
+| **Local llm-d Serving CRD** | LLMInferenceService v1alpha1 | `serving.kserve.io/v1alpha2`; pass vLLM flags via `VLLM_ADDITIONAL_ARGS`. |
+| **External Model CRD** | `maas.opendatahub.io/v1alpha1` | Author `maas.opendatahub.io/v1alpha1`; reconciled into `inference.opendatahub.io/v1alpha1` (ExternalModel plus ExternalProvider). |
+| **Catalog Binding (MaaSModelRef)** | Local KServe only | `spec.modelRef.kind` natively accepts both LLMInferenceService and ExternalModel. |
 
-Because our single-node lab runs on one host IP rather than a separate MetalLB VIP pool, we bridged that gap cleanly in two steps. First, we fronted the gateway with an HTTPS **`reencrypt` `Route`** (`maas.apps.ai.lab.local`, chosen over `passthrough` so OpenShift's router terminates external TLS and re-encrypts upstream to Envoy's internal `maas-gw-service-tls` listener). Second, we patched that exact Route hostname into the Service's `status` subresource — prompting the Gateway API controller (`data-science-gateway-class`) to populate `gateway.status.addresses` and flip `maas-default-gateway` to **`PROGRAMMED = True`**, after which `maas-api` immediately reports `{"status":"healthy"}`:
+Checking support tiers and CRD schemas before running `oc apply` eliminates silent field drops and keeps Technology Preview features from sneaking into production SLA commitments unflagged.
+
+> **Key Takeaway:** Pinning OLM startingCSV with Manual approval, inspecting CRD schemas via `oc explain`, and separating GA from Technology Preview features upfront prevents silent upgrades and scope surprises.
+
+---
+
+## 4. Hardening On-Premises Ingress, Gateway Security, & PostgreSQL TLS
+
+Deploying RHOAI, Kuadrant, MaaS, and PostgreSQL onto an 8 vCPU host (7,500m allocatable CPU) pushes default requests past 95%. Separating reusable practices from lab survival tweaks keeps shortcuts out of production: we enable only the 5 DataScienceCluster modules needed (aigateway.modelsAsAService, dashboard, kserve, mlflowoperator, trustyai) and share one gateway everywhere, while lowering operator, PostgreSQL, MLflow, and vLLM (LLMInferenceService) CPU requests to 25m–50m strictly on this 8 vCPU box (reclaiming > 1.1 vCPU; multi-node clusters keep Red Hat's HA requests intact).
+
+### On-Premises Ingress Without a Cloud Load Balancer
+
+On cloud OpenShift, creating maas-default-gateway provisions an NLB that populates `status.loadBalancer.ingress`, which maas-api watches before marking the default tenant ready. On `platform: none` OpenShift with no cloud LB controller, `svc/maas-default-gateway-data-science-gateway-class` stays `<pending>` indefinitely even while Envoy is healthy.
+
+Production on-premises clusters deploy MetalLB (L2/BGP) or external F5/HAProxy to populate `status.loadBalancer.ingress` declaratively. On our single-IP SNO lab, we fronted the gateway with an HTTPS reencrypt Route (`maas.apps.ai.lab.local`) and patched that hostname once into the Service status subresource — flipping maas-default-gateway to PROGRAMMED = True so maas-api reports healthy over verified Ingress CA TLS:
 
 ```bash
 INS=openshift-ingress; H=maas.apps.ai.lab.local
 SVC=svc/maas-default-gateway-data-science-gateway-class
 P="{\"status\":{\"loadBalancer\":{\"ingress\":[{\"hostname\":\"$H\"}]}}}"
 oc patch "$SVC" -n "$INS" --subresource=status --type=merge -p "$P"
-oc get gateway maas-default-gateway -n "$INS"
-curl -sk https://maas.apps.ai.lab.local/maas-api/health; echo
+CA=/tmp/ocp-a2-ingress-ca.crt
+oc get cm default-ingress-cert -n openshift-config-managed -o json \
+  | jq -r '.data["ca-bundle.crt"]' > "$CA"
+curl -sf --cacert "$CA" "https://$H/maas-api/health"; echo
 ```
 
-*(Lab-vs.-production disclosure: manually patching a Service's `status` subresource is strictly a single-IP SNO lab shim — Kubernetes can clear synthetic status entries if the Service is recreated. In production on-premises clusters, MetalLB or an external F5/HAProxy controller owns `status.loadBalancer.ingress` declaratively.)*
+```text
+{"status":"healthy"}
+```
 
-> **Key Takeaway:** On bare-metal OpenShift (`platform: none`), Gateway API pods can be completely healthy while `maas-api` waits indefinitely for `status.loadBalancer.ingress` — production clusters resolve this declaratively with MetalLB or F5/HAProxy, while a single-IP lab pairs a `reencrypt` Route with the status shim.
+*(Lab-vs.-production disclosure: patching a Service status subresource is strictly a single-IP SNO shim because Kubernetes can clear manual status entries on recreate; production clusters use MetalLB or F5/HAProxy.)*
 
-With `maas-default-gateway` green and returning `{"status":"healthy"}`, we were ready to register both our local and cloud models and wire up multi-tenant governance tiers.
+### Closing Two Gateway Advisories (RHOAIENG-80360 & RHOAIENG-71638)
+
+Hardening maas-default-gateway and RHCL closed two documented RHOAI 3.5 advisories rather than shipping workshop defaults:
+
+1. **Closing Route Hijacking (RHOAIENG-80360):** Default templates use `allowedRoutes.namespaces.from: All`, letting any developer with edit rights in any sandbox namespace attach a rogue HTTPRoute to maas-default-gateway and intercept traffic or Bearer keys. Inspecting every active HTTPRoute parentRef confirmed only two namespaces legitimately attach to maas-default-gateway: `redhat-ai-gateway-infra` (maas-api-route) and `sr-a2-evalhub-maas` (our two model routes). Labeling strictly those two namespaces `maas-gateway-access=true` locks out all other projects. Production clusters add in-namespace RBAC so only the KServe operator or OpenShift GitOps (Argo CD) can reconcile HTTPRoutes, backed by Kuadrant's gateway-default-deny (limit 0) policy.
+2. **Preventing Burst Auth 500s (RHOAIENG-71638):** RHCL's Kuadrant WASM plugin defaults to a 200 ms `AUTH_SERVICE_TIMEOUT` (deny on failure), causing Authorino cache misses under burst load to return HTTP 500/503 even when vLLM is healthy. Setting `AUTH_SERVICE_TIMEOUT: "2s"` on rhcl-operator in `00-operators.yaml` held at **0 HTTP 5xx errors across 780 concurrent flood requests** in Section 7.
+
+```yaml
+# 03-kuadrant-and-gateways.yaml (RHOAIENG-80360 listener excerpt)
+  listeners:
+    - name: https
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              maas-gateway-access: "true"
+```
+
+### Zero-PKI OpenShift Service CA TLS for PostgreSQL 16
+
+Because maas-api (redhat-ai-gateway-infra) reads and writes API key hashes across namespaces to PostgreSQL 16 (redhat-ods-applications), leaving `sslmode=disable` contradicts a multi-tenant security build. Simply switching the URL to sslmode=require crashes maas-api because stock rhel9/postgresql-16 starts without TLS.
+
+We enabled full certificate-verified encryption with zero external PKI:
+
+1. Annotated Service/postgres with `service.beta.openshift.io/serving-cert-secret-name: postgres-tls` so OpenShift's Service CA automatically mints and rotates a signed cert for `postgres.redhat-ods-applications.svc`.
+2. Added a restricted-v2-safe initContainer (`copy-tls-cert`) copying tls.crt and tls.key into an emptyDir with `chmod 600` (satisfying PostgreSQL's key-permission check under arbitrary OpenShift UIDs without loosening SCCs), paired with `strategy: Recreate` for safe ReadWriteOnce PVC rollouts.
+3. Mounted `tls.conf` (ssl = on) at `/opt/app-root/src/postgresql-cfg` and pointed maas-db-config at `postgres.redhat-ods-applications.svc` with `?sslmode=verify-full&sslrootcert=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt` (auto-mounted in every OpenShift pod).
+
+Restarting maas-api succeeded on the first rollout, and `pg_stat_ssl` confirmed active maas sessions running with ssl = t (1|1 TLS sessions, Figure 5).
+
+> **Key Takeaway:** Locking from: Selector (RHOAIENG-80360), raising AUTH_SERVICE_TIMEOUT=2s (RHOAIENG-71638), and enabling OpenShift Service CA verify-full TLS on PostgreSQL closes three real enterprise audit findings declaratively.
 
 ---
 
-## 5. Wiring Hybrid Subscriptions & Scoped Tenant API Keys
+## 5. Streaming Token Metering, Subscriptions, & Scoped Tenant Keys
 
-Before touching subscription YAML, it helps to see how OpenShift AI connects four clean building blocks to enforce multi-tenant governance:
+OpenShift AI connects four resources to govern access: OpenShift **Groups** (`system:authenticated:oauth` for Free vs. `maas-gold-users` for Gold), **MaaSModelRef** catalog entries (local LLMInferenceService or cloud ExternalModel), **MaaSSubscription** quotas plus `priority` tie-breaking (10 Gold beats 0 Free), and **MaaSAuthPolicy** allowlists (enforcing HTTP 403 on unauthorized models).
 
-1. **Identity (`Group`):** OpenShift `Group` memberships define who belongs to which tier (`system:authenticated:oauth` for OAuth Free Sandbox users vs. `maas-gold-users` for Gold Production).
-2. **Catalog Registration (`MaaSModelRef`):** Registers each backend — whether a local `LLMInferenceService` or a cloud `ExternalModel` — as a governable model inside the shared MaaS catalog.
-3. **Token Quotas & Tie-Breaking (`MaaSSubscription`):** Binds a group to its allowed models, sets per-minute token buckets, attaches a FinOps `costCenter`, and assigns a numeric **`priority`** so when a user belongs to multiple groups, the highest-priority subscription wins for default selection (`priority: 10` Gold beats `priority: 0` Free).
-4. **Access Allowlist (`MaaSAuthPolicy`):** Pairs alongside each `MaaSSubscription` in `models-as-a-service` to authorize which groups may call which models (enforcing HTTP 403 on unauthorized targets).
+### Closing the Streaming Token-Cap Bypass
 
-In our tenant namespace `sr-a2-evalhub-maas`, we deployed local `v1alpha2` Llama-3.2-3B-Instruct right-sized for the 8 GB lab GPU (`--dtype=half --max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager`, with `HF_HOME=/tmp/hf_home` under OpenShift's strict non-root `restricted-v2` Security Context Constraint) alongside our external NVIDIA NIM `ExternalModel`. We then bound both backends under declarative `MaaSSubscription` and `MaaSAuthPolicy` resources in `models-as-a-service`:
+In `sr-a2-evalhub-maas`, we pinned `llama-32-3b-instruct` (v1alpha2) to its immutable FP16 ModelCar digest (`@sha256:86547525f5ec2f16...`) so neither cluster restarts nor reader reproductions drift onto a mutated tag, and added one critical MaaS flag to `VLLM_ADDITIONAL_ARGS`:
 
 ```yaml
+# 06-sr-a2-project-and-llama32.yaml (local vLLM excerpt)
+  model:
+    name: llama-32-3b-instruct
+    uri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:86547525f5ec2f1641215b7ee4bb1a591952ff7098b75461dfaae0477c46fbc4
+  template:
+    containers:
+      - name: main
+        env:
+          - name: HF_HOME
+            value: /tmp/hf_home
+          - name: VLLM_ADDITIONAL_ARGS
+            value: "--dtype=half --max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager --enable-force-include-usage"
+```
+
+Why is `--enable-force-include-usage` non-negotiable? In OpenAI-compatible SSE streaming (stream = true), vLLM omits the final `usage` object unless the client asks for it via `stream_options: {"include_usage": true}`. Without `--enable-force-include-usage` enforced server-side, any streaming client omitting `stream_options` reports zero countable tokens to Limitador and **bypasses the 100-token Free cap completely**.
+
+*(1-GPU SNO note: unlike KServe InferenceService, LLMInferenceService v1alpha2 did not expose `deploymentStrategy: Recreate` in our cluster's CRD schema and generated a RollingUpdate Deployment. On a 1-GPU host, we scaled the prior ReplicaSet to 0 so the updated pod claimed the GPU immediately; multi-GPU clusters roll cleanly.)*
+
+### Declarative Subscriptions & Per-User Quota Granularity
+
+We bound both local and external models under MaaSSubscription and MaaSAuthPolicy CRs in `models-as-a-service`:
+
+```yaml
+# 07-external-nim-and-maas-tiers.yaml (Gold subscription excerpt)
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:
@@ -168,142 +214,148 @@ spec:
       tokenRateLimits: [{ limit: 10000, window: 1m }]
 ```
 
-*(Notice we initially named the external alias `nvidia-llama-33-70b` after the workshop's original target model — an alias choice that paid off unexpectedly during our Day-2 incident in Section 6. In enterprise production, we recommend capability-based aliases like `tier-gold-flagship` so the catalog name stays timeless across vendor upgrades.)*
+Inspecting the generated Kuadrant `TokenRateLimitPolicy` exposed a crucial capacity detail:
 
-Opening the admin **MaaS governance** dashboard confirmed both subscriptions and authorization policies reconciled to Ready, with Free at priority 0 (1 local model) and Gold at priority 10 (2 hybrid models):
+```text
+counters:
+- expression: auth.identity.selected_subscription_key
+- expression: auth.identity.userid
+- limit: 100
+  window: 1m
+```
 
-![Red Hat OpenShift AI 3.5.6 MaaS Governance admin dashboard showing maas-free-subscription Ready at priority 0 with 1 model and maas-gold-subscription Ready at priority 10 with 2 models](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01b-maas-governance-admin.png)
+Subscriptions bind to an OpenShift Group, **but Limitador meters tokens per `(subscription, userid)` — not as one shared group pool**. Every Free user gets their own 100 tok/1m allowance, preventing one Free user from starving another while meaning 50 concurrent Free users can collectively draw up to 5,000 tok/1m unless capped at the cluster or gateway level.
 
-_Figure 3: Admin **MaaS governance** console confirming both `MaaSSubscription` CRs reconciled (Ready), with `maas-free-subscription` at priority 0 (1 model) and `maas-gold-subscription` at priority 10 (2 models)._
+Opening the admin MaaS governance dashboard confirmed both subscriptions reconciled to Ready (Free at priority 0 with 1 local model; Gold at priority 10 with 2 hybrid models):
 
-Next, we minted two scoped tenant API keys inside **Gen AI studio -> API keys** (while upstream docs mention 1–365 day expirations, live RHOAI 3.5.6 enforces **1–90 days**, so we issued 30-day keys). When creating a key in the UI, a user chooses from the subscriptions their OpenShift group memberships entitle them to, while `priority` governs default resolution.
+![Red Hat OpenShift AI 3.5 MaaS Governance admin dashboard showing maas-free-subscription Ready at priority 0 with 1 model and maas-gold-subscription Ready at priority 10 with 2 models](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/01b-maas-governance-admin.png)
 
-In this single-admin lab, `admin` belonged to both groups so we could mint separate Free and Gold test keys (`tenant-free-key` and `tenant-gold-key`) side by side; in enterprise production, corporate OIDC/SSO groups (Microsoft Entra ID or LDAP) isolate each team strictly to its assigned tier. Once minted, Authorino scopes both `GET /v1/models` catalog discovery and `/v1/chat/completions` inference strictly to that key's subscription allowlist — a Free-tier caller does not even see the external cloud model in its catalog.
+*Figure 3: Admin MaaS governance dashboard confirming `maas-free-subscription` (priority 0, 1 model) and `maas-gold-subscription` (priority 10, 2 models) reconciled to Ready.*
 
-![Red Hat OpenShift AI 3.5.6 API keys dashboard listing active tenant-gold-key and tenant-free-key with 30-day expiration](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/02-maas-api-keys-tiers.png)
+We then minted two 30-day test keys in Gen AI studio -> API keys (`tenant-free-key` and `tenant-gold-key`). The UI defaults to a 90-day ceiling because `Tenant.spec.apiKeys.maxExpirationDays` defaults to 90 when unset (configurable up to 365 days for newly minted keys). In our single-admin lab, `admin` sat in both groups to mint both keys; production deployments sync Microsoft Entra ID or LDAP groups via OIDC so every team stays confined to its tier, with Authorino scoping both `GET /v1/models` and inference strictly to that allowlist.
 
-_Figure 4: **Gen AI studio -> API keys** listing both active 30-day tenant keys (`tenant-gold-key` and `tenant-free-key`) scoped strictly to their subscriptions._
+![Red Hat OpenShift AI 3.5 API keys dashboard listing active tenant-gold-key and tenant-free-key with 30-day expiration](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/02-maas-api-keys-tiers.png)
 
-> **Key Takeaway:** Binding API keys to OpenShift `Group` subscriptions scopes both model discovery and token enforcement automatically — no per-application allowlists or shared provider credentials required.
+*Figure 4: Gen AI studio API keys view listing active 30-day `tenant-gold-key` and `tenant-free-key` credentials scoped to their respective subscriptions.*
 
-In the console, every subscription, key, and provider showed green Ready. Then we sent our very first Gold-tier request toward the cloud — and immediately ran into two production surprises that never show up in slide decks.
+> **Key Takeaway:** Pairing server-side `--enable-force-include-usage` with per-user Limitador counters closes the streaming quota bypass while clarifying how group subscriptions scale across concurrent users.
 
 ---
 
-## 6. Two Real-World Cloud-Burst Surprises (Secret Filtering & Live Model Retirement)
+## 6. Two External-Routing Surprises (Secret Filtering & Upstream EOL Swaps)
 
 ### Surprise #1: Green Control Plane, HTTP 500 Data Plane (The IPP Secret Label)
 
-The moment we sent our first Gold-tier request to the external NVIDIA NIM model, Authorino approved the key, Limitador passed the quota check, and `ExternalProvider` reported Ready — yet the gateway immediately returned:
+Our first Gold request to the external model cleared Authorino and Limitador while ExternalProvider reported Ready — yet Envoy returned:
 
 ```text
 inference error: Internal - authType 'apikey' credentials not found
 HTTP=500
 ```
 
-Our Secret (`nvidia-nim-api-key`) contained the exact `api-key` field, and `payload-processing` held cluster-wide RBAC to read Secrets. Inspecting the upstream `opendatahub-io/ai-gateway-payload-processing` source explained why the control plane looked green while the data plane failed: `ExternalProvider` validation only checked that the Secret existed, whereas the data-plane `apikey-injection` controller watcher deliberately filters Secrets by one explicit label so it never caches every unrelated Secret in the cluster in RAM:
+`Secret/nvidia-nim-api-key` contained the `api-key` field and `payload-processing` had RBAC to read Secrets, but reading `opendatahub-io/ai-gateway-payload-processing` showed why the control plane looked green while the data plane failed: the `apikey-injection` controller filters Secrets by one explicit label so it never caches unrelated cluster Secrets in RAM:
 
 ```bash
 NS=sr-a2-evalhub-maas; S=nvidia-nim-api-key
 oc label secret "$S" -n "$NS" inference.llm-d.ai/ipp-managed=true
 ```
 
-The instant that label landed, `payload-processing` picked up the credential with zero pod restarts — and three seconds later, our live request punched straight out to NVIDIA's cloud API and collided with a **genuine Day-2 production incident**.
+IPP picked up the key immediately with zero pod restarts — and routed our request straight into Surprise #2.
 
-### Surprise #2: Live Cloud End-of-Life (HTTP 410 Gone) Turned Into a 4-Second Hot-Swap
+### Surprise #2: Stale Workshop Target (HTTP 410 Gone) & Reasoning-Model Budgets
 
-NVIDIA's API rejected the workshop's original target model on the spot:
+NVIDIA's API rejected the workshop's original model immediately:
 
-```json
-{"status":410,"title":"Gone","detail":"The model 'meta/llama-3.3-70b-instruct' has reached its end of life on 2026-08-26T09:00:00Z and is no longer available."}
+```text
+HTTP 410 Gone: The model 'meta/llama-3.3-70b-instruct' has reached its end of life on 2026-08-26T09:00:00Z
 ```
 
-If 30 internal apps had hardcoded NVIDIA's URL and model ID directly, every one of them would have stayed broken until 30 teams pushed emergency redeployments. Because our clients talked strictly to `maas.apps.ai.lab.local` using our internal alias, we could swap the upstream model invisibly at the gateway.
+To be upfront, this was not a sudden outage on a running fleet — it was a stale workshop default whose August 26, 2026 retirement date had already passed before we built the lab. Still, it exercised the exact Day-2 decoupling pattern enterprises rely on: because clients call our internal alias (`nvidia-llama-33-70b`; in production, use capability aliases like `tier-gold-flagship`), swapping the upstream backend only required editing `spec.targetModel` on ExternalModel.
 
-To satisfy Taiwan and regulated enterprise model-origin policies prohibiting PRC-origin *(People's Republic of China)* weights, we queried NVIDIA NIM's live catalog for a US-hosted flagship and chose **`nvidia/nemotron-3.5-super-vl-120b-a12b`** — a Mixture-of-Experts model with 120B total parameters and 12B active per token. Keeping the internal alias (`metadata.name`) untouched, we updated **one single line** (`spec.targetModel`) on our `ExternalModel` and ran `oc apply`:
+To align with Taiwan and regulated-enterprise policies requiring non-PRC weights, we pointed `spec.targetModel` at `nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total / 12B active MoE). Applying the 1-line change reconciled ExternalModel and MaaSModelRef (`GovernancePaired`) in ~4 seconds with zero pod restarts or client changes:
 
 ```yaml
+# 07-external-nim-and-maas-tiers.yaml (ExternalModel excerpt)
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: ExternalModel
 metadata:
-  name: nvidia-llama-33-70b                  # Stable internal alias (zero client changes)
+  name: nvidia-llama-33-70b
   namespace: sr-a2-evalhub-maas
 spec:
   provider: openai
   endpoint: integrate.api.nvidia.com
-  targetModel: nvidia/nemotron-3.5-super-vl-120b-a12b  # 1-line upstream swap
+  targetModel: nvidia/nemotron-3.5-super-vl-120b-a12b
   credentialRef:
     name: nvidia-nim-api-key
 ```
 
-Within **four seconds**, the controller reconciled the route and IPP refreshed its upstream mapping with zero pod restarts — our next test request immediately returned **HTTP 200 OK**, and `MaaSModelRef` reported `GovernancePaired` *(confirming the external model is actively bound to its MaaS subscription policies)*.
+Calling that updated model surfaced two practical nuances:
 
-> **Day-2 Swap Caveat (Scope & Reasoning-Model Budgets):** Our 4-second timing measured control-plane reconciliation with zero pod restarts or client URL/credential edits (not continuous in-flight production traffic during the apply). Equally important, API compatibility does not guarantee behavioral drop-in compatibility: as we caught live in [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel), swapping a non-reasoning model for a reasoning model like `nemotron-3.5-super-vl-120b-a12b` can return `content: null` when callers send tight caps like `max_tokens=750` because internal chain-of-thought consumes the budget. Production swaps across model classes still call for canary token-budget validation before cutover.
+1. **Request Alias vs. Upstream Echo:** Our ExternalModel targets `nvidia/nemotron-3.5-super-vl-120b-a12b`, whereas NVIDIA's backend strips `-vl-` and prepends `private/`, returning `"model": "private/nvidia/nemotron-3.5-super-120b-a12b"` in the response JSON (its internal serving ID). Audit logs or client parsers matching echoed model strings should expect provider-side normalization.
+2. **Reasoning Tokens & Change Control:** Even on a one-sentence prompt, Nemotron 3.5 Super spent **126 internal reasoning tokens** plus **33 visible text tokens** (187 total tokens including prompt, `finish_reason: "stop"`). With a tight cap like max_tokens = 60, reasoning exhausts the budget before any visible text appears (`content: null`, `finish_reason: "length"`). In production, a 1-line alias swap is strictly the deployment mechanism — gated behind change-control approval, token-budget canaries, and automated accuracy evals ([Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)). Note also that `integrate.api.nvidia.com` developer keys are for evaluation only; production workloads attach paid NVIDIA AI Enterprise, AWS Bedrock, Vertex AI, or Azure OpenAI contracts.
 
-![Live terminal verification showing Secret nvidia-nim-api-key with inference.llm-d.ai/ipp-managed=true label, ExternalModel targetModel hot-swapped to nvidia/nemotron-3.5-super-vl-120b-a12b, and MaaSModelRef GovernancePaired](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png?v=3)
+The verification output below confirms all three hardened control-plane seams on the cluster at once — IPP label plus `GovernancePaired`, RHOAIENG-80360 Gateway Selector, and PostgreSQL 16 `verify-full` TLS (`1|1` active `maas` sessions):
 
-_Figure 5: Live cluster proof of both cloud-burst fixes — `Secret/nvidia-nim-api-key` carrying `inference.llm-d.ai/ipp-managed=true` (zero secret echo), `ExternalModel/nvidia-llama-33-70b` (reconciled `inference.opendatahub.io/v1alpha1` view) updated cleanly to `nvidia/nemotron-3.5-super-vl-120b-a12b`, and `MaaSModelRef` reporting `GovernancePaired`._
+![Monochrome terminal output showing IPP Secret label true, ExternalModel targetModel Nemotron 120B GovernancePaired, Gateway allowedRoutes Selector maas-gateway-access true, and PostgreSQL 16 live Secret verify-full TLS with 1 of 1 active session](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/04-ipp-label-and-410-hotswap-cli.png?v=5)
 
-> **Key Takeaway:** Decoupling internal client model aliases from upstream provider IDs via `ExternalModel` (`metadata.name` vs. `spec.targetModel`) turned an unexpected cloud End-of-Life HTTP 410 into a 4-second declarative route update with zero pod restarts or client URL/credential rewrites — while reminding us to canary-test token budgets whenever swapping from a non-reasoning model to a reasoning model.
+*Figure 5: Cluster verification of IPP Secret isolation, ExternalModel GovernancePaired status, RHOAIENG-80360 Gateway Selector, and PostgreSQL 16 verify-full TLS (pg_stat_ssl = 1|1).*
 
-With both local and external models live behind one gateway, only one proof remained: proving our governance policies actually hold when noisy-neighbor traffic, unauthorized cloud probes, and forged credentials hit the cluster at the same time.
+> **Key Takeaway:** Decoupling client aliases from vendor model IDs makes upstream retirements a declarative gateway edit, provided production teams gate every swap behind token-budget canaries and automated accuracy evals.
 
 ---
 
-## 7. Live Enforcement Proof: 429 Containment, 403 Isolation, & Hybrid 200 Continuity
+## 7. Real-Load Enforcement Proof: Streaming Caps & Concurrent Noisy-Neighbor Flood
 
-A governance diagram means nothing until we try to break it. To prove our policies protect both shared local GPU capacity and external cloud spend under realistic enterprise conditions, we ran a **6-probe adversarial test sequence** straight against `https://maas.apps.ai.lab.local/v1/chat/completions`:
+Six sequential `curl` calls prove policy wiring, not resilience under contention. To test whether Free-tier bursts stay contained while Gold runs concurrently on the same 8 GB RTX A1000 GPU, we ran `bench-noisy-neighbor.py` (saving raw output to `lab_a2_results.json`) across three stages:
 
-1. **Simulate a noisy-neighbor Free tenant (Probes 1–2):** Fire back-to-back calls on the Free key (100 tok/1m budget) to verify that once a sandbox script burns through its allowance, Envoy slams the door immediately.
-2. **Test access-control boundaries (Probes 3–4):** Attempt to call our expensive 120B cloud model using the Free key, and then send a forged invalid Bearer token — proving neither unauthorized tenants nor leaked garbage tokens can reach any backend.
-3. **Prove Gold-tier isolation and hybrid cloud burst (Probes 5–6):** Moments after the Free tenant trips HTTP 429, fire Gold-tier requests to **both** the exact same local 3B GPU and the hot-swapped 120B NVIDIA NIM cloud model — proving Free-tier throttling never spills over onto production teams.
+- **Stage 1 — Streaming Cap (stream = true, zero client `stream_options`):** Two consecutive streaming calls on Free (100 tok/1m) proving `--enable-force-include-usage` closes the streaming bypass.
+- **Stage 2 — Authz & External 120B Content:** Free -> Cloud 120B (expect 403), forged key (expect 403), and Gold -> Cloud 120B (max_tokens = 1500) verifying `finish_reason: "stop"` and non-empty visible content.
+- **Stage 3 — Concurrent Noisy-Neighbor Flood:** After 2 warm-ups, we measured a Gold Solo baseline (n = 10, max_tokens = 80, temperature = 0.0, verified `--cacert` TLS), then launched **4 concurrent Free flood workers** hammering local 3B while Gold ran 10 identical requests on the same GPU.
 
-![Live terminal proof showing Free tier hitting HTTP 429 after 106 tokens and HTTP 403 on external model while Gold tier succeeds with HTTP 200 on both local 3B and external NVIDIA Nemotron 120B](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=4)
+Here is the terminal scorecard printed directly from `lab_a2_results.json`:
 
-_Figure 6: Live 6-probe enforcement run — Free hits **HTTP 429** after 106 tokens and **HTTP 403** on cloud/forged keys, while Gold gets **HTTP 200** on local 3B (106 tok) and cloud 120B (79 tok)._
+![Monochrome terminal scorecard showing streaming HTTP 200 with 107 forced tokens then HTTP 429 in 57.3 ms, HTTP 403 denials, External 120B finish stop with 126 reasoning plus 33 text tokens, and 776 of 780 Free flood requests shed while Gold stayed 10 of 10 HTTP 200](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/03-maas-429-vs-200-hybrid-proof.png?v=6)
 
-Here is the full 6-probe enforcement matrix at a glance (200 -> 429 -> 403 -> 403 -> 200 -> 200):
+*Figure 6: Verified-TLS governance scorecard from `lab_a2_results.json` proving streaming HTTP 429 enforcement, non-empty 120B reasoning output, and 776/780 concurrent Free flood containment.*
 
-| Probe (`maas.apps.ai.lab.local`) | Tier & Target | Expected / Live | Enforcer |
-| :--- | :--- | :---: | :--- |
-| **1. Free Call #1** *(within quota)* | FREE -> Local 3B | 200 / **HTTP 200** (106 tok) | Authorino + vLLM |
-| **2. Free Call #2** *(+1s, >100 tok/1m)* | FREE -> Local 3B | 429 / **HTTP 429** (Rate Limit) | **Limitador** |
-| **3. Free -> Unauthorized Cloud** | FREE -> Cloud 120B | 403 / **HTTP 403** (Not in sub) | **Authorino** |
-| **4. Forged / Invalid Key** | BAD -> Any Model | 403 / **HTTP 403** (Rejected) | **Authorino** |
-| **5. Gold -> Local 3B** *(after 429)* | GOLD -> Local 3B | 200 / **HTTP 200** (106 tok) | Isolated 20k/1m bucket |
-| **6. Gold -> External Cloud Burst** | GOLD -> Cloud 120B | 200 / **HTTP 200** (79 tok) | **IPP apikey-injection** |
+The table below summarizes all measured outcomes (C = 4 Free flood workers vs. n = 10 Gold requests at max_tokens = 80, temperature = 0.0, verified Ingress CA TLS):
 
-Two subtle production behaviors explain why that matrix looks the way it does:
+| Test Scenario | Tier & Target | Result | Latency / Tokens |
+| :--- | :--- | ---: | ---: |
+| **Streaming Call #1** *(no `stream_options`)* | FREE -> Local 3B | HTTP 200 | 107 forced tok (`length`) |
+| **Streaming Call #2** *(+1 s)* | FREE -> Local 3B | HTTP 429 | 57.3 ms Envoy edge reject |
+| **Unauthorized External & Forged Key** | FREE -> 120B / BAD | HTTP 403 / 403 | Rejected at Authorino |
+| **External Hybrid Route** *(max_tokens=1500)* | GOLD -> NIM 120B | HTTP 200 (`stop`) | 187 tok (126 think + 33 text) |
+| **Concurrent Free Flood** *(4 workers, 780 req)* | FREE -> Local 3B | 4 × 200 · 776 × 429 | 77.2 ms p50 edge reject · 0 5xx |
+| **Gold Solo vs. Under Flood** *(same GPU)* | GOLD -> Local 3B | 10/10 vs. 10/10 200 | 105.9 ms -> 127.7 ms p50 TTFT |
 
-- **Trailing-Edge Token Debiting (Why Probe #1 Passed With 106 Tokens):** Unlike classic HTTP request-rate limiting, exact LLM completion token totals are unknown until generation finishes, so Limitador debits actual tokens **post-response**. Probe #1's 106 tokens exhausted the 100-token bucket so Probe #2 tripped HTTP 429 immediately — in production, we size per-minute buckets with single-request overshoot headroom rather than expecting a mid-stream cutoff.
-- **Unified Authz Denials & True GPU Isolation:** Authorino rejects both unauthorized model access (Probe #3) and forged keys (Probe #4) with **HTTP 403** through its unified authorization policy path, while Probe #5 succeeding moments after Probe #2's 429 proves true per-subscription bucket isolation on the exact same GPU.
+Two empirical findings in that table expose the real mechanics of Kuadrant/Limitador token governance:
 
-### From Lab Testbed to Enterprise Production Blueprint
+1. **Empirical Proof of Post-Reply Concurrency Overshoot (4 × HTTP 200 on Window Reset):** Because Stage 1 through Stage 3 spanned ~60 seconds, Free's 1-minute window reset right as all 4 Free workers launched. Limitador debits exact completion tokens post-response (trailing-edge), so all 4 simultaneously in-flight requests passed the empty bucket before the first stream debited ~107 tokens. Once posted, the remaining **776 consecutive requests (99.5%) slammed into HTTP 429** at Envoy (77.2 ms median, zero HTTP 5xx). Production teams size tight per-minute token buckets with `concurrency × max_tokens` overshoot headroom rather than expecting a mid-stream cutoff.
+2. **Quota Isolation vs. Shared GPU Queue (+21.8 ms Gold TTFT Delta):** Limitador isolates token buckets and sheds rejected Free traffic before vLLM — it does **not** partition GPU execution queues for already-admitted calls. Those 4 admitted Free streams briefly shared the RTX A1000's vLLM queue with Gold, explaining the honest **+21.8 ms** median TTFT bump (105.9 ms solo -> 127.7 ms under flood; max 133.7 ms -> 151.3 ms across n = 10, with 2nd-slowest 126.9 ms -> 149.3 ms) while Gold stayed 10/10 HTTP 200 with flat end-to-end latency (2,924.8 ms -> 2,951.3 ms). True hardware isolation requires dedicated GPU pools or MIG slices behind separate backend deployments.
 
-Every governance policy above transfers unchanged to multi-node OpenShift clusters — only five infrastructure seams swap cleanly when moving from a single-node lab to enterprise production:
+> **Production Guardrails Beyond This Benchmark**
+>
+> - **Gold-to-Cloud Data Sovereignty:** Authorizing Gold users for external cloud models means they can still send confidential prompts off-cluster unless DLP sits in front of external routes — we close that gap with NVIDIA NeMo Guardrails in [Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7).
+> - **Declarative GitOps & High Availability:** Flat numbered YAMLs (00–07) keep CRDs readable here; production estates package them as Kustomize overlays reconciled by OpenShift GitOps (Argo CD), replace the single-IP status shim with MetalLB or F5/HAProxy, restore HA Kuadrant/PostgreSQL replicas, and attach corporate OIDC groups.
+> - **Go-Live Checklist:** Pin startingCSV with Manual approval on RHOAI/LWS/RHCL; lock allowedRoutes to Selector (RHOAIENG-80360) and set AUTH_SERVICE_TIMEOUT=2s (RHOAIENG-71638); enable `--enable-force-include-usage` on MaaS vLLM backends and digest-pin ModelCars; enforce verify-full TLS via OpenShift Service CA on PostgreSQL; size per-user quotas for trailing-edge overshoot and confirm RHOAI 3.5 Technology Preview boundaries before committing production SLAs on External Models.
 
-| Architectural Seam | Single-Node Bare-Metal Lab | Multi-Node Enterprise Production |
-| :--- | :--- | :--- |
-| **Bare-Metal Ingress** | OpenShift `reencrypt` `Route` + Service `status` shim | **MetalLB** (L2/BGP) or external **F5 / HAProxy** populating `status.loadBalancer.ingress` declaratively |
-| **Tenant Identity & Keys** | Local OpenShift `Group`s + 30-day UI API keys | Corporate **OIDC / SSO** (Microsoft Entra ID / LDAP) syncing tier groups automatically |
-| **Model Naming Contract** | `nvidia-llama-33-70b` alias preserved across swap | Capability-based aliases (e.g., `tier-gold-flagship`) decoupled from vendor model versions |
-| **Token Bucket Sizing** | Tight 100 tok/1m Free test cap | Burst-aware per-tenant quotas sized for post-response (trailing-edge) token debiting |
-| **Control-Plane & GPU Sizing** | 25m/50m lab-only operator requests + 1× 8 GB testbed GPU | Default HA Kuadrant/Authorino/Limitador sizing fronting multi-node L40S / H100 / H200 / B200 pools |
+Across every stage, edge-level Envoy and Limitador enforcement held under real contention while making trailing-edge overshoot and shared-queue dynamics measurable upfront.
 
-> **Key Takeaway:** Enforcing identity, per-tier token budgets, and upstream cloud-key injection at the Envoy edge contained noisy neighbors and blocked unauthorized cloud spend before a single extra GPU cycle or cloud dollar was burned.
+> **Key Takeaway:** Envoy and Limitador shed 99.5% of a 780-request noisy-neighbor flood with zero 5xx errors while keeping Gold at 10/10 HTTP 200 — and real flood telemetry makes trailing-edge overshoot and shared-queue behavior concrete before production sizing.
 
 ---
 
 ## What's Next & Join the Conversation
 
-Our hybrid MaaS gateway now governs every token cleanly — which raises the next critical gate before promoting any model to production: **how do we prove our models are actually accurate on regional languages and fast enough under concurrent load?**
+With multi-tenant identity, streaming token caps, and hybrid routing verified under concurrent load, one gate remains before trusting either model in production: **how accurate is our local 3B model on regional language tasks, and where does our 8 GB GPU hit its concurrent latency SLA ceiling?**
 
-In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we plug GA EvalHub v1 and embedded MLflow 3.14 directly into this governed gateway, pitting our local 3B model against the 40× larger 120B cloud model on an illustrative N = 10 Taiwan Traditional Chinese TMMLU+ law smoke probe. We then run a live concurrency sweep on our 50 W testbed GPU (**372.2 tok/s at C = 16** under our 500 ms p95 TTFT SLA, before **520.5 tok/s** peak breached SLA at C = 24) to pinpoint the interactive SLA knee before translating that sizing methodology to 8-GPU and 16+-GPU enterprise clusters.
+In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we wire GA EvalHub v1 and MLflow 3.14 into this governed gateway, benchmark local 3B against external 120B on Taiwan Traditional Chinese TMMLU+ law questions, and map the streaming concurrency SLA curve before translating the methodology to multi-GPU clusters.
 
-How is your team enforcing model-level token budgets and handling upstream model retirements today — via application-layer proxies like LiteLLM, Kubernetes Gateway API / Envoy policies, or separate vendor workspaces? We'd love to compare field notes in the comments.
+How is your team closing the streaming token-accounting gap and preventing shared-gateway route hijacking today — via Kubernetes Gateway API plus Kuadrant, application proxies like LiteLLM, or dedicated per-team endpoints? Share your field notes in the comments.
 
 **Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — EvalHub, Taiwan TMMLU+, & Concurrency SLAs ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Cloud-Burst Routing](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)
-- **Reproducible Code & Manifests:** All modular, secret-free YAML manifests (00–07) and the live enforcement script for this hybrid MaaS build live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
+- **Full Retina Edition (GitHub Pages):** [Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Hybrid Routing](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)
+- **Reproducible Code & Manifests:** All modular, zero-API-key YAML manifests (00–07; throwaway local lab DB password only), `demo-maas-enforcement.sh`, `bench-noisy-neighbor.py`, and raw `lab_a2_results.json` telemetry live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.

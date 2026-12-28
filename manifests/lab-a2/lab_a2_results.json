@@ -1,0 +1,86 @@
+{
+  "timestamp_utc": "2026-12-28T16:28:54Z",
+  "endpoint": "https://maas.apps.ai.lab.local/v1/chat/completions",
+  "tls_verified": true,
+  "streaming_cap": {
+    "stream_1_http": 200,
+    "stream_1_total_tokens": 107,
+    "stream_1_finish_reason": "length",
+    "stream_2_http": 429,
+    "stream_2_reject_ms": 57.3,
+    "pass": true
+  },
+  "authz_and_cloud": {
+    "free_to_cloud_http": 403,
+    "bad_key_http": 403,
+    "gold_cloud_http": 200,
+    "gold_cloud_response_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+    "gold_cloud_finish_reason": "stop",
+    "gold_cloud_usage": {
+      "prompt_tokens": 28,
+      "completion_tokens": 159,
+      "total_tokens": 187,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 126
+      }
+    },
+    "gold_cloud_content": "Model-as-a-Service is a cloud offering that exposes machine learning models through APIs, enabling users to leverage AI capabilities without building or maintaining the underlying infrastructure.",
+    "pass": true
+  },
+  "noisy_neighbor": {
+    "free_workers": 4,
+    "gold_runs": 10,
+    "max_tokens": 80,
+    "gold_solo": {
+      "runs": 10,
+      "http_200": 10,
+      "codes": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "ttft_p50_ms": 105.9,
+      "ttft_p95_ms": 126.9,
+      "ttft_max_ms": 133.7,
+      "e2e_p50_ms": 2924.8
+    },
+    "gold_under_flood": {
+      "runs": 10,
+      "http_200": 10,
+      "codes": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "ttft_p50_ms": 127.7,
+      "ttft_p95_ms": 149.3,
+      "ttft_max_ms": 151.3,
+      "e2e_p50_ms": 2951.3
+    },
+    "ttft_p50_delta_ms": 21.8,
+    "free_flood": {
+      "total_reqs": 780,
+      "http_200": 4,
+      "http_429": 776,
+      "http_other": 0,
+      "reject_429_p50_ms": 77.2
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Lab A2 (redhat-ai-inference) — Lean 8 vCPU Operator Subscriptions
-# Verified against live OCP 4.20 SNO packagemanifests + RHOAI 3.5.6 (eus-3.5)
-# Includes RHOAIENG-80360 fix (AUTH_SERVICE_TIMEOUT=2s) & OLM CPU request tuning
+# Verified against live OCP 4.20 SNO packagemanifests + RHOAI 3.5.7 (eus-3.5)
+# Includes RHOAIENG-71638 fix (AUTH_SERVICE_TIMEOUT=2s), Manual CSV pinning, & OLM CPU tuning
 ---
 apiVersion: v1
 kind: Namespace
@@ -21,10 +21,11 @@ metadata:
   namespace: redhat-ods-operator
 spec:
   channel: eus-3.5
-  installPlanApproval: Automatic
+  installPlanApproval: Manual
   name: rhods-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace
+  startingCSV: rhods-operator.3.5.7
   config:
     resources:
       requests:
@@ -55,10 +56,11 @@ metadata:
   namespace: openshift-lws-operator
 spec:
   channel: stable-v1.1
-  installPlanApproval: Automatic
+  installPlanApproval: Manual
   name: leader-worker-set
   source: redhat-operators
   sourceNamespace: openshift-marketplace
+  startingCSV: leader-worker-set.v1.1.1
   config:
     resources:
       requests:
@@ -85,10 +87,11 @@ metadata:
   namespace: kuadrant-system
 spec:
   channel: stable
-  installPlanApproval: Automatic
+  installPlanApproval: Manual
   name: rhcl-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace
+  startingCSV: rhcl-operator.v1.4.3
   config:
     env:
       - name: AUTH_SERVICE_TIMEOUT
