@@ -1,0 +1,65 @@
+{
+  "recorded_utc": "2026-12-28T18:41:00Z",
+  "cluster": "OpenShift 4.20.43 SNO + RHOAI 3.5.7 + RHCL 1.4.3 (8 vCPU / 52 GB / RTX A1000 8 GB)",
+  "cve_2026_13717_negative_test": {
+    "unlabeled_namespace": "rogue-route-test",
+    "httproute": "rogue-hijack",
+    "parent_gateway": "openshift-ingress/maas-default-gateway",
+    "accepted_status": "False",
+    "reason": "NotAllowedByListeners",
+    "message": "hostnames matched parent hostname \"\", but namespace \"rogue-route-test\" is not allowed",
+    "secondary_policy": "TokenRateLimitPolicy [openshift-ingress/gateway-default-deny]"
+  },
+  "postgres_hostssl_negative_test": {
+    "image_digest": "registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84",
+    "live_secret_sslmode": "verify-full",
+    "live_secret_sslrootcert": "service-ca.crt",
+    "pg_stat_ssl_maas_sessions": "2|2",
+    "pgsslmode_disable_tcp_rejected": true
+  },
+  "stream_usage_enforcer_flag_off_test": {
+    "configmap": "openshift-ingress/payload-processing-plugins",
+    "plugin_present": "stream-usage-enforcer",
+    "vllm_flag_removed": "--enable-force-include-usage",
+    "client_stream_options_sent": false,
+    "stream_1_http": 200,
+    "stream_2_http": 429,
+    "stream_2_body": "Too Many Requests"
+  },
+  "rate_limit_policy_early_abort_test": {
+    "policy_file": "07b-free-early-abort-rlp.yaml",
+    "policy_name": "sr-a2-evalhub-maas/free-early-abort-cap",
+    "status_accepted": "True",
+    "status_enforced": "True",
+    "limit": "5 req / 1m",
+    "counters": [
+      "auth.identity.selected_subscription_key",
+      "auth.identity.userid"
+    ],
+    "abort_chunks": 20,
+    "attempts": 10,
+    "http_codes": [200, 200, 200, 200, 200, 429, 429, 429, 429, 429],
+    "http_200": 5,
+    "http_429": 5
+  },
+  "separate_33s_flood_pod_cpu_top": {
+    "duration_s": 33,
+    "free_workers": 4,
+    "flood_result": {
+      "total_reqs": 966,
+      "http_200": 4,
+      "http_429": 962,
+      "http_5xx": 0,
+      "http_other": 0,
+      "reject_429_p50_ms": 65.5
+    },
+    "oc_adm_top_pod_millicores": {
+      "authorino": { "idle": 4, "t18s": 1388, "t33s": 2777, "memory_t33s_mi": 485 },
+      "maas-default-gateway": { "idle": 2, "t18s": 2, "t33s": 102, "memory_t33s_mi": 274 },
+      "router-default": { "idle": 1, "t18s": 42, "t33s": 81, "memory_t33s_mi": 62 },
+      "limitador": { "idle": 1, "t18s": 1, "t33s": 6, "memory_t33s_mi": 12 },
+      "maas-api": { "idle": 1, "t18s": 1, "t33s": 2, "memory_t33s_mi": 18 },
+      "llama-32-3b-instruct-kserve": { "idle": 12, "t18s": 12, "t33s": 164, "memory_t33s_mi": 6053 }
+    }
+  }
+}

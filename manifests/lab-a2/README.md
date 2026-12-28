@@ -36,12 +36,14 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
 | `05-telemetry-and-gpu-profile.yaml` | `TelemetryPolicy/maas-telemetry` (FinOps `cost_center`/`subscription`/`model` labels) + `HardwareProfile/nvidia-rtx-a1000-8gb` |
 | `06-sr-a2-project-and-llama32.yaml` | Project `sr-a2-evalhub-maas` + digest-pinned `LLMInferenceService/llama-32-3b-instruct` (`v1alpha2`, `--enable-force-include-usage`, `HF_HOME=/tmp/hf_home`) + `MaaSModelRef` |
 | `07-external-nim-and-maas-tiers.yaml` | `Group/maas-gold-users`, `ExternalModel/nvidia-llama-33-70b` (`targetModel: nvidia/nemotron-3.5-super-vl-120b-a12b`), `MaaSModelRef`, Free/Gold `MaaSSubscription`s & `MaaSAuthPolicy`s |
+| `07b-free-early-abort-rlp.yaml` | Optional per-user Kuadrant `RateLimitPolicy` (`5 req/1m` on Free only) proving early-disconnect blast-radius reduction (`10/10 -> 5/10` HTTP 200) |
 | `08-evalhub-tmmluplus-provider.json` | Custom EvalHub provider registration JSON for Taiwan Traditional Chinese TMMLU+ (`ikala/tmmluplus`) |
 | `09-eval-baseline-job.json` | EvalHub REST job for `arc_easy` logging to MLflow experiment `lab-a2-llama32-3b-evals` |
 | `10-eval-tmmluplus-job.json` | EvalHub REST job demonstrating HF `datasets >= 4.0` security block on legacy `tmmluplus.py` |
 | `11-eval-truthfulqa-job.json` | EvalHub REST job for `truthfulqa_mc1` logging to MLflow experiment `lab-a2-llama32-3b-evals` |
 | `bench-noisy-neighbor.py` | Verified-TLS early-disconnect (10×20), streaming cap, external 120B, & 3-arm separate-process TTFT isolation suite + `--verify` / `--summary` (`lab_a2_results.json`) |
 | `lab_a2_results.json` | Raw timestamped live JSON telemetry from `bench-noisy-neighbor.py` on our ESXi SNO lab (10/10 early-abort gap, 3-arm TTFT isolation: 80.3 / 98.1 / 101.2 ms) |
+| `lab_a2_evidence_extras.json` | Recorded live cluster evidence for CVE-2026-13717 negative test, PostgreSQL `hostssl` reject, `stream-usage-enforcer` flag-off A/B, `RateLimitPolicy` 5/10 abort test, and 33 s flood `oc adm top pod` CPU trace (`authorino` 4m -> 2,777m) |
 | `eval-tmmluplus-csv.py` | Verified-TLS direct HTTPS CSV Taiwan TMMLU+ evaluator via MaaS Gateway |
 | `bench-concurrency.py` | Verified-TLS governed MaaS streaming concurrency harness (TTFT p50/p95, ITL, per-user & aggregate tok/s) |
 | `demo-maas-enforcement.sh` | Verified-TLS (`--cacert`) 6-case multi-tenant MaaS proof runner (Free 200 -> 429, 403, Gold 200 Local + non-empty External 120B, zero key echo) |

@@ -1,0 +1,27 @@
+# Lab A2 — Optional Kuadrant RateLimitPolicy (Free-tier Early-Disconnect Blast-Radius Cap)
+# Tested live on RHOAI 3.5.7 / RHCL 1.4.3 (`Enforced=True`):
+#   - Scoped strictly to Free subscription via `when:` predicate and per-user counters
+#     (`selected_subscription_key` + `userid`) so Free traffic cannot consume Gold's allowance.
+#   - Capped 10x early-disconnect streams (closed after 20 SSE chunks) from 10/10 -> 5/10 HTTP 200.
+#   - Note: limits request blast radius only; aborted long streams still leave uncounted tokens.
+---
+apiVersion: kuadrant.io/v1
+kind: RateLimitPolicy
+metadata:
+  name: free-early-abort-cap
+  namespace: sr-a2-evalhub-maas
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: llama-32-3b-instruct-kserve-route
+  limits:
+    free-5-req-per-1m:
+      rates:
+        - limit: 5
+          window: 1m
+      counters:
+        - expression: auth.identity.selected_subscription_key
+        - expression: auth.identity.userid
+      when:
+        - predicate: auth.identity.selected_subscription_key == "models-as-a-service/maas-free-subscription@sr-a2-evalhub-maas/llama-32-3b-instruct" && !(request.method == "GET" && request.url_path.endsWith("/v1/models"))

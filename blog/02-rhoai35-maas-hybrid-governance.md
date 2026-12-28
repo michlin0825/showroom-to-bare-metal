@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 Serving one unauthenticated model on a local GPU is a fine demo, not an enterprise AI platform. The moment multiple teams share a cluster, platform engineers have to contain noisy-neighbor floods, close gateway route-hijacking exposures, and verify where streaming token limits hold — and where they break.
 
-In this walkthrough, we hardened a multi-tenant **Model-as-a-Service (MaaS)** gateway on on-premises **Red Hat OpenShift AI (RHOAI) 3.5.7** serving local 3B and external 120B models behind one endpoint. Completed streams enforced our 100-token Free cap (HTTP 429) while Gold stayed 15/15 HTTP 200 under flood; our Section 7 tests then exposed where limits break — early disconnects bypassed the cap 10/10 times (cut to 5/10 by a live `RateLimitPolicy`), and pod CPU profiling traced Gold's +17.8 ms steady-state delay to Authorino spiking to 2,777m before a single Free call hit the GPU.
+In this walkthrough, we hardened a multi-tenant **Model-as-a-Service (MaaS)** gateway on on-premises **Red Hat OpenShift AI (RHOAI) 3.5.7** serving local 3B and external 120B models behind one endpoint. Completed streams hit our 100-token Free cap (HTTP 429), while Gold stayed at 15/15 HTTP 200 under flood. Then we tried to break it (Section 7). Clients that disconnected early bypassed the cap 10 times out of 10; a RateLimitPolicy cut that to 5. The flood also added 17.8 ms to Gold's median response time, and CPU readings point to Authorino, not the GPU.
 
 *(Part 02 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -35,7 +35,7 @@ Here is the finished subscription view inside the RHOAI 3.5 console that we buil
 
 *Figure 1: Target end-state in RHOAI 3.5 Subscriptions separating Free (100 tok/1m local) from Gold (20,000 tok/1m local plus 10,000 tok/1m external) behind one gateway.*
 
-> **Key Takeaway:** Enterprise MaaS decouples internal applications from both local GPUs and external vendors, centralizing identity, token budgets, and model lifecycle updates behind one gateway.
+> **Key Takeaway:** Enterprise MaaS decouples apps from local GPUs and cloud vendors behind one gateway for identity, token budgets, and model swaps.
 
 ---
 
@@ -60,7 +60,7 @@ Follow one Free-tier call across Figure 2: a Bearer key hits the reencrypt Route
 
 Two boundaries stay clear: TelemetryPolicy emits Prometheus labels for showback (dashboards sit outside this build), and PostgreSQL 16 stores only control-plane metadata — never prompts or replies.
 
-> **Key Takeaway:** Keeping auth, token accounting, and outbound key injection inside one linear Envoy pipeline lets internal apps target one URL and one Bearer token across local and external models.
+> **Key Takeaway:** One linear Envoy pipeline lets internal apps call one URL and one Bearer token across local and external models.
 
 ---
 
@@ -88,7 +88,7 @@ A 10-second `oc explain` check against the cluster also surfaced four schema dif
 
 Checking support tiers and schemas before `oc apply` prevents silent field drops and keeps Technology Preview capabilities distinct from GA Core MaaS.
 
-> **Key Takeaway:** Pinning OLM startingCSV with Manual approval, inspecting CRD schemas via `oc explain`, and separating GA Core MaaS from Technology Preview External Models prevents silent upgrades and scope drift.
+> **Key Takeaway:** Pinning startingCSV with Manual approval, running `oc explain`, and separating GA Core MaaS from Technology Preview External Models prevents silent upgrades and scope drift.
 
 ---
 
@@ -156,7 +156,7 @@ We pinned PostgreSQL 16 to its exact live digest (`registry.redhat.io/rhel9/post
 
 Restarting maas-api succeeded cleanly, `pg_stat_ssl` confirmed `2|2` TLS sessions, and a live `PGSSLMODE=disable` TCP probe was actively rejected (Figure 5).
 
-> **Key Takeaway:** Testing CVE-2026-13717 rejection with an unlabeled namespace and enforcing `hostnossl reject` alongside Service CA `verify-full` TLS turns config edits into verified negative-control proofs.
+> **Key Takeaway:** Negative-control testing for CVE-2026-13717 and PostgreSQL `hostnossl reject` turns config edits into verified proofs.
 
 ---
 
@@ -237,7 +237,7 @@ We minted two 30-day keys in Gen AI studio -> API keys (`tenant-free-key` and `t
 
 *Figure 4: Gen AI studio API keys view listing active 30-day `tenant-gold-key` and `tenant-free-key` credentials scoped to their respective subscriptions.*
 
-> **Key Takeaway:** RHOAI 3.5's stream-usage-enforcer enforces completed streaming accounting at the gateway while `--enable-force-include-usage` backs it up on vLLM, and Limitador meters quotas per user inside each group subscription.
+> **Key Takeaway:** RHOAI 3.5's stream-usage-enforcer covers completed streams at the gateway, `--enable-force-include-usage` backs it up on vLLM, and Limitador meters quotas per user inside each group.
 
 ---
 
@@ -299,13 +299,13 @@ The cluster verification output below confirms all three hardened control-plane 
 
 *Figure 5: Live verification of IPP Secret isolation, ExternalModel GovernancePaired status, CVE-2026-13717 Gateway Selector, and PostgreSQL 16 verify-full TLS (2|2 sessions, plaintext TCP rejected).*
 
-> **Key Takeaway:** Decoupling client aliases from vendor model IDs makes upstream retirements a declarative gateway edit, provided production teams gate every swap behind token-budget canaries and automated accuracy evals.
+> **Key Takeaway:** Stable aliases turn upstream retirements into a declarative gateway edit, gated in production behind token-budget canaries and automated accuracy evals.
 
 ---
 
 ## 7. Real-Load Experiments: Early-Disconnect Gap & Three-Way Latency Test
 
-Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request telemetry to `lab_a2_results.json`) across three tests: (1) **Early Client Disconnect** (10× Free streams closed after 20 SSE chunks, repeated with a live `RateLimitPolicy`); (2) **Completed Streaming Cap, Authz (403), & External 120B** (max_tokens = 1500, verifying `finish_reason: "stop"` and visible text); and (3) **Three-Way Latency Test** (n = 15 Gold calls, max_tokens = 40, persistent TLS keep-alive, 4-worker Free flood in a separate OS subprocess to remove Python GIL bias) comparing Solo vs. Pre-Exhausted Edge-Only Flood (0 Free 200s) vs. Window-Reset Flood.
+Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request telemetry to `lab_a2_results.json`) across three tests: (1) **Early Client Disconnect** (10× Free streams closed after 20 SSE chunks, repeated separately with a live `RateLimitPolicy`); (2) **Completed Streaming Cap, Authz (403), & External 120B** (max_tokens = 1500, verifying `finish_reason: "stop"` and visible text); and (3) **Three-Way Latency Test** (n = 15 Gold calls, max_tokens = 40, persistent TLS keep-alive, 4-worker Free flood in a separate OS subprocess to remove Python GIL bias) comparing Solo vs. Pre-Exhausted Edge-Only Flood (0 Free 200s) vs. Window-Reset Flood.
 
 Here is the monochrome scorecard printed directly from `lab_a2_results.json`:
 
@@ -318,6 +318,7 @@ The table below summarizes all measured outcomes (n = 15 Gold requests at max_to
 | Test Scenario | Tier & Target | Result | Latency / Tokens |
 | :--- | :--- | ---: | ---: |
 | **Early Disconnect** *(10× closed at 20 chunks)* | FREE -> Local 3B | 10/10 HTTP 200 · 0 × 429 | 200 chunks + ~460 prompt tok |
+| **Early Disconnect + RateLimitPolicy** *(5 req/1m)* | FREE -> Local 3B | 5 × 200 · 5 × 429 | Aborted tokens still uncounted |
 | **Completed Stream #1 -> #2** *(no `stream_options`)* | FREE -> Local 3B | HTTP 200 -> HTTP 429 | 107 tok -> 66.8 ms edge reject |
 | **Unauthorized External & Forged Key** | FREE -> 120B / BAD | HTTP 403 / 403 | Rejected at Authorino |
 | **External Hybrid Route** *(max_tokens=1500)* | GOLD -> NIM 120B | HTTP 200 (`stop`) | 259 tok (190 think + 41 text) |
@@ -327,8 +328,8 @@ The table below summarizes all measured outcomes (n = 15 Gold requests at max_to
 
 Three findings:
 
-1. **Early-Disconnect Gap (10/10 HTTP 200; 5/10 With RateLimitPolicy):** Closing TCP after 20 SSE chunks bypassed Limitador all 10 times (200 chunks + ~460 prompt tokens vs. a 100-token cap) because the final usage chunk never arrived before disconnect (the next completed stream of 107 tokens hit 429). Applying a live Kuadrant RateLimitPolicy (limit 5, window 1m, Enforced=True) capped the same 10-call loop to `[200×5, 429×5]`. Request-rate caps limit the blast radius, though aborted long replies still burn unbilled tokens.
-2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. Running `oc adm top pod` during a 33-second flood (962 × 429) pinned the hotspot: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
+1. **Early-Disconnect Gap (10/10 HTTP 200; 5/10 With RateLimitPolicy):** Closing TCP after 20 SSE chunks bypassed Limitador all 10 times (200 chunks + ~460 prompt tokens vs. a 100-token cap) because the final usage chunk never arrived before disconnect (the next completed stream of 107 tokens hit 429). Applying a live Kuadrant RateLimitPolicy (`07b-free-early-abort-rlp.yaml`, limit 5, window 1m, Enforced=True) capped the same 10-call loop to `[200×5, 429×5]`. The limit is counted per user on Free only (`selected_subscription_key` + `userid`), so Free traffic cannot use up Gold's allowance — though aborted long replies still burn unbilled tokens.
+2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. In a separate 33-second flood (962 × 429, logged in `lab_a2_evidence_extras.json`), `oc adm top pod` pointed to Authorino as the likely cause: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
 3. **Why Four Requests Slipped Through (And GPU Overlap):** In Arm 3, timestamps logged all 4 Free workers passing the empty window at t = 0.09 s, followed by 605 consecutive HTTP 429s (size buckets with concurrency × max_tokens headroom for post-response debiting). During that 2–3 s GPU overlap, Gold Call #1 (t = 0.60 s) hit **165.8 ms** (+59–68 ms above Call #1 in Solo 106.5 ms and Edge-Only 98.1 ms) and Call #2 (t = 2.21 s) hit **148.7 ms**, before Call #3 (t = 3.76 s) returned to **96.5 ms** (p50 101.2 ms). Hardware isolation requires dedicated GPU pools or MIG slices.
 
 > **Production Guardrails Beyond This Benchmark**
@@ -344,13 +345,13 @@ Three findings:
 4. **Layer request-rate caps over token quotas:** Pair TokenRateLimitPolicy (sizing for per-user buckets and trailing-edge overshoot) with a RateLimitPolicy to limit early-disconnect damage (knowing aborted streams still leave unbilled tokens), keeping `--enable-force-include-usage` behind stream-usage-enforcer.
 5. **Respect support boundaries and change control:** Treat Core MaaS as GA while gating External Models (Technology Preview) behind change-control approval, token-budget canaries, and Post #03 accuracy evaluations.
 
-> **Key Takeaway:** Our three-way latency test and pod CPU trace pinned the +17.8 ms flood overhead to Authorino (2,777m CPU) rather than the GPU, while proving that a request-rate cap limits — but does not eliminate unbilled tokens from — early-disconnect streaming aborts.
+> **Key Takeaway:** Our three-way latency test and pod CPU trace point to Authorino (2,777m CPU) rather than the GPU for the +17.8 ms flood delay, while showing that a per-user request-rate cap limits early-disconnect damage without counting aborted tokens.
 
 ---
 
 ## What's Next & Join the Conversation
 
-With multi-tenant identity, CVE-2026-13717 isolation, PostgreSQL hostssl TLS, and streaming/noisy-neighbor mechanics verified empirically, one gate remains before trusting either model in production: how accurate is our local 3B model on regional language tasks, and where does our 8 GB GPU hit its concurrency SLA ceiling?
+With multi-tenant identity, CVE-2026-13717 isolation, PostgreSQL hostssl TLS, and streaming mechanics verified, one gate remains: how accurate is our local 3B model on regional language tasks, and where does our 8 GB GPU hit its concurrency SLA ceiling?
 
 In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**, we wire GA EvalHub v1 and MLflow 3.14 into this gateway, compare local 3B against external 120B on Taiwan Traditional Chinese TMMLU+ law questions, and map the concurrency SLA curve before translating the method to multi-GPU clusters.
 
@@ -360,4 +361,4 @@ Have you tested early-disconnect streaming behavior or separated gateway CPU ove
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)
-- **Reproducible Code & Manifests:** All modular, zero-API-key YAML manifests (00–07; throwaway local lab DB password only), `demo-maas-enforcement.sh`, `bench-noisy-neighbor.py`, and raw timestamped `lab_a2_results.json` telemetry live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
+- **Reproducible Code & Manifests:** All zero-API-key YAML manifests (`00`–`07b`; throwaway local lab DB password only), `demo-maas-enforcement.sh`, `bench-noisy-neighbor.py`, `lab_a2_results.json`, and `lab_a2_evidence_extras.json` live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
