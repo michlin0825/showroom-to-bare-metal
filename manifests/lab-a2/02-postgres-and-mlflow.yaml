@@ -41,6 +41,15 @@ data:
     ssl = on
     ssl_cert_file = '/var/run/pg-tls/tls.crt'
     ssl_key_file = '/var/run/pg-tls/tls.key'
+    hba_file = '/etc/pg-hba/pg_hba.conf'
+  pg_hba.conf: |
+    # Local Unix socket for OpenShift readinessProbe (/usr/libexec/check-container)
+    local   all             all                                     trust
+    # Reject all unencrypted TCP clients; require TLS (hostssl) on pod network
+    hostnossl all           all             0.0.0.0/0               reject
+    hostnossl all           all             ::/0                    reject
+    hostssl all             all             0.0.0.0/0               md5
+    hostssl all             all             ::/0                    md5
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -63,7 +72,7 @@ spec:
     spec:
       initContainers:
         - name: copy-tls-cert
-          image: registry.redhat.io/rhel9/postgresql-16:latest
+          image: registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84
           command:
             - /bin/sh
             - -c
@@ -76,7 +85,7 @@ spec:
               mountPath: /var/run/pg-tls
       containers:
         - name: postgres
-          image: registry.redhat.io/rhel9/postgresql-16:latest
+          image: registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84
           env:
             - name: POSTGRESQL_USER
               valueFrom:
@@ -109,6 +118,9 @@ spec:
             - name: tls-conf
               mountPath: /opt/app-root/src/postgresql-cfg
               readOnly: true
+            - name: pg-hba
+              mountPath: /etc/pg-hba
+              readOnly: true
           resources:
             requests:
               cpu: 25m
@@ -133,6 +145,15 @@ spec:
         - name: tls-conf
           configMap:
             name: postgres-tls-conf
+            items:
+              - key: tls.conf
+                path: tls.conf
+        - name: pg-hba
+          configMap:
+            name: postgres-tls-conf
+            items:
+              - key: pg_hba.conf
+                path: pg_hba.conf
 ---
 apiVersion: v1
 kind: Service
@@ -189,7 +210,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: init
-          image: registry.redhat.io/rhel9/postgresql-16:latest
+          image: registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84
           resources:
             requests:
               cpu: 25m

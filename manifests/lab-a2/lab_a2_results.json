@@ -1,13 +1,81 @@
 {
-  "timestamp_utc": "2026-12-28T16:28:54Z",
+  "timestamp_utc": "2026-12-28T18:09:02Z",
   "endpoint": "https://maas.apps.ai.lab.local/v1/chat/completions",
   "tls_verified": true,
+  "early_disconnect": {
+    "attempts": 10,
+    "abort_chunks": 20,
+    "http_200": 10,
+    "http_429": 0,
+    "runs": [
+      {
+        "idx": 1,
+        "http": 200,
+        "chunks": 20,
+        "ms": 809.5
+      },
+      {
+        "idx": 2,
+        "http": 200,
+        "chunks": 20,
+        "ms": 776.6
+      },
+      {
+        "idx": 3,
+        "http": 200,
+        "chunks": 20,
+        "ms": 790.2
+      },
+      {
+        "idx": 4,
+        "http": 200,
+        "chunks": 20,
+        "ms": 795.6
+      },
+      {
+        "idx": 5,
+        "http": 200,
+        "chunks": 20,
+        "ms": 768.7
+      },
+      {
+        "idx": 6,
+        "http": 200,
+        "chunks": 20,
+        "ms": 796.0
+      },
+      {
+        "idx": 7,
+        "http": 200,
+        "chunks": 20,
+        "ms": 785.0
+      },
+      {
+        "idx": 8,
+        "http": 200,
+        "chunks": 20,
+        "ms": 803.4
+      },
+      {
+        "idx": 9,
+        "http": 200,
+        "chunks": 20,
+        "ms": 791.6
+      },
+      {
+        "idx": 10,
+        "http": 200,
+        "chunks": 20,
+        "ms": 778.7
+      }
+    ]
+  },
   "streaming_cap": {
     "stream_1_http": 200,
     "stream_1_total_tokens": 107,
     "stream_1_finish_reason": "length",
     "stream_2_http": 429,
-    "stream_2_reject_ms": 57.3,
+    "stream_2_reject_ms": 66.8,
     "pass": true
   },
   "authz_and_cloud": {
@@ -18,69 +86,396 @@
     "gold_cloud_finish_reason": "stop",
     "gold_cloud_usage": {
       "prompt_tokens": 28,
-      "completion_tokens": 159,
-      "total_tokens": 187,
+      "completion_tokens": 231,
+      "total_tokens": 259,
       "prompt_tokens_details": {
         "cached_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 126
+        "reasoning_tokens": 190
       }
     },
-    "gold_cloud_content": "Model-as-a-Service is a cloud offering that exposes machine learning models through APIs, enabling users to leverage AI capabilities without building or maintaining the underlying infrastructure.",
+    "gold_cloud_content": "Model-as-a-Service is a cloud-based offering that provides access to pre-trained or customizable AI/ML models via APIs, enabling users to integrate machine learning capabilities without managing the underlying infrastructure.",
     "pass": true
   },
-  "noisy_neighbor": {
+  "isolation_arms": {
     "free_workers": 4,
-    "gold_runs": 10,
-    "max_tokens": 80,
-    "gold_solo": {
-      "runs": 10,
-      "http_200": 10,
-      "codes": [
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200
-      ],
-      "ttft_p50_ms": 105.9,
-      "ttft_p95_ms": 126.9,
-      "ttft_max_ms": 133.7,
-      "e2e_p50_ms": 2924.8
+    "gold_runs": 15,
+    "max_tokens": 40,
+    "separate_flood_process": true,
+    "arm1_gold_solo": {
+      "runs": 15,
+      "http_200": 15,
+      "ttft_p50_ms": 80.3,
+      "ttft_p95_ms": 106.5,
+      "ttft_max_ms": 106.5,
+      "e2e_p50_ms": 1470.3,
+      "events": [
+        {
+          "idx": 1,
+          "t_rel_s": 0.0,
+          "http": 200,
+          "ttft_ms": 106.5,
+          "e2e_ms": 1495.4
+        },
+        {
+          "idx": 2,
+          "t_rel_s": 1.5,
+          "http": 200,
+          "ttft_ms": 81.4,
+          "e2e_ms": 1470.3
+        },
+        {
+          "idx": 3,
+          "t_rel_s": 2.97,
+          "http": 200,
+          "ttft_ms": 85.1,
+          "e2e_ms": 1473.5
+        },
+        {
+          "idx": 4,
+          "t_rel_s": 4.44,
+          "http": 200,
+          "ttft_ms": 80.3,
+          "e2e_ms": 1470.7
+        },
+        {
+          "idx": 5,
+          "t_rel_s": 5.91,
+          "http": 200,
+          "ttft_ms": 76.8,
+          "e2e_ms": 1464.9
+        },
+        {
+          "idx": 6,
+          "t_rel_s": 7.38,
+          "http": 200,
+          "ttft_ms": 73.9,
+          "e2e_ms": 1462.8
+        },
+        {
+          "idx": 7,
+          "t_rel_s": 8.84,
+          "http": 200,
+          "ttft_ms": 83.4,
+          "e2e_ms": 1474.5
+        },
+        {
+          "idx": 8,
+          "t_rel_s": 10.31,
+          "http": 200,
+          "ttft_ms": 87.9,
+          "e2e_ms": 1478.3
+        },
+        {
+          "idx": 9,
+          "t_rel_s": 11.79,
+          "http": 200,
+          "ttft_ms": 77.3,
+          "e2e_ms": 1467.4
+        },
+        {
+          "idx": 10,
+          "t_rel_s": 13.26,
+          "http": 200,
+          "ttft_ms": 77.1,
+          "e2e_ms": 1469.9
+        },
+        {
+          "idx": 11,
+          "t_rel_s": 14.73,
+          "http": 200,
+          "ttft_ms": 72.3,
+          "e2e_ms": 1461.7
+        },
+        {
+          "idx": 12,
+          "t_rel_s": 16.19,
+          "http": 200,
+          "ttft_ms": 84.6,
+          "e2e_ms": 1473.9
+        },
+        {
+          "idx": 13,
+          "t_rel_s": 17.66,
+          "http": 200,
+          "ttft_ms": 74.6,
+          "e2e_ms": 1470.3
+        },
+        {
+          "idx": 14,
+          "t_rel_s": 19.14,
+          "http": 200,
+          "ttft_ms": 73.4,
+          "e2e_ms": 1464.3
+        },
+        {
+          "idx": 15,
+          "t_rel_s": 20.6,
+          "http": 200,
+          "ttft_ms": 85.9,
+          "e2e_ms": 1475.0
+        }
+      ]
     },
-    "gold_under_flood": {
-      "runs": 10,
-      "http_200": 10,
-      "codes": [
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200,
-        200
-      ],
-      "ttft_p50_ms": 127.7,
-      "ttft_p95_ms": 149.3,
-      "ttft_max_ms": 151.3,
-      "e2e_p50_ms": 2951.3
+    "arm2_edge_only_flood": {
+      "gold": {
+        "runs": 15,
+        "http_200": 15,
+        "ttft_p50_ms": 98.1,
+        "ttft_p95_ms": 121.5,
+        "ttft_max_ms": 121.5,
+        "e2e_p50_ms": 1486.4,
+        "events": [
+          {
+            "idx": 1,
+            "t_rel_s": 0.6,
+            "http": 200,
+            "ttft_ms": 98.1,
+            "e2e_ms": 1503.5
+          },
+          {
+            "idx": 2,
+            "t_rel_s": 2.11,
+            "http": 200,
+            "ttft_ms": 76.4,
+            "e2e_ms": 1466.7
+          },
+          {
+            "idx": 3,
+            "t_rel_s": 3.57,
+            "http": 200,
+            "ttft_ms": 81.7,
+            "e2e_ms": 1470.6
+          },
+          {
+            "idx": 4,
+            "t_rel_s": 5.04,
+            "http": 200,
+            "ttft_ms": 97.7,
+            "e2e_ms": 1482.5
+          },
+          {
+            "idx": 5,
+            "t_rel_s": 6.53,
+            "http": 200,
+            "ttft_ms": 86.6,
+            "e2e_ms": 1471.5
+          },
+          {
+            "idx": 6,
+            "t_rel_s": 8.0,
+            "http": 200,
+            "ttft_ms": 99.1,
+            "e2e_ms": 1493.4
+          },
+          {
+            "idx": 7,
+            "t_rel_s": 9.49,
+            "http": 200,
+            "ttft_ms": 111.2,
+            "e2e_ms": 1500.8
+          },
+          {
+            "idx": 8,
+            "t_rel_s": 10.99,
+            "http": 200,
+            "ttft_ms": 113.0,
+            "e2e_ms": 1486.4
+          },
+          {
+            "idx": 9,
+            "t_rel_s": 12.48,
+            "http": 200,
+            "ttft_ms": 91.5,
+            "e2e_ms": 1482.0
+          },
+          {
+            "idx": 10,
+            "t_rel_s": 13.96,
+            "http": 200,
+            "ttft_ms": 86.9,
+            "e2e_ms": 1478.1
+          },
+          {
+            "idx": 11,
+            "t_rel_s": 15.44,
+            "http": 200,
+            "ttft_ms": 104.5,
+            "e2e_ms": 1494.6
+          },
+          {
+            "idx": 12,
+            "t_rel_s": 16.94,
+            "http": 200,
+            "ttft_ms": 111.1,
+            "e2e_ms": 1504.0
+          },
+          {
+            "idx": 13,
+            "t_rel_s": 18.44,
+            "http": 200,
+            "ttft_ms": 89.4,
+            "e2e_ms": 1482.5
+          },
+          {
+            "idx": 14,
+            "t_rel_s": 19.92,
+            "http": 200,
+            "ttft_ms": 119.1,
+            "e2e_ms": 1501.6
+          },
+          {
+            "idx": 15,
+            "t_rel_s": 21.42,
+            "http": 200,
+            "ttft_ms": 121.5,
+            "e2e_ms": 1500.7
+          }
+        ]
+      },
+      "flood": {
+        "total_reqs": 649,
+        "http_200": 0,
+        "http_429": 649,
+        "http_5xx": 0,
+        "http_other": 0,
+        "reject_429_p50_ms": 78.2,
+        "admitted_200_t_rel_s": []
+      },
+      "ttft_p50_delta_ms": 17.8
     },
-    "ttft_p50_delta_ms": 21.8,
-    "free_flood": {
-      "total_reqs": 780,
-      "http_200": 4,
-      "http_429": 776,
-      "http_other": 0,
-      "reject_429_p50_ms": 77.2
+    "arm3_window_reset_flood": {
+      "gold": {
+        "runs": 15,
+        "http_200": 15,
+        "ttft_p50_ms": 101.2,
+        "ttft_p95_ms": 165.8,
+        "ttft_max_ms": 165.8,
+        "e2e_p50_ms": 1492.0,
+        "events": [
+          {
+            "idx": 1,
+            "t_rel_s": 0.6,
+            "http": 200,
+            "ttft_ms": 165.8,
+            "e2e_ms": 1609.6
+          },
+          {
+            "idx": 2,
+            "t_rel_s": 2.21,
+            "http": 200,
+            "ttft_ms": 148.7,
+            "e2e_ms": 1542.6
+          },
+          {
+            "idx": 3,
+            "t_rel_s": 3.76,
+            "http": 200,
+            "ttft_ms": 96.5,
+            "e2e_ms": 1484.5
+          },
+          {
+            "idx": 4,
+            "t_rel_s": 5.24,
+            "http": 200,
+            "ttft_ms": 101.2,
+            "e2e_ms": 1490.2
+          },
+          {
+            "idx": 5,
+            "t_rel_s": 6.73,
+            "http": 200,
+            "ttft_ms": 93.9,
+            "e2e_ms": 1482.6
+          },
+          {
+            "idx": 6,
+            "t_rel_s": 8.22,
+            "http": 200,
+            "ttft_ms": 104.0,
+            "e2e_ms": 1513.1
+          },
+          {
+            "idx": 7,
+            "t_rel_s": 9.73,
+            "http": 200,
+            "ttft_ms": 99.7,
+            "e2e_ms": 1490.0
+          },
+          {
+            "idx": 8,
+            "t_rel_s": 11.22,
+            "http": 200,
+            "ttft_ms": 95.5,
+            "e2e_ms": 1492.0
+          },
+          {
+            "idx": 9,
+            "t_rel_s": 12.71,
+            "http": 200,
+            "ttft_ms": 110.2,
+            "e2e_ms": 1501.0
+          },
+          {
+            "idx": 10,
+            "t_rel_s": 14.21,
+            "http": 200,
+            "ttft_ms": 94.6,
+            "e2e_ms": 1482.6
+          },
+          {
+            "idx": 11,
+            "t_rel_s": 15.69,
+            "http": 200,
+            "ttft_ms": 96.0,
+            "e2e_ms": 1485.8
+          },
+          {
+            "idx": 12,
+            "t_rel_s": 17.18,
+            "http": 200,
+            "ttft_ms": 104.6,
+            "e2e_ms": 1493.4
+          },
+          {
+            "idx": 13,
+            "t_rel_s": 18.67,
+            "http": 200,
+            "ttft_ms": 122.4,
+            "e2e_ms": 1505.6
+          },
+          {
+            "idx": 14,
+            "t_rel_s": 20.18,
+            "http": 200,
+            "ttft_ms": 97.2,
+            "e2e_ms": 1483.3
+          },
+          {
+            "idx": 15,
+            "t_rel_s": 21.66,
+            "http": 200,
+            "ttft_ms": 131.4,
+            "e2e_ms": 1514.0
+          }
+        ]
+      },
+      "flood": {
+        "total_reqs": 609,
+        "http_200": 4,
+        "http_429": 605,
+        "http_5xx": 0,
+        "http_other": 0,
+        "reject_429_p50_ms": 75.6,
+        "admitted_200_t_rel_s": [
+          0.09,
+          0.09,
+          0.09,
+          0.09
+        ]
+      },
+      "ttft_p50_delta_ms": 20.9
     }
   }
 }

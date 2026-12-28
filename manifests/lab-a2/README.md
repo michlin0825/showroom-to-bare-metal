@@ -10,10 +10,10 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
 ## Live Verified Highlights (RTX A1000 8 GB / 50 W, 8 vCPU Free ESXi 8 SNO)
 
 - **Multi-Tenant × Multi-Model MaaS Enforcement (`https://maas.apps.ai.lab.local`, verified `--cacert` TLS, `lab_a2_results.json`):**
-  - **Streaming Token Cap (`--enable-force-include-usage`):** `stream: true` without client `stream_options` -> Call #1 **HTTP 200** (107 forced tok) -> Call #2 **HTTP 429** rejected at Envoy edge in **57.3 ms** (`PASS = true`).
-  - **Access Control & External 120B Reasoning Output:** Free -> 120B **HTTP 403**, forged key **HTTP 403**; Gold -> `nvidia/nemotron-3.5-super-vl-120b-a12b` **HTTP 200** (`finish_reason = stop`, 187 total tok = 28 prompt + 126 reasoning + 33 visible text).
-  - **Concurrent Noisy-Neighbor Flood (4 Free workers vs. Gold `n = 10` on same GPU):** 776 / 780 Free calls shed at Envoy (**HTTP 429**, 77.2 ms p50, 0 5xx; 4 concurrent calls slipped on window reset illustrating post-reply overshoot); Gold stayed **10/10 HTTP 200** (105.9 ms -> 127.7 ms p50 TTFT, +21.8 ms).
-  - **Gateway & DB Hardening:** `allowedRoutes.namespaces.from: Selector` (`RHOAIENG-80360`), `AUTH_SERVICE_TIMEOUT=2s` (`RHOAIENG-71638`), `Manual` CSV pinning (`3.5.7`), and OpenShift Service CA PostgreSQL 16 TLS (`sslmode=verify-full`, `pg_stat_ssl = 1|1`).
+  - **Streaming Token Cap & Early-Disconnect Gap:** Completed local 3B streaming (`stream: true`, zero `stream_options`) enforced HTTP 200 (107 tok) -> HTTP 429 (66.8 ms) even with `--enable-force-include-usage` disabled (proving RHOAI's `stream-usage-enforcer` gateway plugin is Layer 1, with the vLLM flag as Layer 2). Closing the TCP socket after 20 SSE chunks bypassed Limitador **10/10 times** (`200=10, 429=0`) — proving `TokenRateLimitPolicy` must pair with a request-rate `RateLimitPolicy`.
+  - **Access Control & External 120B Reasoning Output:** Free -> 120B **HTTP 403**, forged key **HTTP 403**; Gold -> `nvidia/nemotron-3.5-super-vl-120b-a12b` **HTTP 200** (`finish_reason = stop`, 259 total tok = 28 prompt + 190 reasoning + 41 visible text).
+  - **3-Arm TTFT Isolation (n = 15 Gold, `max_tokens = 40`, separate-process 4-worker Free flood):** Arm 1 Solo **80.3 ms** p50 (`106.5 ms` max) -> Arm 2 Edge-Only Flood (`0` Free `200`s, `649` × `429`, `0` 5xx) **98.1 ms** p50 (**+17.8 ms** edge-CPU contention, `121.5 ms` max) -> Arm 3 Window-Reset Flood (`4` Free `200`s at exact `t = 0.09 s`, then `605` × `429`, `0` 5xx) **101.2 ms** p50 (`165.8 ms` max on Call #1 GPU overlap, dropping back to `96.5 ms` by Call #3).
+  - **Gateway & DB Hardening:** `allowedRoutes.namespaces.from: Selector` (**CVE-2026-13717** / `RHOAIENG-80360`, live unlabeled-namespace `NotAllowedByListeners` proof), `AUTH_SERVICE_TIMEOUT=2s` (`RHOAIENG-71638`), `Manual` CSV pinning (`3.5.7`), pinned `postgresql-16@sha256:7ca67079...` with `hostnossl reject` (`PGSSLMODE=disable` rejected live) and OpenShift Service CA `sslmode=verify-full` (`pg_stat_ssl = 2|2`).
 - **Automated Quality Gates (EvalHub v1 -> MLflow 3.14.0 + Taiwan TMMLU+):**
   - `arc_easy`: **80%** (`acc = 0.80`, `acc_norm = 0.70`, `PASS = true`)
   - `truthfulqa_mc1`: **40%** (`acc = 0.40`)
@@ -30,8 +30,8 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
 | :--- | :--- |
 | `00-operators.yaml` | Pinned `Manual` `startingCSV` subscriptions for `rhods-operator.3.5.7` (`eus-3.5`), `leader-worker-set.v1.1.1`, & `rhcl-operator.v1.4.3` (`AUTH_SERVICE_TIMEOUT=2s`, `RHOAIENG-71638`) |
 | `01-rhoai-dsc.yaml` | Lean 5-component `DataScienceCluster` v2 (`aigateway.modelsAsAService`, `dashboard`, `kserve`, `mlflowoperator`, `trustyai` = `Managed`; all others `Removed`) |
-| `02-postgres-and-mlflow.yaml` | Shared PostgreSQL 16 (5 Gi LVMS PVC, `Recreate`, OpenShift Service CA `ssl = on`, `sslmode=verify-full`) holding `maas` & `evalhub` DBs + MLflow 3.14.0 (10 Gi LVMS PVC) |
-| `03-kuadrant-and-gateways.yaml` | Kuadrant, Authorino + TLS serving-cert + TokenReview RBAC, single on-prem `Gateway/maas-default-gateway` (`allowedRoutes: Selector`, `RHOAIENG-80360`) + `reencrypt` Route |
+| `02-postgres-and-mlflow.yaml` | Digest-pinned PostgreSQL 16 (5 Gi LVMS PVC, `Recreate`, OpenShift Service CA `ssl = on`, `pg_hba.conf` `hostnossl reject`, `sslmode=verify-full`) + MLflow 3.14.0 (10 Gi PVC) |
+| `03-kuadrant-and-gateways.yaml` | Kuadrant, Authorino + TLS serving-cert + TokenReview RBAC, single on-prem `Gateway/maas-default-gateway` (`allowedRoutes: Selector`, CVE-2026-13717 / `RHOAIENG-80360`) + `reencrypt` Route |
 | `04-evalhub.yaml` | GA `EvalHub` (`trustyai.opendatahub.io/v1`) wired to `MLFLOW_TRACKING_URI` (`/mlflow`) + PostgreSQL + proxy/tenant RBAC |
 | `05-telemetry-and-gpu-profile.yaml` | `TelemetryPolicy/maas-telemetry` (FinOps `cost_center`/`subscription`/`model` labels) + `HardwareProfile/nvidia-rtx-a1000-8gb` |
 | `06-sr-a2-project-and-llama32.yaml` | Project `sr-a2-evalhub-maas` + digest-pinned `LLMInferenceService/llama-32-3b-instruct` (`v1alpha2`, `--enable-force-include-usage`, `HF_HOME=/tmp/hf_home`) + `MaaSModelRef` |
@@ -40,8 +40,8 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
 | `09-eval-baseline-job.json` | EvalHub REST job for `arc_easy` logging to MLflow experiment `lab-a2-llama32-3b-evals` |
 | `10-eval-tmmluplus-job.json` | EvalHub REST job demonstrating HF `datasets >= 4.0` security block on legacy `tmmluplus.py` |
 | `11-eval-truthfulqa-job.json` | EvalHub REST job for `truthfulqa_mc1` logging to MLflow experiment `lab-a2-llama32-3b-evals` |
-| `bench-noisy-neighbor.py` | Verified-TLS streaming token-cap, external 120B non-empty output, & 4-worker concurrent noisy-neighbor suite + `--verify` / `--summary` (`lab_a2_results.json`) |
-| `lab_a2_results.json` | Raw live JSON telemetry from `bench-noisy-neighbor.py` on our ESXi SNO lab (streaming 429, 120B reasoning tokens, 776/780 Free shed vs. Gold 10/10 200) |
+| `bench-noisy-neighbor.py` | Verified-TLS early-disconnect (10×20), streaming cap, external 120B, & 3-arm separate-process TTFT isolation suite + `--verify` / `--summary` (`lab_a2_results.json`) |
+| `lab_a2_results.json` | Raw timestamped live JSON telemetry from `bench-noisy-neighbor.py` on our ESXi SNO lab (10/10 early-abort gap, 3-arm TTFT isolation: 80.3 / 98.1 / 101.2 ms) |
 | `eval-tmmluplus-csv.py` | Verified-TLS direct HTTPS CSV Taiwan TMMLU+ evaluator via MaaS Gateway |
 | `bench-concurrency.py` | Verified-TLS governed MaaS streaming concurrency harness (TTFT p50/p95, ITL, per-user & aggregate tok/s) |
 | `demo-maas-enforcement.sh` | Verified-TLS (`--cacert`) 6-case multi-tenant MaaS proof runner (Free 200 -> 429, 403, Gold 200 Local + non-empty External 120B, zero key echo) |

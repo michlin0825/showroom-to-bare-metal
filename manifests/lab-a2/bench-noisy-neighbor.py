@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Lab A2 — Live MaaS Streaming Quota, Reasoning Output, & Noisy-Neighbor Suite.
+"""Lab A2 — Controlled MaaS Streaming, Early-Disconnect, & Noisy-Neighbor Suite.
 
 Verifies over OpenShift Ingress CA (--cacert, strict TLS verification):
   1. Streaming token accounting (`stream: true`, NO client stream_options)
-     proving vLLM `--enable-force-include-usage` prevents Free-tier bypass.
-  2. Non-empty external reasoning-model reply (`content` + `finish_reason`).
-  3. Concurrent noisy-neighbor containment: hammers FREE tier with 4 workers
-     while measuring GOLD tier HTTP 200 rate and TTFT p50/p95 on the same GPU.
-  4. Optional `--verify` compact cluster proof (Gateway Selector, IPP, PG TLS).
+     on local 3B backend (`200 -> 429`).
+  2. Early client disconnect probe (10x Free streams closed after 20 SSE chunks)
+     testing whether trailing-edge token accounting catches mid-stream aborts.
+  3. Access control (`403`) & non-empty external reasoning-model reply (`content`
+     + `finish_reason`).
+  4. 3-Arm Noisy-Neighbor Isolation (persistent keep-alive TLS, timestamped,
+     Free flood isolated in a separate OS subprocess to remove Python GIL bias):
+       - Arm 1: Gold Solo baseline (n=15, max_tokens=40)
+       - Arm 2: Gold vs Pre-Exhausted Free Flood (0 Free 200s, 100% 429 edge)
+       - Arm 3: Gold vs Window-Reset Free Flood (timestamped 200 overshoot)
+  5. `--verify`: Live cluster proof (IPP label, CVE-2026-13717 Gateway Selector,
+     live Secret/maas-db-config sslmode, pg_stat_ssl, and pg_hba hostnossl).
 """
 import argparse
 import base64
@@ -20,7 +27,7 @@ import ssl
 import statistics
 import subprocess
 import sys
-import threading
+import tempfile
 import time
 import urllib.parse
 
@@ -54,8 +61,19 @@ def ensure_ca_bundle(ca_path: str) -> str:
     return ca_path
 
 
-def make_ctx(ca_path: str) -> ssl.SSLContext:
+def make_ctx(ca_path: str, url: str = "https://") -> ssl.SSLContext:
+    if url.startswith("http://"):
+        return None
     return ssl.create_default_context(cafile=ca_path)
+
+
+def open_conn(url: str, ctx: ssl.SSLContext, timeout: float = 90.0):
+    parsed = urllib.parse.urlparse(url)
+    host = parsed.hostname
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    if parsed.scheme == "https":
+        return http.client.HTTPSConnection(host, port, context=ctx, timeout=timeout), parsed.path or "/"
+    return http.client.HTTPConnection(host, port, timeout=timeout), parsed.path or "/"
 
 
 def post_json(
@@ -64,27 +82,20 @@ def post_json(
     api_key: str,
     payload: dict,
     timeout: float = 90.0,
+    conn=None,
+    abort_after_chunks: int = 0,
 ) -> dict:
-    parsed = urllib.parse.urlparse(url)
-    host = parsed.hostname
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    path = parsed.path or "/"
+    own_conn = conn is None
+    if own_conn:
+        conn, path = open_conn(url, ctx, timeout=timeout)
+    else:
+        path = urllib.parse.urlparse(url).path or "/"
     body = json.dumps(payload).encode("utf-8")
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "Connection": "close",
+        "Connection": "close" if (own_conn or abort_after_chunks > 0) else "keep-alive",
     }
-    conn_cls = (
-        http.client.HTTPSConnection
-        if parsed.scheme == "https"
-        else http.client.HTTPConnection
-    )
-    conn = (
-        conn_cls(host, port, context=ctx, timeout=timeout)
-        if parsed.scheme == "https"
-        else conn_cls(host, port, timeout=timeout)
-    )
     t0 = time.perf_counter()
     try:
         conn.request("POST", path, body=body, headers=headers)
@@ -106,10 +117,6 @@ def post_json(
                 "raw": raw[:200],
             }
 
-        ttft_ms = None
-        usage = None
-        finish_reason = None
-        chunks = []
         if status != 200:
             raw = resp.read().decode("utf-8", errors="replace")
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -120,9 +127,15 @@ def post_json(
                 "usage": None,
                 "finish_reason": None,
                 "content": "",
+                "chunks": 0,
                 "raw": raw[:200],
             }
 
+        ttft_ms = None
+        usage = None
+        finish_reason = None
+        chunks = []
+        aborted = False
         while True:
             raw_line = resp.readline()
             if not raw_line:
@@ -148,6 +161,9 @@ def post_json(
                     if ttft_ms is None:
                         ttft_ms = (time.perf_counter() - t0) * 1000.0
                     chunks.append(piece)
+                    if abort_after_chunks > 0 and len(chunks) >= abort_after_chunks:
+                        aborted = True
+                        break
                 if choices[0].get("finish_reason"):
                     finish_reason = choices[0]["finish_reason"]
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -158,9 +174,12 @@ def post_json(
             "usage": usage,
             "finish_reason": finish_reason,
             "content": "".join(chunks),
+            "chunks": len(chunks),
+            "aborted": aborted,
         }
     finally:
-        conn.close()
+        if own_conn or abort_after_chunks > 0:
+            conn.close()
 
 
 def pct(vals: list, p: float) -> float:
@@ -178,44 +197,159 @@ def run_gold_series(
     local_model: str,
     runs: int,
     max_tokens: int,
+    t_origin: float,
 ) -> dict:
     ttfts = []
     e2es = []
-    codes = []
-    for i in range(runs):
-        payload = {
-            "model": local_model,
-            "max_tokens": max_tokens,
-            "temperature": 0.0,
-            "stream": True,
-            "messages": [
-                {"role": "user", "content": GOLD_PROMPTS[i % len(GOLD_PROMPTS)]}
-            ],
-        }
-        res = post_json(url, ctx, gold_key, payload)
-        codes.append(res["http"])
-        if res["http"] == 200 and res["ttft_ms"] is not None:
-            ttfts.append(res["ttft_ms"])
-            e2es.append(res["elapsed_ms"])
-    ok = sum(1 for c in codes if c == 200)
+    events = []
+    conn, _ = open_conn(url, ctx, timeout=90.0)
+    try:
+        for i in range(runs):
+            payload = {
+                "model": local_model,
+                "max_tokens": max_tokens,
+                "temperature": 0.0,
+                "stream": True,
+                "messages": [
+                    {"role": "user", "content": GOLD_PROMPTS[i % len(GOLD_PROMPTS)]}
+                ],
+            }
+            t_start = round(time.perf_counter() - t_origin, 2)
+            try:
+                res = post_json(url, ctx, gold_key, payload, conn=conn)
+            except (http.client.HTTPException, OSError):
+                conn.close()
+                conn, _ = open_conn(url, ctx, timeout=90.0)
+                res = post_json(url, ctx, gold_key, payload, conn=conn)
+            events.append({
+                "idx": i + 1,
+                "t_rel_s": t_start,
+                "http": res["http"],
+                "ttft_ms": res["ttft_ms"],
+                "e2e_ms": res["elapsed_ms"],
+            })
+            if res["http"] == 200 and res["ttft_ms"] is not None:
+                ttfts.append(res["ttft_ms"])
+                e2es.append(res["elapsed_ms"])
+    finally:
+        conn.close()
+    ok = sum(1 for e in events if e["http"] == 200)
     return {
         "runs": runs,
         "http_200": ok,
-        "codes": codes,
         "ttft_p50_ms": round(statistics.median(ttfts), 1) if ttfts else 0.0,
         "ttft_p95_ms": pct(ttfts, 95),
         "ttft_max_ms": round(max(ttfts), 1) if ttfts else 0.0,
         "e2e_p50_ms": round(statistics.median(e2es), 1) if e2es else 0.0,
+        "events": events,
     }
+
+
+def run_flood_subprocess(args):
+    """Separate OS process executing concurrent Free flood (zero GIL share with Gold)."""
+    free_key = os.environ["FREE_KEY"]
+    ctx = make_ctx(args.ca, args.url)
+    t_origin = float(args.t_origin)
+    payload = {
+        "model": args.local_model,
+        "max_tokens": 60,
+        "temperature": 0.0,
+        "stream": True,
+        "messages": [
+            {"role": "user", "content": "Define Model-as-a-Service in 2 short sentences."}
+        ],
+    }
+    stats = {"http_200": 0, "http_429": 0, "http_5xx": 0, "http_other": 0,
+             "reject_ms": [], "admitted_200_t_rel_s": []}
+    import threading
+    lock = threading.Lock()
+    stop_file = args.stop_file
+
+    def worker():
+        while not os.path.exists(stop_file):
+            t_req = round(time.perf_counter() - t_origin, 2)
+            r = post_json(args.url, ctx, free_key, payload, timeout=30.0)
+            with lock:
+                c = r["http"]
+                if c == 200:
+                    stats["http_200"] += 1
+                    stats["admitted_200_t_rel_s"].append(t_req)
+                elif c == 429:
+                    stats["http_429"] += 1
+                    stats["reject_ms"].append(r["elapsed_ms"])
+                elif 500 <= c <= 599:
+                    stats["http_5xx"] += 1
+                else:
+                    stats["http_other"] += 1
+            time.sleep(0.05)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.free_workers) as pool:
+        futs = [pool.submit(worker) for _ in range(args.free_workers)]
+        for f in futs:
+            f.result()
+
+    rej_p50 = round(statistics.median(stats["reject_ms"]), 1) if stats["reject_ms"] else 0.0
+    out = {
+        "total_reqs": stats["http_200"] + stats["http_429"] + stats["http_5xx"] + stats["http_other"],
+        "http_200": stats["http_200"],
+        "http_429": stats["http_429"],
+        "http_5xx": stats["http_5xx"],
+        "http_other": stats["http_other"],
+        "reject_429_p50_ms": rej_p50,
+        "admitted_200_t_rel_s": sorted(stats["admitted_200_t_rel_s"]),
+    }
+    with open(args.flood_out, "w", encoding="utf-8") as fh:
+        json.dump(out, fh)
+
+
+def run_isolated_flood_arm(args, ctx, gold_key: str, t_origin: float) -> tuple:
+    with tempfile.TemporaryDirectory() as td:
+        stop_file = os.path.join(td, "stop")
+        flood_out = os.path.join(td, "flood.json")
+        cmd = [
+            sys.executable, os.path.abspath(__file__),
+            "--flood-worker",
+            "--url", args.url,
+            "--local-model", args.local_model,
+            "--ca", args.ca,
+            "--free-workers", str(args.free_workers),
+            "--stop-file", stop_file,
+            "--flood-out", flood_out,
+            "--t-origin", str(t_origin),
+        ]
+        proc = subprocess.Popen(cmd)
+        time.sleep(0.6)
+        gold = run_gold_series(
+            args.url, ctx, gold_key, args.local_model, args.gold_runs, args.max_tokens, t_origin
+        )
+        with open(stop_file, "w", encoding="utf-8") as fh:
+            fh.write("1")
+        proc.wait(timeout=45)
+        with open(flood_out, encoding="utf-8") as fh:
+            flood = json.load(fh)
+    return gold, flood
+
+
+def wait_for_clean_free_window(url, ctx, free_key, local_model, wait_bucket: bool):
+    probe = {
+        "model": local_model, "max_tokens": 5, "stream": False,
+        "messages": [{"role": "user", "content": "Hi"}],
+    }
+    r = post_json(url, ctx, free_key, probe)
+    if r["http"] == 429 and wait_bucket:
+        print("  Waiting 62s for clean 1-minute Free window...")
+        time.sleep(62)
+        return True
+    return r["http"] == 200
 
 
 def run_suite(args) -> dict:
     free_key = os.environ["FREE_KEY"]
     gold_key = os.environ["GOLD_KEY"]
-    ca_path = ensure_ca_bundle(args.ca)
-    ctx = make_ctx(ca_path)
+    ca_path = ensure_ca_bundle(args.ca) if args.url.startswith("https://") else args.ca
+    args.ca = ca_path
+    ctx = make_ctx(ca_path, args.url)
 
-    print("=== [1/4] Streaming Token Cap (stream=true, NO stream_options) ===")
     stream_payload = {
         "model": args.local_model,
         "max_tokens": 60,
@@ -225,19 +359,37 @@ def run_suite(args) -> dict:
             {"role": "user", "content": "Define Model-as-a-Service in 2 short sentences."}
         ],
     }
-    s1 = post_json(args.url, ctx, free_key, stream_payload)
-    if s1["http"] == 429 and args.wait_bucket:
+
+    print("=== [1/5] Early Client Disconnect Probe (10x Free streams cut at 20 chunks) ===")
+    r0 = post_json(args.url, ctx, free_key, stream_payload, abort_after_chunks=20)
+    if r0["http"] == 429 and args.wait_bucket:
         print("  Free bucket currently hot (HTTP 429); waiting 62s for clean 1m window...")
         time.sleep(62)
+        r0 = post_json(args.url, ctx, free_key, stream_payload, abort_after_chunks=20)
+    abort_runs = [{"idx": 1, "http": r0["http"], "chunks": r0["chunks"], "ms": r0["elapsed_ms"]}]
+    for i in range(1, 10):
+        time.sleep(0.2)
+        r = post_json(args.url, ctx, free_key, stream_payload, abort_after_chunks=20)
+        abort_runs.append({"idx": i + 1, "http": r["http"], "chunks": r["chunks"], "ms": r["elapsed_ms"]})
+    abort_200 = sum(1 for x in abort_runs if x["http"] == 200)
+    abort_429 = sum(1 for x in abort_runs if x["http"] == 429)
+    print(f"  Early-abort 10x20 chunks : 200={abort_200} | 429={abort_429} | total_chunks={sum(x['chunks'] for x in abort_runs)}")
+
+    print("\n=== [2/5] Normal Streaming Token Cap (stream=true, NO stream_options) ===")
+    s1 = post_json(args.url, ctx, free_key, stream_payload)
+    if s1["http"] == 429 and args.wait_bucket:
+        print("  Bucket hot; waiting 62s for clean 1m window...")
+        time.sleep(62)
         s1 = post_json(args.url, ctx, free_key, stream_payload)
+    t_exhaust = time.perf_counter()
     time.sleep(1.0)
     s2 = post_json(args.url, ctx, free_key, stream_payload)
     s1_tot = (s1.get("usage") or {}).get("total_tokens", 0)
     stream_pass = s1["http"] == 200 and s1_tot > 100 and s2["http"] == 429
-    print(f"  Stream #1: HTTP {s1['http']} | forced usage.total_tokens={s1_tot} | finish={s1.get('finish_reason')}")
-    print(f"  Stream #2: HTTP {s2['http']} | edge reject={s2['elapsed_ms']} ms | PASS={stream_pass}")
+    print(f"  Stream #1 : HTTP {s1['http']} | usage.total_tokens={s1_tot} | finish={s1.get('finish_reason')}")
+    print(f"  Stream #2 : HTTP {s2['http']} | edge reject={s2['elapsed_ms']} ms | PASS={stream_pass}")
 
-    print("\n=== [2/4] Access Control & External 120B Non-Empty Reasoning Check ===")
+    print("\n=== [3/5] Access Control & External 120B Non-Empty Reasoning Check ===")
     cloud_payload = {
         "model": args.cloud_model,
         "max_tokens": 1500,
@@ -256,74 +408,71 @@ def run_suite(args) -> dict:
     p6_model = (p6.get("data") or {}).get("model", "")
     p6_usage = (p6.get("data") or {}).get("usage") or {}
     cloud_pass = p6["http"] == 200 and bool(p6_content) and p6_finish == "stop"
-    print(f"  FREE -> Cloud 120B : HTTP {p3['http']} (expected 403)")
-    print(f"  BAD  -> Any Model  : HTTP {p4['http']} (expected 403)")
-    print(f"  GOLD -> Cloud 120B : HTTP {p6['http']} | model={p6_model}")
-    print(f"    finish={p6_finish} | tok={p6_usage.get('total_tokens')} | content={p6_content[:72]}")
-    print(f"    non_empty_content={bool(p6_content)} | PASS={cloud_pass}")
+    print(f"  FREE -> 120B / BAD KEY : HTTP {p3['http']} / HTTP {p4['http']}")
+    print(f"  GOLD -> 120B           : HTTP {p6['http']} | finish={p6_finish} | tok={p6_usage.get('total_tokens')} | model={p6_model}")
 
-    print("\n=== [3/4] Gold Solo Baseline (Warm-up + n={} on Local 3B) ===".format(args.gold_runs))
+    print(f"\n=== [4/5] 3-Arm TTFT Isolation (n={args.gold_runs}, max_tokens={args.max_tokens}, separate-proc flood) ===")
     for _ in range(2):
         post_json(
             args.url, ctx, gold_key,
             {"model": args.local_model, "max_tokens": 16, "stream": True,
              "messages": [{"role": "user", "content": "Say ready."}]},
         )
+    t_arm1 = time.perf_counter()
     gold_solo = run_gold_series(
-        args.url, ctx, gold_key, args.local_model, args.gold_runs, args.max_tokens
+        args.url, ctx, gold_key, args.local_model, args.gold_runs, args.max_tokens, t_arm1
     )
-    print(
-        f"  Gold Solo  : {gold_solo['http_200']}/{gold_solo['runs']} HTTP 200 | "
-        f"TTFT p50={gold_solo['ttft_p50_ms']} ms | p95={gold_solo['ttft_p95_ms']} ms | "
-        f"e2e p50={gold_solo['e2e_p50_ms']} ms"
-    )
+    print(f"  Arm 1 (Gold Solo)          : {gold_solo['http_200']}/{gold_solo['runs']} 200 | TTFT p50={gold_solo['ttft_p50_ms']}ms | max={gold_solo['ttft_max_ms']}ms")
 
-    print("\n=== [4/4] Concurrent Noisy-Neighbor Test (4 Free Flood Workers vs Gold) ===")
-    stop_evt = threading.Event()
-    free_stats = {"http_200": 0, "http_429": 0, "http_other": 0, "reject_ms": []}
-    lock = threading.Lock()
-
-    def free_flood_worker():
-        while not stop_evt.is_set():
-            r = post_json(args.url, ctx, free_key, stream_payload, timeout=30.0)
-            with lock:
-                if r["http"] == 200:
-                    free_stats["http_200"] += 1
-                elif r["http"] == 429:
-                    free_stats["http_429"] += 1
-                    free_stats["reject_ms"].append(r["elapsed_ms"])
-                else:
-                    free_stats["http_other"] += 1
-            time.sleep(0.05)
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.free_workers) as pool:
-        futs = [pool.submit(free_flood_worker) for _ in range(args.free_workers)]
+    # Arm 2: Ensure Free bucket is freshly exhausted right now so ALL 15 Gold calls (~20s) stay inside 1 window (0 Free 200s!)
+    if args.wait_bucket:
+        rem = 62.0 - (time.perf_counter() - t_exhaust)
+        if rem > 0 and rem < 40:
+            print(f"  Waiting {rem:.0f}s for fresh window before Arm 2 pre-exhaust...")
+            time.sleep(rem + 1.0)
+        r_ex = post_json(args.url, ctx, free_key, stream_payload)
+        if r_ex["http"] == 429:
+            print("  Waiting 62s for clean window to pre-exhaust Arm 2 cleanly...")
+            time.sleep(62)
+            r_ex = post_json(args.url, ctx, free_key, stream_payload)
+        t_arm2_exhaust = time.perf_counter()
         time.sleep(0.5)
-        gold_flood = run_gold_series(
-            args.url, ctx, gold_key, args.local_model, args.gold_runs, args.max_tokens
-        )
-        stop_evt.set()
-        for f in futs:
-            f.result()
+    else:
+        t_arm2_exhaust = time.perf_counter()
 
-    rej_p50 = round(statistics.median(free_stats["reject_ms"]), 1) if free_stats["reject_ms"] else 0.0
-    free_total = free_stats["http_200"] + free_stats["http_429"] + free_stats["http_other"]
-    ttft_delta = round(gold_flood["ttft_p50_ms"] - gold_solo["ttft_p50_ms"], 1)
+    t_arm2 = time.perf_counter()
+    gold_edge, flood_edge = run_isolated_flood_arm(args, ctx, gold_key, t_arm2)
+    edge_delta = round(gold_edge["ttft_p50_ms"] - gold_solo["ttft_p50_ms"], 1)
     print(
-        f"  Free Flood : {free_total} reqs ({args.free_workers} workers) -> "
-        f"200={free_stats['http_200']} | 429={free_stats['http_429']} (edge p50={rej_p50} ms) | "
-        f"other={free_stats['http_other']}"
+        f"  Arm 2 (Edge-Only 429 Flood): Free 200={flood_edge['http_200']} 429={flood_edge['http_429']} (p50={flood_edge['reject_429_p50_ms']}ms) 5xx={flood_edge['http_5xx']} | "
+        f"Gold {gold_edge['http_200']}/{gold_edge['runs']} TTFT p50={gold_edge['ttft_p50_ms']}ms ({edge_delta:+.1f}ms) max={gold_edge['ttft_max_ms']}ms"
     )
+
+    # Arm 3: Wait until the window resets cleanly, then run simultaneous Window-Reset Flood + Gold with timestamps
+    if args.wait_bucket:
+        rem3 = 63.0 - (time.perf_counter() - t_arm2_exhaust)
+        if rem3 > 0:
+            print(f"  Waiting {rem3:.0f}s for clean window reset before Arm 3...")
+            time.sleep(rem3)
+    t_arm3 = time.perf_counter()
+    gold_reset, flood_reset = run_isolated_flood_arm(args, ctx, gold_key, t_arm3)
+    reset_delta = round(gold_reset["ttft_p50_ms"] - gold_solo["ttft_p50_ms"], 1)
     print(
-        f"  Gold Flood : {gold_flood['http_200']}/{gold_flood['runs']} HTTP 200 | "
-        f"TTFT p50={gold_flood['ttft_p50_ms']} ms (delta={ttft_delta:+.1f} ms) | "
-        f"p95={gold_flood['ttft_p95_ms']} ms"
+        f"  Arm 3 (Window-Reset Flood) : Free 200={flood_reset['http_200']} (at t={flood_reset['admitted_200_t_rel_s']}) 429={flood_reset['http_429']} 5xx={flood_reset['http_5xx']} | "
+        f"Gold {gold_reset['http_200']}/{gold_reset['runs']} TTFT p50={gold_reset['ttft_p50_ms']}ms ({reset_delta:+.1f}ms) max={gold_reset['ttft_max_ms']}ms"
     )
 
     result = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "endpoint": args.url,
         "tls_verified": True,
+        "early_disconnect": {
+            "attempts": 10,
+            "abort_chunks": 20,
+            "http_200": abort_200,
+            "http_429": abort_429,
+            "runs": abort_runs,
+        },
         "streaming_cap": {
             "stream_1_http": s1["http"],
             "stream_1_total_tokens": s1_tot,
@@ -342,19 +491,21 @@ def run_suite(args) -> dict:
             "gold_cloud_content": p6_content,
             "pass": p3["http"] == 403 and p4["http"] == 403 and cloud_pass,
         },
-        "noisy_neighbor": {
+        "isolation_arms": {
             "free_workers": args.free_workers,
             "gold_runs": args.gold_runs,
             "max_tokens": args.max_tokens,
-            "gold_solo": gold_solo,
-            "gold_under_flood": gold_flood,
-            "ttft_p50_delta_ms": ttft_delta,
-            "free_flood": {
-                "total_reqs": free_total,
-                "http_200": free_stats["http_200"],
-                "http_429": free_stats["http_429"],
-                "http_other": free_stats["http_other"],
-                "reject_429_p50_ms": rej_p50,
+            "separate_flood_process": True,
+            "arm1_gold_solo": gold_solo,
+            "arm2_edge_only_flood": {
+                "gold": gold_edge,
+                "flood": flood_edge,
+                "ttft_p50_delta_ms": edge_delta,
+            },
+            "arm3_window_reset_flood": {
+                "gold": gold_reset,
+                "flood": flood_reset,
+                "ttft_p50_delta_ms": reset_delta,
             },
         },
     }
@@ -396,51 +547,64 @@ def run_verify():
         ],
         text=True,
     ).strip()
+    nossl_proc = subprocess.run(
+        [
+            "oc", "exec", pg_pod, "-n", "redhat-ods-applications", "-c", "postgres", "--",
+            "env", "PGSSLMODE=disable", "PGPASSWORD=maas-lab-internal",
+            "psql", "-h", "postgres.redhat-ods-applications.svc", "-U", "maas", "-d", "maas", "-c", "SELECT 1",
+        ],
+        text=True, capture_output=True,
+    )
+    nossl_rejected = nossl_proc.returncode != 0 and ("no encryption" in nossl_proc.stderr or "reject" in nossl_proc.stderr)
 
-    print("=== Lab A2: IPP Label, Gateway Selector, ExternalModel, & PG TLS ===")
+    print("=== Lab A2: IPP, CVE-2026-13717 Selector, & PG16 hostssl TLS ===")
     print("")
     print("[1] ExternalModel & IPP Secret Isolation (sr-a2-evalhub-maas)")
     print(f"  Secret Label : inference.llm-d.ai/ipp-managed={lbl}")
     print(f"  targetModel  : {tm}")
     print(f"  MaaSModelRef : {cond.get('reason')} ({cond.get('message')})")
     print("")
-    print("[2] Gateway allowedRoutes Selector (RHOAIENG-80360)")
+    print("[2] Gateway allowedRoutes Selector (CVE-2026-13717 / RHOAIENG-80360)")
     print(f"  Gateway      : openshift-ingress/maas-default-gateway")
     print(f"  allowedRoutes: from={ar.get('from')} | selector={ar.get('selector', {}).get('matchLabels')}")
     print("")
-    print("[3] PostgreSQL 16 OpenShift Service CA TLS (redhat-ods-applications)")
+    print("[3] PostgreSQL 16 OpenShift Service CA TLS + hostssl (pg_hba.conf)")
     print(f"  Live Secret  : sslmode={sslmode} (sslrootcert={rootcert})")
     print(f"  pg_stat_ssl  : maas TLS sessions (ssl_on|total) = {ssl_rows}")
+    print(f"  Plaintext TCP: PGSSLMODE=disable rejected = {nossl_rejected}")
 
 
 def run_summary(path: str):
     with open(path, encoding="utf-8") as fh:
         d = json.load(fh)
+    ed = d["early_disconnect"]
     sc = d["streaming_cap"]
     ac = d["authz_and_cloud"]
-    nn = d["noisy_neighbor"]
-    ff = nn["free_flood"]
-    gs = nn["gold_solo"]
-    gf = nn["gold_under_flood"]
+    iso = d["isolation_arms"]
+    a1 = iso["arm1_gold_solo"]
+    a2g = iso["arm2_edge_only_flood"]["gold"]
+    a2f = iso["arm2_edge_only_flood"]["flood"]
+    a2d = iso["arm2_edge_only_flood"]["ttft_p50_delta_ms"]
+    a3g = iso["arm3_window_reset_flood"]["gold"]
+    a3f = iso["arm3_window_reset_flood"]["flood"]
+    a3d = iso["arm3_window_reset_flood"]["ttft_p50_delta_ms"]
     u = ac["gold_cloud_usage"]
     r_tok = (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)
     vis_tok = u.get("completion_tokens", 0) - r_tok
-    print("=== Lab A2: Live MaaS Governance & Noisy-Neighbor Proof ===")
+    print("=== Lab A2: Streaming, Early-Abort, & 3-Arm TTFT Isolation ===")
     print("")
-    print("[1] Streaming Token Cap (stream=true, NO stream_options)")
-    print(f"  FREE Call #1 : HTTP {sc['stream_1_http']} | forced usage={sc['stream_1_total_tokens']} tok | finish={sc['stream_1_finish_reason']}")
-    print(f"  FREE Call #2 : HTTP {sc['stream_2_http']} | Envoy edge reject={sc['stream_2_reject_ms']} ms | PASS={sc['pass']}")
+    print("[1] Streaming Cap & Early-Disconnect Gap (Local 3B Free Tier)")
+    print(f"  Normal Stream  : #1 HTTP {sc['stream_1_http']} ({sc['stream_1_total_tokens']} tok) -> #2 HTTP {sc['stream_2_http']} ({sc['stream_2_reject_ms']}ms)")
+    print(f"  Early Abort 10x: 200={ed['http_200']}/10 | 429={ed['http_429']}/10 (closed after {ed['abort_chunks']} chunks)")
     print("")
     print("[2] Access Control & External 120B Reasoning Output")
-    print(f"  FREE->120B / BAD KEY : HTTP {ac['free_to_cloud_http']} / HTTP {ac['bad_key_http']} (Authorino)")
-    print(f"  GOLD->120B           : HTTP {ac['gold_cloud_http']} | finish={ac['gold_cloud_finish_reason']} | {u['total_tokens']} tok ({r_tok} think + {vis_tok} text)")
-    print(f"  Response model       : {ac['gold_cloud_response_model']}")
-    print(f"  Visible content      : {ac['gold_cloud_content'][:48]}...")
+    print(f"  FREE->120B/BAD : HTTP {ac['free_to_cloud_http']} / HTTP {ac['bad_key_http']} (Authorino)")
+    print(f"  GOLD->120B     : HTTP {ac['gold_cloud_http']} | finish={ac['gold_cloud_finish_reason']} | {u['total_tokens']} tok ({r_tok} think+{vis_tok} text)")
     print("")
-    print(f"[3] Concurrent Noisy Neighbor ({nn['free_workers']} Free Workers vs Gold)")
-    print(f"  Free Flood ({ff['total_reqs']} req) : 200={ff['http_200']} (reset) | 429={ff['http_429']} (p50={ff['reject_429_p50_ms']}ms) | other={ff['http_other']}")
-    print(f"  Gold Solo  (n={gs['runs']})    : {gs['http_200']}/{gs['runs']} 200 | TTFT p50={gs['ttft_p50_ms']}ms | max={gs['ttft_max_ms']}ms")
-    print(f"  Gold Flood (n={gf['runs']})    : {gf['http_200']}/{gf['runs']} 200 | TTFT p50={gf['ttft_p50_ms']}ms ({nn['ttft_p50_delta_ms']:+.1f}ms) | max={gf['ttft_max_ms']}ms")
+    print(f"[3] 3-Arm TTFT Isolation (n={iso['gold_runs']}, separate-process Free flood)")
+    print(f"  Arm1 Gold Solo : {a1['http_200']}/{a1['runs']} 200 | TTFT p50={a1['ttft_p50_ms']}ms | max={a1['ttft_max_ms']}ms")
+    print(f"  Arm2 Edge-Only : Free 200={a2f['http_200']} 429={a2f['http_429']} 5xx={a2f['http_5xx']} | Gold p50={a2g['ttft_p50_ms']}ms ({a2d:+.1f}ms)")
+    print(f"  Arm3 Win-Reset : Free 200={a3f['http_200']} 429={a3f['http_429']} 5xx={a3f['http_5xx']} | Gold p50={a3g['ttft_p50_ms']}ms ({a3d:+.1f}ms)")
 
 
 def main():
@@ -448,20 +612,26 @@ def main():
         os.path.dirname(os.path.abspath(__file__)), "lab_a2_results.json"
     )
     ap = argparse.ArgumentParser(description="Lab A2 MaaS Streaming & Noisy-Neighbor Suite")
-    ap.add_argument("--verify", action="store_true", help="Print compact cluster verification proof")
+    ap.add_argument("--verify", action="store_true", help="Print live cluster verification proof")
     ap.add_argument("--summary", action="store_true", help="Print compact results summary from JSON")
+    ap.add_argument("--flood-worker", action="store_true", help="Internal separate-process flood worker")
+    ap.add_argument("--stop-file", default="")
+    ap.add_argument("--flood-out", default="")
+    ap.add_argument("--t-origin", default="0.0")
     ap.add_argument("--url", default=os.environ.get("MAAS_URL", DEFAULT_URL))
     ap.add_argument("--local-model", default=os.environ.get("MAAS_LOCAL_MODEL", DEFAULT_LOCAL))
     ap.add_argument("--cloud-model", default=os.environ.get("MAAS_CLOUD_MODEL", DEFAULT_CLOUD))
     ap.add_argument("--ca", default=os.environ.get("CA_BUNDLE", DEFAULT_CA))
-    ap.add_argument("--gold-runs", type=int, default=10)
+    ap.add_argument("--gold-runs", type=int, default=15)
     ap.add_argument("--free-workers", type=int, default=4)
-    ap.add_argument("--max-tokens", type=int, default=80)
+    ap.add_argument("--max-tokens", type=int, default=40)
     ap.add_argument("--wait-bucket", action="store_true", default=True)
     ap.add_argument("--no-wait-bucket", dest="wait_bucket", action="store_false")
     ap.add_argument("--out", default=default_out)
     args = ap.parse_args()
-    if args.verify:
+    if args.flood_worker:
+        run_flood_subprocess(args)
+    elif args.verify:
         run_verify()
     elif args.summary:
         run_summary(args.out)
