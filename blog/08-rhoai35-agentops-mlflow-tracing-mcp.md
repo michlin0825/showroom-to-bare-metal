@@ -19,13 +19,13 @@ In this finale, we built a sovereign Financial Disclosure AgentOps stack on Red 
 
 Traditional infrastructure monitoring assumes a clean contract: if a pod is Running and the endpoint returns HTTP 200, the business transaction succeeded. Multi-step financial AI workflows break that contract quietly.
 
-Single-pass RAG retrieves chunks once and generates once — it cannot follow a cross-page filing pointer, delegate 10-digit division to exact arithmetic, or pause mid-turn for human sign-off. Wrapping inference inside a **LangGraph state machine** turns that one-way pass into a bounded workflow, while **Model Context Protocol (MCP)** inserts a typed JSON-RPC 2.0 boundary so the untrusted model never holds SQL credentials or sees raw tables. *(We pin MCP 2025-03-26 for stateful Streamable HTTP compatibility with current official MCP clients; the newer 2026-07-28 spec shifts toward stateless HTTP without an initialize handshake.)*
+Single-pass RAG retrieves chunks once and generates once — it cannot follow a cross-page filing pointer, delegate 10-digit division to exact arithmetic, or pause mid-turn for human sign-off. Wrapping inference inside a **LangGraph state machine** turns that one-way pass into a bounded workflow, while **Model Context Protocol (MCP)** inserts a typed JSON-RPC 2.0 boundary so the untrusted model never holds SQL credentials or sees raw tables. *(Our MCP server is stateless per request, while pinning MCP 2025-03-26's `initialize` handshake for compatibility with current official MCP clients; the newer 2026-07-28 spec drops that handshake.)*
 
 This episode focuses exclusively on **Taiwan Financial Disclosure Review** using three strictly read-only MCP tools over six audited Taiwan Financial Supervisory Commission (FSC) annual-report rows (Cathay Financial Holdings 2882 and TSMC 2330):
 
 1. **Cross-page filing recovery (`lookup_filing_page`):** Follow printed-vs-PDF page offsets through a bounded 2-hop lookup and stop cleanly when a page is absent.
 2. **Exact financial ratio math (`calc_financial_ratio`):** Delegate gross-profit and gross-margin division to Python `Decimal` over MCP so a 3B model never drifts on multi-digit ratios.
-3. **Durable unit-scale and metric review (`verify_unit_and_hitl`):** Compare every figure, metric label, ROC fiscal year, and currency unit (新台幣仟元 vs. 元) in a draft against PostgreSQL, pausing via HTTP 202 for crash-safe CFO sign-off on any mismatch.
+3. **Durable unit-scale and metric review (`verify_unit_and_hitl`):** Compare numeric figures, audited metric labels, ROC year (114), and NT$/仟元 units against PostgreSQL — failing closed to HTTP 202 CFO review on mismatches or unrecognized years, labels, and units.
 
 Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-digit FSC ticker validation) plus an out-of-scope 2028 forecast test, our 7-case suite exercises the full agentic control plane. Honest scope boundary: six filing rows and seven scenarios form a **dev-set plumbing and governance harness**, not a model-accuracy benchmark — model accuracy lives in Part 03, Milvus RAG in Parts 04–06, and Taiwan Personal Data Protection Act (PDPA) Article 6 filtering in Part 07.
 
@@ -68,12 +68,20 @@ Three clean latency tiers emerge: grounded two-pass queries (A5-01, A5-02) take 
 
 ### Hardening Beyond Happy Paths: 10 Adversarial, Concurrency, & Privilege Checks
 
-Happy-path suites prove basic wiring — production agents fail on swapped metrics, database privilege gaps, concurrent approvals, and mid-approval crashes. Our harness runs ten adversarial checks (EDGE-01 through EDGE-10) directly against the cluster:
+Happy-path suites prove basic wiring — production agents fail on swapped metrics, database privilege gaps, concurrent approvals, and mid-approval crashes. The table below summarizes the ten adversarial checks (EDGE-01 through EDGE-10) exercised directly against our cluster:
 
-- **Metric, year, & multi-figure grounding (EDGE-01, EDGE-02, EDGE-08):** Valid full-NT$ (3,784,388,760,000元) passes HTTP 200 without false positives, while a wrong amount wearing 仟元, TSMC's cost presented as revenue, a wrong fiscal year (113年), or a second fabricated figure all trigger HTTP 202. In synthesis (`07-agentops-langgraph-app.yaml`), Rail #4 checks both gross profit and margin % and blocks any invented 4+-digit or unit-bearing number absent from tool JSON or the query (HTTP 422).
-- **Hard-failing MCP & root ERROR traces (EDGE-03):** Passing `revenue_ntd_k = 0` returns MCP `isError: true`, which `call_mcp()` propagates as HTTP 502 while marking the root MLflow trace `SpanStatusCode.ERROR` — ensuring MLflow's failed-trace filter surfaces both HTTP 502 and HTTP 422 failures.
-- **Strict `/approve`, 4-way races, paused overwrites, & multi-pause threads (EDGE-04, EDGE-05, EDGE-07, EDGE-09, EDGE-10):** Missing decision or reviewer fields return HTTP 400; approving an idle thread returns HTTP 409; sending a new `/query` onto an already-paused thread is rejected HTTP 409; four simultaneous `/approve` calls resolve to [200, 409, 409, 409] with 1 audit row via a PostgreSQL session advisory lock plus `UNIQUE (thread_id, checkpoint_id)`; and a second pause later in the same thread succeeds cleanly (200 → 202 → 200, 2 audit rows).
-- **Append-only audit table for the app role (EDGE-06):** Early versions let `agentops_rw` own the database — so DELETE and UPDATE failed, yet DROP TABLE succeeded. Making postgres own both `agentops_state` and schema `public`, isolating LangGraph's tables into schema `lg_state`, and granting `agentops_rw` only INSERT and SELECT on `public.hitl_audit_log` verified DELETE, UPDATE, and DROP TABLE all DENIED. *(We call this "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter.)*
+| Adversarial Check | Expected Behavior | Cluster Result |
+| :--- | :--- | :--- |
+| **EDGE-01 / 02: Unit magnitude**<br>Full-NT$ valid vs. bogus 仟元 | Pass valid full-NT$ (HTTP 200); pause wrong amount wearing 仟元 (HTTP 202) | **PASS** (200 / 202) |
+| **EDGE-03: MCP tool error**<br>`revenue_ntd_k = 0` (`isError`) | Propagate as HTTP 502 and mark root MLflow trace `SpanStatusCode.ERROR` | **PASS** (502 + ERROR) |
+| **EDGE-04 / 07: Strict `/approve`**<br>Missing fields; idle thread | Reject missing decision/reviewer (HTTP 400); reject non-paused thread (HTTP 409) | **PASS** (400 / 409) |
+| **EDGE-05 / 09 / 10: Race & multi-pause**<br>4-way race; overwrite; 2nd pause | Same-thread race `[200, 409×3]` (1 row); overwrite HTTP 409; 2nd pause via `(thread_id, checkpoint_id)` | **PASS** (`audit_rows=1 / 409 / 2`) |
+| **EDGE-06: Append-only app role**<br>SQL DELETE, UPDATE, DROP | Deny all three for `agentops_rw` via postgres-owned DB/`public` + `lg_state` schema | **PASS** (all DENIED) |
+| **EDGE-08: Metric, year, & multi-figure**<br>COGS-as-rev, wrong year, unmapped label/unit | Pause HTTP 202 on swaps, unrecognized years/labels/units, or bad 2nd figure; Rail #4 blocks invented prose (HTTP 422) | **PASS** (all 202 / 422) |
+
+*(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. In production, rendering financial figures from a deterministic template also eliminates free-text phrasing traps like negation words or Chinese numerals.)*
+
+> **What Our Own 100% Scorecard Missed:** Two real defects passed our initial 100%-green suite before stress testing caught them: (1) granting `agentops_rw` DB ownership blocked `DELETE`/`UPDATE` yet allowed `DROP TABLE`, and (2) running `pg_try_advisory_lock` on `PostgresSaver`'s 4-connection `PG_POOL` passed 4 concurrent approvals on one thread (`EDGE-05`) yet starved on 4 distinct threads until isolated onto `LOCK_POOL`.
 
 Figure 2 prints the scorecard from our exported JSON, and Figure 3 shows two consecutive runs inside RHOAI 3.5.6's embedded MLflow 3.14 UI.
 
@@ -81,11 +89,11 @@ Figure 2 prints the scorecard from our exported JSON, and Figure 3 shows two con
 
 _Figure 2: Scorecard from `lab_a5_results.json` — verifying 2/7 to 7/7 financial verification, 10/10 adversarial checks, and all three fault drills passing._
 
-Filtering MLflow's Evaluation runs tab by `metrics.total = 7` preserves back-to-back runs in the audit ledger — confirming repeatability across two consecutive runs (3,202.8 ms vs. 3,208.5 ms on v2; 3,857.2 ms vs. 3,866.3 ms on v1; both 100% vs. 28.6%, Figure 3).
+Filtering MLflow's Evaluation runs tab by `metrics.total = 7` preserves both runs in the audit ledger — showing a second run reproduced the exact same scores (3,202.8 ms vs. 3,208.5 ms on v2; 3,857.2 ms vs. 3,866.3 ms on v1; both 100% vs. 28.6%, Figure 3).
 
 ![RHOAI 3.5.6 MLflow 3.14 Evaluation runs filtered by metrics.total equals 7 showing two consecutive repeatable runs of v2-langgraph-mcp at 100 percent and v1-direct-3b at 28.6 percent](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/03-a5-mlflow-eval-diff.png?v=4)
 
-_Figure 3: RHOAI 3.5.6 MLflow 3.14 Evaluation runs filtered by `metrics.total = 7` — proving back-to-back repeatability (3,202.8 ms vs. 3,208.5 ms, 100% vs. 28.6%)._
+_Figure 3: RHOAI 3.5.6 MLflow 3.14 Evaluation runs filtered by `metrics.total = 7` — showing a second run reproduced the exact same scores (3,202.8 ms vs. 3,208.5 ms, 100% vs. 28.6%)._
 
 > **Key Takeaway:** Passing happy-path tool tests proves only baseline wiring — metric-swap checks, DROP TABLE denial, root ERROR traces, and `(thread_id, checkpoint_id)` race locks close real enterprise audit gaps.
 
@@ -139,18 +147,20 @@ def route_after_tool(state: AgentState) -> str:
 
 ### Pattern 2 — Crash-Safe Approvals Across Pod Kills & Mid-Approve Faults (A5-03)
 
-Long-running human approvals must survive two distinct crash windows: (1) a pod kill while waiting for CFO review, and (2) a crash *between* writing the audit decision and resuming the graph. Isolating `interrupt()` in a side-effect-free leaf node handles window #1; serializing `/approve` with a PostgreSQL session advisory lock (`pg_try_advisory_lock`) plus idempotent `(thread_id, checkpoint_id)` recovery handles window #2 so retries resume cleanly instead of stranding at HTTP 409:
+Long-running human approvals must survive two crash windows: a pod kill while awaiting CFO review, and a crash *between* writing the audit row and resuming the graph. Isolating `interrupt()` in a leaf node handles window #1; serializing `/approve` with a PostgreSQL advisory lock on a **dedicated `LOCK_POOL`** (isolated from `PG_POOL` so distinct-thread approvals never starve `PostgresSaver`) plus `(thread_id, checkpoint_id)` recovery handles window #2 — replaying matching retries and rejecting conflicting retries with HTTP 409:
 
 ```python
-# Key seam from 07-agentops-langgraph-app.yaml (advisory lock + crash-during-approve recovery)
-lcur.execute("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (f"hitl:{thread_id}",))
-if not bool((lcur.fetchone() or {}).get("ok")):
-    return self._send_json(409, {"error": "approval already in flight (concurrent lock)"})
-newly_inserted, eff_reviewer, eff_decision = claim_or_get_hitl_audit(
-    lock_conn, thread_id, ckpt_id, reviewer, decision, paused_uid_claim, POD_UID
-)
-# If newly_inserted is False (prior crash after INSERT), replay the committed decision cleanly:
-out = GRAPH.invoke(Command(resume={"reviewer": eff_reviewer, "decision": eff_decision}), config=cfg)
+# Key seam from 07-agentops-langgraph-app.yaml (dedicated LOCK_POOL + crash-safe retry)
+with LOCK_POOL.connection() as lock_conn:
+    lcur.execute("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (f"hitl:{thread_id}",))
+    if not bool((lcur.fetchone() or {}).get("ok")):
+        return self._send_json(409, {"error": "approval already in flight (concurrent lock)"})
+    newly_inserted, eff_reviewer, eff_decision = claim_or_get_hitl_audit(
+        lock_conn, thread_id, ckpt_id, reviewer, decision, paused_uid_claim, POD_UID
+    )
+    if (not newly_inserted) and (eff_decision != decision):
+        return self._send_json(409, {"error": "already decided with conflicting decision"})
+    out = GRAPH.invoke(Command(resume={"reviewer": eff_reviewer, "decision": eff_decision}), config=cfg)
 ```
 
 *(Note on Rail #1 scope: our input guard in `07-agentops-langgraph-app.yaml` is a deterministic regex pre-filter catching common English and Traditional Chinese override patterns in 7.4 ms — not a semantic classifier. Production deployments pair it with dedicated NeMo Guardrails from Part 07.)*
@@ -262,7 +272,7 @@ Across eight episodes on one $3,000 workstation with an 8 GB GPU, we took Red Ha
 
 When your team moved AI agents from managed cloud services or notebook demos onto self-hosted Kubernetes, which plumbing seam bit first — lost approvals on pod kills, database ownership gaps, or NetworkPolicy bypasses? Share your war stories below.
 
-**Series Navigation:** **[<- Previous: Post #07 — Sovereign NeMo Guardrails & Taiwan PDPA](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)** · *Part 08 (Track A Finale — You are here)* · **[Explore Next Track: AWS ROSA HCP in Production ->](https://dev.to/michlin0825/designing-your-rosa-hcp-baseline-on-aws-2-worker-floor-12m-59s-build-and-2-layer-tco-5772)**
+**Series Navigation:** **[<- Previous: Post #07 — Sovereign NeMo Guardrails & Taiwan PDPA](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)** · *Part 08 (Track A Finale — You are here)* · **[Explore Next Track: AWS ROSA HCP in Production ->](https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Sovereign AgentOps on OpenShift AI 3.5: MLflow 3.14 Tracing, PostgresSaver HITL, & Read-Only MCP](https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/)

@@ -114,8 +114,8 @@ TRACK_HUBS = [
     ("tracks/track-h.md", "track-h/index.md"),
 ]
 
-DEVTO_TO_SIBLING = {
-    devto_url: Path(dst_rel).name
+DEVTO_TO_DST = {
+    devto_url: dst_rel
     for _, dst_rel, devto_url, _, _ in POSTS
     if devto_url
 }
@@ -137,9 +137,12 @@ def convert_devto_post(src: Path, dst: Path, devto_url: str) -> None:
         r"../assets/\1",
         text,
     )
-    # Keep cross-post links & Prev/Next navigation inside the full Retina Pages site
-    for url, sibling_md in DEVTO_TO_SIBLING.items():
-        text = text.replace(f"({url})", f"({sibling_md})")
+    # Keep cross-post links & Prev/Next navigation inside the full Retina Pages site (same-track & cross-track)
+    src_dir = dst.parent.relative_to(DOCS).as_posix()
+    for url, tgt_rel in DEVTO_TO_DST.items():
+        tgt_parts = tgt_rel.split("/")
+        rel_link = tgt_parts[-1] if tgt_parts[0] == src_dir else f"../{tgt_rel}"
+        text = text.replace(f"({url})", f"({rel_link})")
     if devto_url:
         banner = (
             f"> *Full Retina Edition — click any diagram or terminal proof to zoom · "

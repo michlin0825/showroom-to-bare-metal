@@ -91,13 +91,16 @@ data:
     ]
 
     _CLAIM_AMT_RE = re.compile(r"((?:\d{1,3},){2,}\d{3}|\d{7,})\s*(仟元|千元|元)")
-    _YEAR_RE = re.compile(r"(?:民國\s*)?(1\d{2})\s*年")
+    _ROC_YEAR_RE = re.compile(r"(?:民國\s*)?(\d{2,3})\s*年")
+    _GREG_YEAR_RE = re.compile(r"(?:FY\s*|西元\s*)?((?:19|20)\d{2})(?:\s*年|\b)", re.I)
+    _UNMAPPED_UNIT_RE = re.compile(r"(?:\d[\d,\.]*)\s*(?:億元|萬元|百萬元|十億元|億|萬|美元|USD)", re.I)
     _METRIC_RULES = [
         ("cost", ("營業成本", "銷貨成本", "成本")),
         ("interest", ("利息收入",)),
         ("gross_profit", ("營業毛利", "毛利")),
         ("revenue", ("營業收入", "營收淨額", "營收", "收入淨額")),
     ]
+    _UNMAPPED_METRIC_KWS = ("營業額", "稅後淨利", "稅前淨利", "淨利", "營業利益", "營業費用", "每股盈餘", "EPS", "稅後純益")
 
     def _extract_auth_by_metric(rows):
         by_metric = {"revenue": set(), "cost": set(), "interest": set(), "gross_profit": set(), "all": set()}
@@ -138,6 +141,9 @@ data:
                 if p > best_pos:
                     best_pos = p
                     best_metric = metric
+        for bad_kw in _UNMAPPED_METRIC_KWS:
+            if prefix.rfind(bad_kw) > best_pos:
+                return None
         return best_metric
 
     def call_tool(name, args, chaos_sleep_sec=0.0):
@@ -209,10 +215,12 @@ data:
             expected_unit = rows[0]["unit"]
             auth_map = _extract_auth_by_metric(rows)
 
-            # 1. Fiscal-year check: audited filings table holds ROC 114 (FY2025) rows only
-            years = {int(y) for y in _YEAR_RE.findall(text)}
-            wrong_years = sorted(y for y in years if y != 114)
-            if wrong_years:
+            # 1. Fail-closed fiscal-year check: audited filings table covers ROC 114 (FY2025) only
+            roc_years = {int(y) for y in _ROC_YEAR_RE.findall(text)}
+            greg_years = {int(y) for y in _GREG_YEAR_RE.findall(text)}
+            wrong_roc = sorted(y for y in roc_years if y != 114)
+            wrong_greg = sorted(y for y in greg_years if y != 2025)
+            if wrong_roc or wrong_greg:
                 return {
                     "found": True,
                     "company_code": code,
@@ -222,10 +230,25 @@ data:
                     "severity": "HIGH",
                     "expected_unit": expected_unit,
                     "reason": (
-                        f"Fiscal-year mismatch for issuer {code}: claim cites ROC year(s) {wrong_years}, "
-                        "whereas audited filings in PostgreSQL cover ROC 114 (2025) only."
+                        f"Fiscal-year mismatch for issuer {code}: claim cites year(s) "
+                        f"ROC={wrong_roc} / Gregorian={wrong_greg}, whereas audited filings cover ROC 114 (2025) only."
                     ),
                     "suggested_correction": f"Verify fiscal year against audited {company_name} ROC 114 filing before release.",
+                    "_db_backend": "postgresql-16-mcp_ro",
+                }, False
+
+            # 1b. Fail-closed unit check: scaled or foreign units (億元, 萬元, USD) pause for human review
+            if _UNMAPPED_UNIT_RE.search(text):
+                return {
+                    "found": True,
+                    "company_code": code,
+                    "company_name": company_name,
+                    "hitl_required": True,
+                    "mismatch_kind": "UNMAPPED_UNIT",
+                    "severity": "HIGH",
+                    "expected_unit": expected_unit,
+                    "reason": f"Unmapped or scaled currency unit detected in claim for issuer {code} — human review required.",
+                    "suggested_correction": f"Express claim in exact {expected_unit} or full NT$ for automated verification.",
                     "_db_backend": "postgresql-16-mcp_ro",
                 }, False
 
@@ -244,7 +267,7 @@ data:
                     "_db_backend": "postgresql-16-mcp_ro",
                 }, False
 
-            # 2. Validate EVERY figure against its named metric (revenue vs cost vs profit) and unit scale
+            # 2. Validate EVERY figure against an explicitly recognized audited metric label and unit scale
             unit_drops = []
             for m in matches:
                 raw_num, claim_unit = m.group(1), m.group(2)
@@ -252,7 +275,23 @@ data:
                 is_k_unit = claim_unit in ("仟元", "千元")
                 prefix = text[max(0, m.start() - 28):m.start()]
                 metric = _detect_metric_label(prefix)
-                allowed_vals = auth_map.get(metric) if (metric and auth_map.get(metric)) else auth_map["all"]
+                if not metric or not auth_map.get(metric):
+                    return {
+                        "found": True,
+                        "company_code": code,
+                        "company_name": company_name,
+                        "hitl_required": True,
+                        "mismatch_kind": "UNRECOGNIZED_METRIC_LABEL",
+                        "severity": "HIGH",
+                        "expected_unit": expected_unit,
+                        "reason": (
+                            f"Unrecognized or missing audited metric label before '{raw_num} {claim_unit}' "
+                            f"for issuer {code} — failing closed to human review."
+                        ),
+                        "suggested_correction": f"Prefix each figure with an audited metric label (e.g., 營業收入淨額, 營業成本) before release.",
+                        "_db_backend": "postgresql-16-mcp_ro",
+                    }, False
+                allowed_vals = auth_map[metric]
 
                 if (not is_k_unit) and (claim_num in allowed_vals):
                     unit_drops.append((m, raw_num))

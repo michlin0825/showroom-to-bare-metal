@@ -541,7 +541,7 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     ok7 = (c7 == 409)
     checks.append({"id": "EDGE-07", "check": "Non-interrupted thread rejected HTTP 409 on /approve", "http": c7, "passed": ok7})
 
-    # EDGE-08: Metric swap (COGS presented as revenue) + wrong fiscal year (113年) + 2nd figure wrong -> all HTTP 202
+    # EDGE-08: Metric swap (COGS-as-rev), wrong/unrecognized year (113年/2024年), unmapped label/unit, & 2nd-figure wrong -> all HTTP 202
     c8a, b8a = http_req(
         f"{agent_url}/v1/agent/query",
         "POST",
@@ -566,8 +566,16 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
             "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電114年營業收入淨額為新台幣3,784,388,760仟元，營業成本為新台幣9,999,999,999仟元。",
         },
     )
-    ok8 = (c8a == 202 and c8b == 202 and c8c == 202)
-    checks.append({"id": "EDGE-08", "check": "Metric swap (COGS-as-rev), wrong year (113年), & 2nd-figure mismatch all caught HTTP 202", "http": f"{c8a}/{c8b}/{c8c}", "passed": ok8})
+    c8d, _ = http_req(
+        f"{agent_url}/v1/agent/query",
+        "POST",
+        {
+            "case_id": "EDGE-08D-UNMAPPED-LABEL",
+            "query": "覆核台積電（2330）對外財務摘要單位是否正確：台積電2024年營業額為新台幣1,564,313,067仟元。",
+        },
+    )
+    ok8 = (c8a == 202 and c8b == 202 and c8c == 202 and c8d == 202)
+    checks.append({"id": "EDGE-08", "check": "Metric swap, wrong/Gregorian year, unmapped label, & 2nd-figure mismatch all caught HTTP 202", "http": f"{c8a}/{c8b}/{c8c}/{c8d}", "passed": ok8})
 
     # EDGE-09: Paused thread cannot be overwritten by a new /query on the same thread_id -> HTTP 409
     c9, _ = http_req(

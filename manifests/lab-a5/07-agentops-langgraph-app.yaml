@@ -353,8 +353,16 @@ data:
             span.set_outputs(parsed)
             return parsed
 
-    # --- PostgreSQL 16 ConnectionPool & PostgresSaver (with cold-boot retry) ---
+    # --- PostgreSQL 16 ConnectionPool (checkpoints) + Dedicated LOCK_POOL (advisory locks) ---
+    # Keeping advisory locks on a separate pool prevents pool-starvation deadlocks when >=4 distinct
+    # threads call /approve concurrently while PostgresSaver needs a connection from PG_POOL.
     PG_POOL = ConnectionPool(
+        conninfo=CHECKPOINT_DB_URL,
+        min_size=1,
+        max_size=4,
+        kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
+    )
+    LOCK_POOL = ConnectionPool(
         conninfo=CHECKPOINT_DB_URL,
         min_size=1,
         max_size=4,
@@ -983,7 +991,7 @@ data:
                         self._send_json(400, {"error": "decision must be 'APPROVE_CORRECTION' or 'REJECT_DRAFT'"})
                         return
                     cfg = {"configurable": {"thread_id": thread_id}}
-                    with PG_POOL.connection() as lock_conn:
+                    with LOCK_POOL.connection() as lock_conn:
                         with lock_conn.cursor() as lcur:
                             lcur.execute("SELECT pg_try_advisory_lock(hashtext(%s)) AS ok", (f"hitl:{thread_id}",))
                             got_lock = bool((lcur.fetchone() or {}).get("ok"))
@@ -1000,6 +1008,13 @@ data:
                             newly_inserted, eff_reviewer, eff_decision = claim_or_get_hitl_audit(
                                 lock_conn, thread_id, ckpt_id, reviewer, decision, paused_uid_claim, POD_UID
                             )
+                            if (not newly_inserted) and (eff_decision != decision):
+                                self._send_json(409, {
+                                    "error": f"thread_id={thread_id!r} already decided with conflicting decision",
+                                    "recorded_reviewer": eff_reviewer,
+                                    "recorded_decision": eff_decision,
+                                })
+                                return
                             t0 = time.perf_counter()
                             with safe_span(f"agent_hitl_resume:{thread_id}", SpanType.AGENT) as root:
                                 root.set_inputs({
