@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 A green health check and working token limits prove an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
 
-In this walkthrough, we ran full readiness checks through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and four broke: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model still missed **37%** of Taiwan law questions, and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
+In this walkthrough, we ran five readiness checks through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and four broke: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model still missed **37%** of Taiwan law questions, and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
 
 *(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -17,13 +17,13 @@ In this walkthrough, we ran full readiness checks through our Red Hat OpenShift 
 
 ## 1. Five Readiness Checks & Headline Results
 
-Every server ships different silicon, CPU ratios, and gateway quotas, yet the readiness sign-off discipline stays identical at every scale. We tested five end-to-end checks straight through `https://maas.apps.ai.lab.local/v1` — the external endpoint built in [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i):
+Every server ships different silicon, CPU ratios, and gateway quotas, yet readiness sign-off stays identical at every scale. Figure 1 maps the six-stage pipeline behind `https://maas.apps.ai.lab.local/v1` ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)) — from EvalHub and Two-CA trust to MLflow and sustained load:
 
 ![EvalHub v1, Two-CA OpenShift TLS Trust, 411-question TMMLU+ Quality Gate, MLflow 3.14, and Steady-State vs Burst Concurrency on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=5)
 
 *Figure 1: End-to-end EvalHub v1, MLflow 3.14.0, and governed MaaS readiness architecture on OpenShift AI 3.5.7, highlighting the OpenShift Two-CA TLS trust seam.*
 
-Here is the high-level scorecard from our live checkpoints before we unpack each failure mode and fix:
+Running five live readiness checks across that pipeline broke four and held one:
 
 | Check | What Happened | Why It Matters |
 | :--- | :--- | :--- |
