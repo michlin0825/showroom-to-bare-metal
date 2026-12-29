@@ -1,7 +1,7 @@
 ---
-title: "Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 4 × 411 Taiwan Law, & Uncached Concurrency"
+title: "Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 411-Question Taiwan Law, & Uncached Concurrency"
 published: true
-description: "Live OpenShift AI 3.5.7 EvalHub Two-CA TLS fix, silent test-null catalog bug, 4 × 411 Taiwan TMMLU+ (FP16 vs INT8 vs 120B thinking), Gold 20K quota wall at 30.15s, C=12 uncached knee, and 15-min thermal soak."
+description: "Live OpenShift AI 3.5.7 EvalHub Two-CA TLS fix, silent test-null catalog bug, 411-question Taiwan TMMLU+ (FP16 vs INT8 vs 120B thinking), Gold 20K quota wall at 30.15s, C=12 uncached knee, and 15-min thermal soak."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=3
@@ -297,5 +297,5 @@ When your team runs pre-launch AI readiness gates, which boundary surprised you 
 **Series Navigation:** **[<- Previous: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Sovereign zh-TW RAG Platform ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 4 × 411 Taiwan Law, & Uncached Concurrency](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
+- **Full Retina Edition (GitHub Pages):** [Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 411-Question Taiwan Law, & Uncached Concurrency](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
 - **Reproducible Code & Manifests:** All YAML manifests (00–07b), EvalHub JSON jobs (08–12), Python harnesses, and raw JSON telemetry (`lab_a2_evalhub_gate.json`, `lab_a2_tmmluplus_411.json`, `lab_a2_concurrency_v2.json`, `lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`) live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
