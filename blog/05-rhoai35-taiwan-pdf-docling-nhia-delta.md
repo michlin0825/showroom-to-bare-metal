@@ -75,7 +75,7 @@ Header-preserving chunk splits are built and verified in `10-compile-kfp-pipelin
 
 ---
 
-## 3. Stopping Adjacent-Drug Bleed With Trailing-Dot Clause Regex
+## 3. Keeping Neighboring Drugs From Mixing on the Same Page
 
 Even on clean prose pages with zero tables, oncology manuals create a hazard rarely seen in financial filings: **multiple high-cost drugs share one page with distinct, indication-scoped limits**. Page 1 of `nhia-sec9-1151123.pdf` packs three Aromatase Inhibitors into 28 lines:
 
@@ -106,7 +106,7 @@ Isolating drugs inside one static baseline solves single-document chunking, but 
 
 ---
 
-## 4. Two-Column Amendments, Full-Corpus Retirement, & Simulated Cutover
+## 4. Handling Two-Column Amendments and Retiring Outdated Rules
 
 On December 11, 2026, NHIA published bulletin 健保審字第1150058724號 revising **Clause 9.67 Ponatinib (Iclusig)** effective **116/01/01 (January 1, 2027)** to cover newly diagnosed **Ph+ ALL** *(Philadelphia chromosome-positive acute lymphoblastic leukemia)* adults **in combination with chemotherapy** (併用化療). A companion price schedule reduced the 15 mg tablet (BC27269100) from NT$1,674 to NT$1,215.
 
@@ -122,7 +122,7 @@ Figure 2 shows the real 250-DPI two-column amendment and companion price table p
 
 _Figure 2: Real 250-DPI crops of the NHIA 9.67 amendment and price bulletin — dynamic 原給付規定 header cutting drops repealed rules while per-row parsing locks 116/01/01 on BC27269100._
 
-### Closing Three Missed Retirement Paths Across Real Updates
+### Retiring Old Rules Across Full Chapters, Price Lists, and Tables
 
 Our first version of Stage 3 only populated `supersede_clauses` on two-column amendment PDFs. A closer audit of real regulatory operations exposed three common update paths where old rules stayed active alongside newer ones:
 
@@ -132,7 +132,7 @@ Our first version of Stage 3 only populated `supersede_clauses` on two-column am
 
 In `10-compile-kfp-pipeline.py`, we closed all three gaps. Full-chapter baselines now record every parsed `clause_id` in `supersede_clauses`, price sheets record each NHI drug code (BC27269100) and evaluate per-drug `effective_date_int`, and NHIA tables inherit the active `cur_clause` on their page (`page_clause.get(orig_pg, "GENERAL")`) so updating a clause retires both its prose and its tables. All three paths now pass in `15-test-ingestion-lifecycle.py` (SUPERSEDE-FULL, SUPERSEDE-PRICE, and SUPERSEDE-TABLE, bringing the suite to **27/27 passing tests**).
 
-### Simulated Temporal Cutover, Taipei Clock, & Write-Order Honesty
+### Staging Future Rules, Local Timezones, and Milvus Write Order
 
 Stage 3 compares each chunk's `effective_date_int` (INT64, e.g., 1160101) against `as_of_roc_int`, defaulting to **Asia/Taipei time (UTC+8)** via `datetime.timezone(datetime.timedelta(hours=8))` so runs between 00:00 and 07:59 Taiwan time on cutover morning never lag behind UTC:
 
@@ -169,7 +169,7 @@ _Figure 3: Live Milvus 2.5 temporal lifecycle for Clause 9.67 — future staging
 
 ---
 
-## 5. Scanned Clinical OCR Physics: Controlled 2×2 (DPI × Tool)
+## 5. Scanned Clinical PDFs: Why Higher DPI Did Not Beat Tool Resampling
 
 Hospital pharmacy archives still mix scanned bulletin attachments into born-digital PDFs. Running OCR across every page wastes CPU on digital text, while gating OCR at the document level (`scan_ratio >= 0.5`) skips scanned pages inside mostly digital files. Stage 1 (`download_and_triage`) therefore inspects every page with `pypdf`, flags pages with fewer than 40 extracted characters, runs Tesseract 5 (chi_tra + eng) only on flagged pages, strips inter-CJK spaces with `strip_cjk_ocr_spaces()`, and fails closed if any scanned page produces zero text.
 
@@ -230,11 +230,11 @@ Moving these healthcare parsing patterns from a single-node proving ground into 
 > - Human-in-the-Loop or Vision Fallback for Scanned Numbers: Chunks tagged `chunk_kind == "ocr_text"` surface direct PDF page links in the UI and route numeric dosing or pricing questions through pharmacist review or a sovereign vision-language model.
 > - Multi-Chapter Clause Generalization: Expanding beyond Chapter 9 generalizes `CLAUSE_RE` across all NHIA chapters (`^\d+\.\d+(?:\.\d+)*\.`) backed by an automated regression suite covering every chapter's formatting quirks.
 
-With healthcare table ceilings, clause boundaries, full-corpus retirement, and controlled OCR physics verified, **[Part 06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** shifts cleanly to **Financial Services (Cathay Financial Holding 2882)**. There we run a 6-stage Milvus retrieval comparison, a 2×2 model-scale vs. retrieval matrix (3B vs. 120B), and live 8 GB GPU prefix-caching physics.
+With healthcare table ceilings, clause boundaries, full-corpus retirement, and controlled OCR physics verified, **[Part 06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** shifts cleanly to **Financial Services (Cathay Financial Holding 2882)**. There we run a 7-stage Milvus retrieval comparison, a pre-committed 60-question stratified 3B vs. 120B matrix, and live 8 GB GPU prefix-caching physics.
 
 Have you ever hand-audited your RAG parser's output on a dense 10-column regulatory or clinical table — and what silent cell merge or column shift surprised you most? Share your war stories in the comments.
 
-**Series Navigation:** **[<- Previous: Post #04 — Six Silent Bugs That Corrupt Your RAG Index](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** · *Part 05 (You are here)* · **[Next: Post #06 — Retrieval Precision & 8 GB GPU Physics ->](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**
+**Series Navigation:** **[<- Previous: Post #04 — Six Silent Bugs That Corrupt Your RAG Index](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** · *Part 05 (You are here)* · **[Next: Post #06 — Why Good Retrieval Isn't Enough: 3B vs. 120B RAG on OpenShift AI ->](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/)

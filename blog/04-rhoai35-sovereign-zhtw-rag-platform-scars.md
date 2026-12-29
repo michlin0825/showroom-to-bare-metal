@@ -15,7 +15,7 @@ On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.6 node, we hardened an
 
 ---
 
-## 1. Why Sovereign RAG Splits Into Two Planes & What Broke First
+## 1. Splitting RAG Into Ingestion and Query Planes
 
 Batch document ingestion and live user Q&A have opposite resource profiles. Seasonal corporate filing waves and monthly regulatory bulletins drop dense PDFs into object storage at once, driving heavy CPU parsing, OCR, and vector embedding. Meanwhile, live analysts and clinicians expect predictable latency from the serving GPU.
 
@@ -46,7 +46,7 @@ _Figure 1: Event-driven ingestion architecture on RHOAI 3.5.6 — splitting land
 
 ---
 
-## 2. Six Silent Data-Integrity Bugs (And Crash-Safe Write Ordering)
+## 2. Six Silent Bugs That Corrupt Your Index
 
 Happy-path uploads on clean PDFs hide the most dangerous RAG bugs because every Kubernetes pod still exits zero. Auditing `07-kfp-s3-webhook.yaml` and `10-compile-kfp-pipeline.py` under adversarial inputs exposed six silent data-integrity defects:
 
@@ -59,7 +59,7 @@ Happy-path uploads on clean PDFs hide the most dangerous RAG bugs because every 
 | **5. Webhook drops behind HTTP 200** | Exceptions or missing KFP pipelines returned `recorded_no_pipeline` with HTTP 200, so MinIO never retried | Missing pipeline, 0 versions, DSPA errors, and bad JSON all raise exceptions returning HTTP 500 so MinIO retries cleanly |
 | **6. Delete-before-insert & retry breaks** | Re-ingest deleted old `doc_hash` before inserting; retire deleted active rows before archiving; repeat amendments failed closed | Insert-before-delete in both windows + idempotent repeat-amendment handling when older superseded rows already exist |
 
-### Why Bug #6 Needed Two Insert-Before-Delete Fixes (And What Milvus Still Cannot Guarantee)
+### Updating Milvus Without Deleting Live Rules First
 
 Moving embedding ahead of deletion was only half the fix. Adversarial crash injection uncovered three subtler write-path traps inside `embed_milvus_delta_upsert`:
 
@@ -92,7 +92,7 @@ All 22/22 tests in our committed standalone harness (`manifests/lab-a3/15-test-i
 
 Unlike those six silent bugs, four infrastructure failures broke loudly on first contact — making them fast to spot and deterministic to fix.
 
-### Loud Failure #1: MariaDB latin1 Rejects zh-TW Pipeline Code (Error 1366)
+### Loud Failure #1: MariaDB latin1 Rejects Chinese Pipeline Code (Error 1366)
 
 - Symptom: The first upload failed inside `ds-pipeline-api-server`:
 
@@ -108,7 +108,7 @@ for column `mlpipeline`.`run_details`.`PipelineRuntimeManifest` at row 1
 
 _Figure 2: Direct schema check — `mariadb-dspa` enforces latin1 on `PipelineRuntimeManifest`, while Milvus 2.5.27 runs its native `icu` tokenizer over UTF-8 Traditional Chinese chunks._
 
-### Loud Failure #2: Granite 278M CPU bfloat16 Stall (6.63× Isolated Speedup)
+### Loud Failure #2: Why Granite 278M Ran 6.6× Slower on CPU (bfloat16)
 
 - Symptom: Early 92-page embedding jobs stalled past 20 minutes on CPU while `sentence-transformers` warned that the model loaded in bfloat16.
 - Cause: Hugging Face's `ibm-granite/granite-embedding-278m-multilingual` defaults to bfloat16. Because our MS-01's Intel i9-13900HK lacks AVX-512 BF16 instructions, PyTorch most likely fell back to scalar bfloat16 emulation (we measured wall-clock time rather than hardware performance counters). Docling also pads Markdown tables with wide alignment spaces, which our 4-line `compact_md()` helper collapses before chunking.
@@ -137,11 +137,11 @@ oc patch configs.imageregistry.operator.openshift.io/cluster --type=merge \
 
 ---
 
-## 4. Supply Chain, Dual-SA RBAC, & Webhook Isolation
+## 4. Hardening the Worker Image, Permissions, and Webhook
 
 Our early prototype cut corners that fail enterprise security reviews: EOL `fedora:40` (End-of-Life May 2025), AGPL-3.0 `pymupdf`, public MinIO/vLLM Routes, `ClusterRole/edit`, and an unguarded webhook.
 
-### Multi-Stage CentOS Stream 9 -> Red Hat UBI 9.7 Worker (Zero AGPL)
+### Building a Clean Red Hat UBI 9.7 Worker Without AGPL
 
 Unsubscribed UBI 9 (`ubi9/python-312:9.7`) omits EPEL 9 packages like `tesseract-langpack-chi_tra`. Rather than staying on Fedora, `08-rag-worker-build.yaml` runs a **two-stage OpenShift BuildConfig**. Stage 1 (`quay.io/centos/centos:stream9`) enables CRB and EPEL 9 to install RHEL-9-ABI Tesseract 5, then copies only non-core shared libraries reported by `ldd` so UBI 9's patched glibc stays untouched. Stage 2 copies `/usr/bin/tesseract`, tessdata, and `/opt/tess/lib64` into UBI 9.7, asserts `chi_tra` at build time, installs MIT / BSD / Apache 2.0 PDF packages (Docling 2.x, pypdf, pypdfium2 — zero PyMuPDF), and pre-caches weights for offline runs (`HF_HUB_OFFLINE=1`):
 
@@ -161,7 +161,7 @@ Two supply-chain disclosures belong right beside that build:
 - Transitive OCR dependency: `docling>=2.20.0` pulls `rapidocr` inside the image, while our code locks `TesseractCliOcrOptions(lang=["chi_tra", "eng"])` so RapidOCR never executes at runtime.
 - Layout detector lineage: Per arXiv:2509.11720, IBM Research trained `docling-layout-heron`'s final MIT checkpoint on DocLayNet, while its RT-DETRv2 architecture and ImageNet vision-backbone initialization trace to Baidu/PekingU. Strict procurement teams banning inherited vision-backbone initialization should log an air-gapped Model-BOM waiver or swap to `pdfplumber`/`pypdfium2` + Tesseract.
 
-### S3 Split, Webhook NetworkPolicy, & Honest Dual-SA RBAC Audit
+### Isolating S3 Buckets, Webhook Traffic, and Pipeline Permissions
 
 In `03-minio-s3-and-buckets.yaml`, we split landing (`s3-a3-rag-docs`, `.pdf` webhook enabled) from pipeline artifacts (`pipelines`, no webhook) to prevent infinite trigger loops, and deleted all three public Routes (`minio-console`, `minio-api`, `llama-32-3b-vllm`) so storage and serving stay ClusterIP-only. Upstream MinIO Community Edition is archived; we use it strictly as an internal lab store, while production runs Red Hat OpenShift Data Foundation (ODF / Ceph RGW) or enterprise S3.
 
@@ -179,7 +179,7 @@ _Figure 4: ClusterIP audit — 25m webhook footprint, honest Dual-SA RBAC (`kfp-
 
 ---
 
-## 5. Concurrent Burst Sizing: Why Solo Throughput Misleads
+## 5. Burst Sizing: Why Single-Document Benchmarks Mislead
 
 Naive capacity plans multiply one solo filing's Docling speed linearly across 20 workers. That ignores CPU contention when heavy parser pods share cores and ignores full-DAG overhead (Granite CPU embedding, ephemeral pod startup, and Milvus flushing).
 
@@ -209,7 +209,7 @@ _Figure 6: Single solo vs. 4-filing concurrent burst on 8 vCPUs (2 active worker
 
 ---
 
-## 6. Cloud Reality Check: AWS Taipei (ap-east-2) Bedrock vs. Self-Hosted OpenShift AI
+## 6. AWS Taipei (ap-east-2) Bedrock vs. Self-Hosted OpenShift AI
 
 Teams coming from AWS often ask why database charsets, UBI OCR packaging, or worker concurrency never appear with Amazon Bedrock. Looking closely at **AWS Asia Pacific (Taipei, ap-east-2)** in 2026 clarifies both what managed cloud handles automatically and where data-residency boundaries actually sit.
 
