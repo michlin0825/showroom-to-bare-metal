@@ -1,79 +1,100 @@
 ---
-title: "Testing AI Readiness Gates on an 8 GB Testbed: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Concurrency SLAs"
+title: "Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 4 × 411 Taiwan Law, & Uncached Concurrency"
 published: true
-description: "Live EvalHub v1 and MLflow 3.14 on OpenShift AI 3.5.6: Two-CA TLS fixes, Taiwan TMMLU+ N=10 smoke probe (3B 40% vs 120B 70%), and a C = 1 to 24 MaaS concurrency SLA sweep (372.2 tok/s at C=16; 520.5 tok/s peak)."
+description: "Live OpenShift AI 3.5.7 EvalHub Two-CA TLS fix, silent test-null catalog bug, 4 × 411 Taiwan TMMLU+ (FP16 vs INT8 vs 120B thinking), Gold 20K quota wall at 30.15s, C=12 uncached knee, and 15-min thermal soak."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=2
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=3
 ---
 
-A green health check and working token quotas prove an AI gateway is online, not that its models pass local compliance exams or hold chat latency under concurrent load. Before an Enterprise Architect or AI Risk Committee signs off on production traffic, both accuracy and concurrency need hard, reproducible numbers.
+A green health check and working token limits prove an AI gateway is online, not that its models pass local compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
 
-In this walkthrough, we wired **EvalHub v1** and **MLflow 3.14.0** into our governed **Red Hat OpenShift AI (RHOAI) 3.5.6** gateway on a constrained 8 GB bare-metal testbed. Our illustrative N = 10 Taiwan legal smoke probe surfaced a **30% error rate** even on a 40× larger 120B cloud model, and a single-run C = 1 to 24 sweep held **372.2 tok/s at C = 16** under our 500 ms p95 TTFT SLA (before peaking at **520.5 tok/s** at C = 24 and breaching SLA at 603.5 ms) to illustrate the concurrency SLA knee methodology that scales directly onto enterprise L40S, H100, and H200 fleets.
+In this walkthrough, we stress-tested EvalHub v1, MLflow 3.14.0, and our **Red Hat OpenShift AI (RHOAI) 3.5.7** gateway on an 8 GB ESXi SNO testbed. Fixing OpenShift's Two-CA TLS split got EvalHub through our gateway — then four gates broke: a catalog key mismatch dropped verdicts to null, W8A8-INT8 held accuracy across **411** Taiwan law questions (p = 0.4583) while 120B reasoning burned **922×** more output tokens, our 20,000 tok/min Gold key blacked out at **30.15 s**, and uncached prompts pinned our 500 ms knee at **C = 12** (267.8 tok/s), holding **2,222 / 2,222** requests over a 15-minute 90°C soak.
 
 *(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
 ---
 
-## 1. Two Production Gates: Quality & Concurrency Physics
+## 1. Four Production Checkpoints & Headline Results
 
-Default English demos and single-user speed tests create the exact same blind spot: they measure the happy path while hiding the two failure modes that stall enterprise AI rollouts. Production inference belongs on multi-GPU L40S, H100, H200, or B200 clusters rather than an 8 GB workstation card, yet the readiness sign-off discipline is identical at every scale.
+Every server ships different silicon, CPU ratios, and gateway quotas, yet the readiness sign-off discipline stays identical at every scale. We tested four end-to-end checkpoints straight through `https://maas.apps.ai.lab.local/v1` — the external endpoint built in [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i):
 
-On our constrained 8 GB testbed, we built and verified **two quantitative readiness gates** end-to-end before mapping the sizing math to multi-GPU clusters:
+![EvalHub v1, Two-CA OpenShift TLS Trust, 4 x 411 TMMLU+ Quality Gate, MLflow 3.14, and Uncached Capacity Physics on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=4)
 
-1. **Automated Quality Gate:** Run reproducible accuracy and hallucination benchmarks via EvalHub v1, record every run in embedded MLflow 3.14.0, and test beyond English with a live **Taiwan TMMLU+** *(Taiwan's Traditional Chinese exam benchmark)* Administrative Law showdown pitting our local 3B model against a 40× larger 120B US cloud model.
-2. **Measured Capacity Gate:** Drive a 6-point concurrent streaming sweep (C = 1 through C = 24) straight through the governed Envoy and Kuadrant **Model-as-a-Service (MaaS)** path to pinpoint where **95th-percentile Time-to-First-Token (TTFT p95)** crosses a 500 ms interactive SLA — and translate that roofline method cleanly to 8-GPU and 16+-GPU fleets.
+*Figure 1: End-to-end EvalHub v1, MLflow 3.14.0, and governed MaaS readiness architecture on OpenShift AI 3.5.7, highlighting the OpenShift Two-CA TLS trust seam.*
 
-> **Bare-Metal Testbed at a Glance**
-> - **Hardware & OS:** One ~$3K Minisforum MS-01 running Single-Node OpenShift (SNO) 4.20.43 inside Free ESXi 8 (8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via PCIe passthrough, zero cloud LoadBalancer) — chosen to exercise strict VRAM and capacity discipline rather than serve enterprise production traffic.
-> - **Platform Stack:** RHOAI 3.5.6 (`eus-3.5`) with KServe, Gateway API, Kuadrant (Authorino + Limitador), EvalHub v1, MLflow 3.14.0, and a shared 5 Gi PostgreSQL 16 pod backed by OpenShift LVMS *(Logical Volume Manager Storage)*.
-> - **Governed Endpoint:** Built in [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i), `https://maas.apps.ai.lab.local/v1` fronts both our local vLLM-served **Llama-3.2-3B-Instruct** and a Gold-tier cloud-burst route to an external 120B NVIDIA NIM model.
+Here is the complete scorecard from all four live checkpoints before we unpack each failure mode and fix:
 
-> **Key Takeaway:** Production AI readiness depends on verifying **both** gates through the real governed gateway: automated **Quality** (EvalHub + MLflow + regional domain exams) and measured **Capacity** (TTFT p95 SLA knee + thermal stability).
+| Checkpoint | Target / Setup | Live Measured Result | Engineering Verdict |
+| :--- | :--- | :--- | :--- |
+| **EvalHub Gate** (n=30/20) | `arc_easy` + `leaderboard_mmlu_pro` | 0.633 < 0.65 (pass=False) · mmlu_pro test=None | Blocking gate works; catalog key bug skips test |
+| **Native guidellm** (C=4) | EvalHub `concurrent` job | 27.23 tok/s per-stream · 149.5 ms TTFT (pass=True) | Built-in load provider logs cleanly to MLflow |
+| **Taiwan TMMLU+** (4×411) | FP16 vs INT8 vs 120B Off/On | 30.7% vs 29.4% (p=0.46) vs 63.0% / 58.4% | INT8 passes gate; 120B still leaves 37% gap |
+| **Gold 20K Quota Wall** (5m) | C=16 on real Gold key | First 429 at 30.15 s · 561 OK / 6,390 429 | Prompt+completion quota cuts off before GPU |
+| **Uncached Knee** (n=200) | C=1..24, unique prompts | FP16 safe knee **C=12** (267.8 tok/s, 439–461 ms) | vLLM queue 0.0 ms; 8-vCPU gateway sets ceiling |
+| **15-Min Soak** (C=12) | 904.5 s continuous FP16 | 2,222/2,222 OK · 90°C · 270.6–281.7 tok/s | 24–25% SM drop leaves GDDR6 decode flat |
 
-Before submitting our first evaluation job, we needed a clear picture of how OpenShift AI separates test execution from permanent audit storage.
+Replacing ten-question probes and five-second cached bursts with full splits (N = 411), 200-request uncached sweeps, and multi-minute runs overturned our earlier assumptions on accuracy, concurrency, and quota headroom.
 
----
+> **Testbed & Support Continuity**
+>
+> - Hardware & OS: Minisforum MS-01 on ESXi 8 passing 1× NVIDIA RTX A1000 (8 GB / 50 W) to Single-Node OpenShift (SNO) 4.20.43 (8 vCPU, 52 GB RAM, `platform: none`) — lab-only sizing below Red Hat's 32 CPU / 128 GiB floor.
+> - Platform & Alias: Same Post #02 Model-as-a-Service (MaaS) node (`rhods-operator.3.5.7`, `Manual`, CVE-2026-13717 Selector, PG16 `hostssl` + `verify-full` across `maas` and `evalhub`). Alias `nvidia-llama-33-70b` targets `nvidia/nemotron-3.5-super-vl-120b-a12b` on NVIDIA NIM *(NVIDIA Inference Microservices)*.
 
-## 2. How EvalHub v1 and MLflow 3.14.0 Fit Together
+We also checked each RHOAI 3.5 component's official support tier upfront:
 
-Conceptually, enterprise LLM evaluation splits cleanly into two roles. One service acts as an **exam proctor** that fires standardized test suites against a live model endpoint, while a second acts as an **audit ledger** that permanently records every score, parameter, and model version so risk teams can compare releases over time.
-
-In RHOAI 3.5.6, Red Hat graduated **EvalHub** to GA (`trustyai.opendatahub.io/v1`) and embedded **MLflow 3.14.0** directly inside the OpenShift AI Dashboard:
-
-![EvalHub v1, Two-CA OpenShift TLS Trust, MaaS Gateway, and MLflow 3.14.0 Evaluation Architecture on Bare-Metal RHOAI 3.5.6](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=2)
-
-_Figure 1: End-to-end EvalHub v1 and MLflow 3.14.0 evaluation pipeline on bare-metal OpenShift AI 3.5.6 — tracing the OpenShift Two-CA TLS split (`service-ca.crt` vs. `cm/default-ingress-cert` packed into `Secret/model-auth`) across local 3B and external 120B targets._
-
-**Job Trace (Left to Right):** REST POST (OAuth token + `X-Tenant` + `experiment.name`) -> **EvalHub API** (job state in PostgreSQL `evalhub` DB) -> Ephemeral `Job` pod in `sr-a2-evalhub-maas` (eval adapter + TLS `sidecar` reading `Secret/model-auth`) -> Governed **MaaS Gateway** (`maas.apps.ai.lab.local/v1`) -> Local vLLM or Cloud NIM -> **MLflow 3.14.0** (`/mlflow`) -> Per-project **Experiments** view.
-
-| Component | Plain-English Role | Live RHOAI 3.5.6 Footprint |
+| Component | RHOAI 3.5 Tier | Lab vs. Production |
 | :--- | :--- | :--- |
-| **EvalHub** *(GA v1)* | **The Exam Proctor.** Exposes a multi-tenant REST API (`X-Tenant: <namespace>`) that launches ephemeral Kubernetes `Job` pods running **232 built-in benchmarks** across `lm_evaluation_harness` (188 EleutherAI tasks), `lighteval` (28 Hugging Face tasks), `garak` red-teaming (9), and `guidellm` load tests (7). | `redhat-ods-applications` (PHASE Ready, 1 replica) |
-| **MLflow 3.14.0** | **The Audit Ledger.** Captures every EvalHub job's parameters, dataset metadata, and scores — isolated per OpenShift project workspace inside **Develop & train -> Experiments**. | `redhat-ods-applications` (25m CPU, 10 Gi LVMS PVC for SQLite + artifacts) |
-| **Shared PostgreSQL 16** | **Job State Store.** Replaces EvalHub's default in-memory SQLite store with a dedicated `evalhub` database alongside our existing `maas` schema so job history survives pod restarts. | `redhat-ods-applications` (25m CPU, 5 Gi LVMS PVC) |
+| **EvalHub v1** (`trustyai.opendatahub.io/v1`) | GA | TLS PG16; prod uses HA PostgreSQL. |
+| **MLflow 3.14.0** (Embedded) | GA | 10 Gi SQLite PVC; prod uses PG + S3/ODF. |
+| **Core MaaS & Gateway API** | GA | Single Envoy/Authorino; prod uses infra nodes + HPA. |
+| **External Models (NIM)** | Tech Preview | Hybrid `ExternalModel`; confirm GA before prod. |
 
-Before running a single test, we queried `/api/v1/evaluations/providers` live to inspect what actually ships out of the box. Out of 188 built-in `lm_evaluation_harness` tasks, RHOAI includes `ArabicMMLU` and Simplified Chinese `cmmlu_*` — **but zero Traditional Chinese Taiwan TMMLU+ tasks**. Calling EvalHub directly through its native REST API with an `oc login` OAuth token also sidestepped RHEL 9's system Python 3.9 vs. EvalHub SDK Python 3.11+ dependency friction cleanly.
-
-> **Key Takeaway:** Querying `/api/v1/evaluations/providers` before committing to an evaluation design let us catch the missing Taiwan task coverage and verify database persistence upfront, avoiding surprises once governance reviews begin.
-
-With the architecture wired, we pointed EvalHub straight at our governed external MaaS Gateway URL rather than bypassing authentication to the internal vLLM Service — and immediately hit two silent bare-metal traps that cloud sandboxes hide.
+With tiers verified, our first step is how EvalHub, MaaS, and MLflow fit together.
 
 ---
 
-## 3. Bare-Metal TLS & MLflow Wiring: Solving Two Silent Traps
+## 2. EvalHub v1, MLflow 3.14, & Choosing the Right Harness
 
-Testing a model directly through its internal `*.svc.cluster.local` Service skips Envoy, Authorino, Limitador, and external TLS. To make our quality gate reflect production traffic honestly, we pointed EvalHub at the exact same `https://maas.apps.ai.lab.local/v1` endpoint applications call.
-
-### Trap #1: The OpenShift Two-CA TLS Split (HTTP 502)
-
-Submitting our first `arc_easy` baseline job failed almost immediately inside the `lm-eval` adapter container:
+One clean mental model separates all three components by role:
 
 ```text
-RuntimeError: Model endpoint returned HTTP 502: Bad Gateway for url: http://localhost:8080/v1/completions
+Engineer / CI ──▶ EvalHub v1 (Orchestrator / Exam Proctor)
+                    ├── 1. Sends test questions ──▶ MaaS Gateway (3B / 120B)
+                    └── 2. Writes final scores  ──▶ MLflow 3.14 (Passive Audit Ledger)
 ```
 
-That `localhost:8080` message looks misleading until we inspect the pod's companion **`sidecar`** container logs. EvalHub routes outbound model calls through a local TLS-terminating proxy sidecar, which printed the exact root cause:
+Live traffic hits MaaS directly and never touches EvalHub. EvalHub runs strictly on the offline/CI path, launching ephemeral Kubernetes Job pods that call MaaS and write scores to MLflow. Querying `/api/v1/evaluations/providers` on RHOAI 3.5.7 returns four built-in providers:
+
+| EvalHub Provider | Sign-Off Question | Core Metrics |
+| :--- | :--- | :--- |
+| **lm_evaluation_harness** (180 tasks) | Accurate enough to promote? | `acc`, `acc_norm`, `exact_match` |
+| **lighteval** (28 tasks) | Matches HF leaderboard suites? | `acc`, `acc_norm`, `f1` |
+| **garak** (9 suites) | Can jailbreaks bypass safety? | `attack_success_rate` (lower is better) |
+| **guidellm** (7 profiles) | Holds latency under load? | `output_tokens_per_second`, `mean_ttft_ms`, `mean_itl_ms` |
+
+Here we exercise `lm_evaluation_harness` and `guidellm` live (`garak` links to Post #07). Querying `lm_evaluation_harness` revealed two catches: RHOAI 3.5.7 ships ArabicMMLU and Simplified Chinese `cmmlu_*` **but zero Traditional Chinese Taiwan TMMLU+ tasks**, and defaults `pass_criteria.threshold` to 0.25 (random guessing on a four-choice exam).
+
+> **Key Takeaway:** Querying EvalHub's provider catalog upfront maps each harness to its sign-off role, spots missing regional datasets early, and catches the 0.25 random-guess default.
+
+Pointing EvalHub at `https://maas.apps.ai.lab.local/v1` — instead of bypassing auth to an internal vLLM Service — surfaced three on-premises traps.
+
+---
+
+## 3. Solving the OpenShift Two-CA TLS Split & Three EvalHub Gate Traps
+
+In hosted cloud workshops using public Let's Encrypt ingress certificates, Linux root stores trust `*.apps.*` Routes automatically. On-premises OpenShift clusters sign internal services and external Routes with two separate CAs, and EvalHub's sidecar loads only one.
+
+### Live Battle Scar #1: The OpenShift Two-CA TLS Split (HTTP 502)
+
+Symptom: Submitting `arc_easy` failed inside `lm-eval` with a misleading proxy error:
+
+```text
+RuntimeError: Model endpoint returned HTTP 502: Bad Gateway
+  for url: http://localhost:8080/v1/completions
+```
+
+Cause: Inspecting the pod's companion `sidecar` container exposed the TLS trust break:
 
 ```text
 Loaded CA certificate  label=EvalHub  path=/etc/pki/ca-trust/source/anchors/service-ca.crt
@@ -81,7 +102,9 @@ Loaded CA certificate  label=MLflow   path=/etc/pki/ca-trust/source/anchors/serv
 Model CA cert absent in secret mount, using system roots  path=/var/run/secrets/model/ca_cert
 ```
 
-Every OpenShift cluster relies on **two distinct internal Certificate Authorities**. Internal `*.svc.cluster.local` services are signed by `service-ca.crt`, which the EvalHub sidecar trusts automatically. External `*.apps.<cluster-domain>` Routes (`maas.apps.ai.lab.local`), however, are signed by the **Ingress Operator CA (`cm/default-ingress-cert`)**. On cloud sandboxes using Let's Encrypt, system root bundles already trust that chain; on bare metal with OpenShift's self-signed Ingress CA, the TLS handshake fails with HTTP 502 until we pack `default-ingress-cert` alongside our Gold MaaS API key inside `Secret/model-auth` under the key `ca_cert`:
+OpenShift runs **two internal CAs**: `*.svc.cluster.local` endpoints (`mlflow`, `postgres`) use Service CA (`service-ca.crt`), which EvalHub auto-trusts, while `*.apps.*` Routes (`maas.apps.ai.lab.local`) use the Ingress Operator CA (`cm/default-ingress-cert`) or corporate PKI. EvalHub's sidecar looks specifically for key `ca_cert` in `Secret/model-auth`; when missing, verification fails against system roots and surfaces as HTTP 502.
+
+Fix: Extract `cm/default-ingress-cert` and pack it alongside our Gold MaaS API key under `ca_cert`:
 
 ```bash
 CM=cm/default-ingress-cert; MNS=openshift-config-managed
@@ -92,165 +115,187 @@ oc create secret generic model-auth -n "$NS" "$A" "$B"
 unset GOLD_KEY A
 ```
 
-### Trap #2: Two MLflow Wiring Knobs That Keep the Dashboard Blank
+### Live Battle Scar #2: Two MLflow Wiring Knobs That Leave Experiments Blank
 
-With TLS fixed, both `arc_easy` (80%, PASS in 33 seconds) and `truthfulqa_mc1` (40%) finished cleanly — yet MLflow's **Evaluation runs** tab remained completely blank. Two separate wiring details have to align for EvalHub scores to surface in embedded MLflow 3.14.0:
+Symptom: Once TLS succeeded, EvalHub jobs completed cleanly, yet the RHOAI Evaluation runs ledger stayed empty.
 
-1. **Cluster-Side `/mlflow` Subpath (`04-evalhub.yaml`):** Because RHOAI serves embedded MLflow behind a `/mlflow` static prefix, `MLFLOW_TRACKING_URI` on the `EvalHub` CR must include that trailing subpath (`https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`) rather than pointing at the bare service port.
-2. **Job-Side `experiment.name` (`09-eval-baseline-job.json`):** Querying `/api/v1/evaluations/jobs` showed `"experiment": null` on our first run. Unlike the Python CLI, raw REST payloads only push metrics into MLflow when an explicit `experiment` block is included.
+Cause: Embedded MLflow serves behind `/mlflow`, so `MLFLOW_TRACKING_URI` on the `EvalHub` CR must include `/mlflow` (`https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`). In addition, raw REST payloads default to `"experiment": null` unless an explicit `experiment.name` block is passed. Note also that the `EvalHub` CR uses hyphens (`lm-evaluation-harness`) while the REST job API requires underscores (`lm_evaluation_harness`).
 
-Notice one subtle schema quirk in the working job payload below: the `EvalHub` CR (`spec.providers`) registers providers with **hyphens** (`lm-evaluation-harness`), while the REST job API requires **underscores** (`lm_evaluation_harness`):
+Fix: Include both `experiment.name` and a job-level `pass_criteria` override (0.65, replacing Red Hat's 0.25 default) in `09-eval-baseline-job.json`:
 
 ```json
 {
-  "name": "llama32-3b-baseline-maas",
+  "name": "llama32-3b-quality-gate",
   "experiment": { "name": "lab-a2-llama32-3b-evals" },
+  "pass_criteria": { "threshold": 0.65 },
   "model": {
     "url": "https://maas.apps.ai.lab.local/v1",
     "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
     "auth": { "secret_ref": "model-auth" }
   },
-  "benchmarks": [{
-    "id": "arc_easy",
-    "provider_id": "lm_evaluation_harness",
-    "parameters": { "num_examples": 10, "tokenizer": "unsloth/Llama-3.2-3B-Instruct" }
-  }]
+  "benchmarks": [
+    { "id": "arc_easy", "provider_id": "lm_evaluation_harness",
+      "parameters": { "num_examples": 30, "tokenizer": "unsloth/Llama-3.2-3B-Instruct" } },
+    { "id": "leaderboard_mmlu_pro", "provider_id": "lm_evaluation_harness",
+      "parameters": { "num_examples": 20, "num_fewshot": 0, "tokenizer": "unsloth/Llama-3.2-3B-Instruct" } }
+  ]
 }
 ```
 
-With both traps resolved, we verified the live control plane, the `/mlflow` URI, and the `model-auth` Secret byte counts directly from the cluster:
+### Live Battle Scar #3: Silent Null-Test Catalog Mismatches & EvalHub HTTP 429
 
-![Live terminal verification showing EvalHub CR Ready True with all 4 providers active, MLFLOW_TRACKING_URI with /mlflow prefix, and Secret model-auth containing api-key and ca_cert](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/08-evalhub-job-and-twoca-cli.png?v=3)
+Submitting `09-eval-baseline-job.json`, `11-eval-truthfulqa-job.json` (n = 50), and `12-eval-guidellm-job.json` (`concurrent`, `rate: 4`, `max_seconds: 20`) through MaaS exposed two more traps that viewing MLflow alone misses:
 
-_Figure 2: Live bare-metal verification — GA `EvalHub` reporting PHASE Ready with all four providers active, `MLFLOW_TRACKING_URI` keeping its `/mlflow` subpath, and `Secret/model-auth` carrying `api-key` (67 B) plus `ca_cert` (2,348 B)._
+![Live terminal verification of EvalHub v1 Ready state, Two-CA model-auth Secret, PostgreSQL 16 verify-full TLS, blocking pass False gate, mmlu_pro null test bug, truthfulqa HTTP 429, and guidellm pass True](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/08-evalhub-job-and-twoca-cli.png?v=4)
 
-Re-running our two baseline jobs with `experiment.name` populated immediately lit up MLflow 3.14.0 inside the OpenShift AI Dashboard — and exposed why English science scores alone can mislead an AI sign-off committee:
+*Figure 2: Live `eval-tmmluplus-csv.py --verify-evalhub` confirming EvalHub Ready, `Secret/model-auth` (`ca_cert = 2,348 B`), PostgreSQL 16 TLS (`evalhub:true, maas:true`), and all three live EvalHub job verdicts.*
 
-![Red Hat OpenShift AI 3.5.6 embedded MLflow 3.14.0 Evaluation runs screen showing lab-a2-llama32-3b-evals experiment with arc_easy at 0.8 accuracy and truthfulqa_mc1 at 0.4 accuracy](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-mlflow-experiments-tracking.png)
+Look closely at the three job outcomes in Figure 2:
 
-_Figure 3: Live RHOAI 3.5.6 embedded MLflow 3.14.0 (`lab-a2-llama32-3b-evals`) — contrasting Llama-3.2-3B on `arc_easy` (**80%**) against `truthfulqa_mc1` (**40%**)._
+1. **Blocking gate works (`llama32-3b-quality-gate`):** On `arc_easy` (n = 30), Llama-3.2-3B scored acc = 0.667 and acc_norm = 0.633 (±0.089). Red Hat's 0.25 default marked it pass = True, while our `pass_criteria` (0.65) flipped the job gate to pass = False (0.633 < 0.65).
+2. **Silent catalog key-mismatch bug (`test = None`):** On `leaderboard_mmlu_pro` (n = 20, 0-shot), Llama-3.2-3B scored 35.0% (acc = 0.350), yet EvalHub returned test = None and excluded it from the job score. RHOAI's catalog expects acc_norm for `leaderboard_mmlu_pro` and mc1_acc for `truthfulqa_mc1`, while lm_eval 0.4.8 outputs acc for both (on 3.5.6 and 3.5.7). CI checking only state == completed would silently skip that benchmark.
+3. **EvalHub vs. MaaS quota collision (HTTP 429):** Running `truthfulqa_mc1` at n = 50 exceeded Gold's 20,000 tok/min cap and failed with HTTP 429 because lm_eval did not wait out a 60-second Limitador window. Native `guidellm` (`llama32-3b-guidellm-c4`) stayed inside quota, finished at 27.23 tok/s per-stream (36.1 ms mean Inter-Token Latency [ITL], 149.5 ms Time-to-First-Token [TTFT], pass = True), and logged to MLflow.
 
-**Reading the MLflow ledger:**
+> **Key Takeaway:** On-premises EvalHub deployments rely on `default-ingress-cert` under `ca_cert`, a `/mlflow` URI subpath, an explicit `experiment.name`, dedicated CI/eval quota headroom, and fail-closed assertions verifying `results.test.pass` is true with zero null benchmark tests.
 
-- **Dashed (`-`) parent rows:** `llama32-3b-baseline-maas` and `llama32-3b-truthfulqa-maas` are normal EvalHub parent job containers rather than failed runs; individual benchmark metrics attach to their child rows directly underneath.
-- **Visible `acc_stderr` (±0.133 and ±0.163):** These error bars reflect our deliberate `num_examples: 10` smoke-gate split — fast enough to validate the pipeline and surface failure patterns on one GPU, while production CI/CD release gates expand `num_examples` to full benchmark splits for tight statistical confidence.
-
-> **Key Takeaway:** On bare-metal OpenShift, EvalHub jobs calling `*.apps.*` Routes need `cm/default-ingress-cert` inside `Secret/model-auth` (`ca_cert`), a trailing `/mlflow` prefix on `MLFLOW_TRACKING_URI`, and an explicit `experiment.name` in every REST payload.
-
-If an 80% English science score already dropped by half on English misconceptions, what happens when the same model faces Traditional Chinese legal statutes in Taiwan?
+Next, we ran our full-split regional legal evaluation — closing the quantization accuracy gate from Post #01.
 
 ---
 
-## 4. Regional Reality Check: Taiwan TMMLU+ (3B vs. 120B) & Two Eval Traps
+## 4. Full 4 × 411 Taiwan TMMLU+ Gate: Quantization, Scale, & Reasoning Tax
 
-Regulated teams in Taiwan operating under **MODA** *(Ministry of Digital Affairs)* and **NSTC** *(National Science and Technology Council)* guidelines face a dual constraint: models must understand Traditional Chinese (zh-TW) statutory law while staying clear of **PRC-origin (People's Republic of China)** weights. Built by iKala and **NYCU** *(National Yang Ming Chiao Tung University)* across 66 local subjects from school tests to national bar exams, **TMMLU+** serves as Taiwan's primary zh-TW knowledge benchmark alongside MediaTek Research's TMLU and NSTC's TAIDE-Bench.
+Regulated AI in Taiwan operates under the **FSC** *(Financial Supervisory Commission)* Financial AI Guidelines (June 20, 2024) and **Taiwan's Artificial Intelligence Basic Act (effective January 14, 2026)**, alongside **MODA** *(Ministry of Digital Affairs)* and **NSTC** *(National Science and Technology Council)* guidance. Both stress lifecycle validation and supply-chain governance, including non-PRC weights where institutional policy requires them.
 
-We chose TMMLU+ here strictly as an illustrative, publicly reproducible regional screening floor — not as a universal benchmark every enterprise should adopt. Clearing basic local statutory questions is only the minimum bar under regulatory guidance; real production readiness requires curating a private, use-case-specific golden-answer dataset from internal documents and edge cases so teams never mistake a passing public benchmark for production sign-off.
+Built by iKala and **NYCU** *(National Yang Ming Chiao Tung University)* across 66 subjects, TMMLU+ offers a reproducible zh-TW screening floor alongside TMLU and TAIDE-Bench (never replacing private golden sets). Registering a custom EvalHub provider (`08-evalhub-tmmluplus-provider.json`, threshold 0.60) returned HTTP 201, yet execution failed with `Dataset scripts are no longer supported, but found tmmluplus.py` because Hugging Face `datasets >= 4.0` blocks legacy Python dataset scripts.
 
-### Two Live Engineering Traps Before Getting an Honest Score
+Without weakening container security, `eval-tmmluplus-csv.py` streams all 411 official `administrative_law_test.csv` rows through MaaS across four matched arms (temperature = 0.0, identical zh-TW prompt): Local 3B FP16 (`06`, max_tokens = 16), Local 3B W8A8-INT8 (`06b`, exact Post #01 digest, max_tokens = 16), Cloud 120B with `enable_thinking: false` (max_tokens = 16), and Cloud 120B with `enable_thinking: true` (max_tokens = 2500, workers = 12). We classify Nemotron 3.5 Super as non-PRC NVIDIA weights while noting its distillation uses broad synthetic reasoning corpora. We temporarily lifted Gold's quota for the sweeps, then restored `07-external-nim-and-maas-tiers.yaml`.
 
-Before a single valid score printed, two real-world evaluation traps nearly derailed the comparison:
+Running `eval-tmmluplus-csv.py --summary` on `lab_a2_tmmluplus_411.json` produced our matched 4 × 411 scorecard and exact paired McNemar matrix:
 
-1. **Upstream Hugging Face `datasets >= 4.0` Supply-Chain Block:** Registering a custom TMMLU+ provider in EvalHub (`08-evalhub-tmmluplus-provider.json`) succeeded with HTTP 201 Created, yet executing the job inside RHOAI's official `lm-eval` container failed immediately with `Evaluation failed: Dataset scripts are no longer supported, but found tmmluplus.py`. Hugging Face `datasets >= 4.0` disabled arbitrary Python dataset loader scripts (`tmmluplus.py`) for supply-chain security — explaining why Red Hat omits `tmmluplus` from its 188 built-in tasks. To benchmark cleanly without loosening container security, we wrote a zero-dependency CSV evaluator (`eval-tmmluplus-csv.py`) that streams `administrative_law_test.csv` directly over HTTPS, routes both models through our governed MaaS Gateway, and wraps every call in **truncated exponential backoff with random jitter and `Retry-After` handling** so retries never hammer Limitador.
-2. **Reasoning-Model Token Truncation (The False 40% Tie):** Our first test against the 120B cloud reasoning model used `max_tokens=750`. The model burned all 750 tokens inside `reasoning_content` and emitted `content: null` (`finish_reason: "length"`), producing a deceptive **40% vs. 40% tie**. To keep the showdown controlled and fair, we locked `temperature=0.0` and the exact same zh-TW prompt template for both models, using `max_tokens=16` for non-reasoning Local 3B and `max_tokens=2500` for reasoning Cloud 120B so internal chain-of-thought never clipped its final answer.
+![Monochrome terminal output showing full 411-row Taiwan TMMLU+ accuracy across FP16 30.7%, INT8 29.4%, Cloud 120B thinking Off 63.0%, Cloud 120B thinking On 58.4%, exact paired McNemar p-values, and 120B stop vs length split](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=5)
 
-For our non-PRC frontier challenger, we routed our Gold-tier MaaS alias (`nvidia-llama-33-70b`) transparently to **NVIDIA NIM**'s *(NVIDIA Inference Microservices)* US/NVIDIA Mixture-of-Experts flagship — `nvidia/nemotron-3.5-super-vl-120b-a12b` (120B total / 12B active, **40× larger**) — across the same **illustrative 10-question smoke split (N = 10)**:
+*Figure 3: Full 411-row Taiwan TMMLU+ Administrative Law scorecard across all four matched arms, with exact paired McNemar p-values and 120B reasoning budget split.*
 
-![Real live terminal capture showing Local 3B scoring 40 percent versus Cloud NVIDIA Nemotron 3.5 Super 120B scoring 70 percent on Taiwan TMMLU+ Traditional Chinese Administrative Law with two full 4-option question breakdowns](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=4)
+Logging all four runs into embedded MLflow 3.14.0 (via EvalHub's workspace-scoped ServiceAccount, zero RBAC edits) placed the 4 × 411 audit trail beside our EvalHub jobs:
 
-_Figure 4: Live `eval-tmmluplus-csv.py` N = 10 smoke probe on Taiwan TMMLU+ (`administrative_law_test.csv`, zh-TW) — Cloud 120B scores **7/10 (70%)** vs. Local 3B at **4/10 (40%)**, still missing Q05, Q06, and Q10._
+![RHOAI 3.5.7 embedded MLflow 3.14.0 Evaluation runs table showing all four 411-row TMMLU+ runs with accuracy, 95% CI bounds, avg completion tokens, and median latency](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-mlflow-experiments-tracking.png?v=2)
 
-Rolling all four benchmark evaluations together highlights how Western science scores mask local statutory gaps:
+*Figure 4: Live RHOAI 3.5.7 embedded MLflow 3.14.0 (`lab-a2-llama32-3b-evals`) displaying all four 411-row TMMLU+ runs (0.3066, 0.2944, 0.6302, 0.5839) alongside our EvalHub jobs.*
 
-| Benchmark & Focus | Model (via MaaS) | Score | Architectural Signal |
-| :--- | :--- | :---: | :--- |
-| `arc_easy` *(EN Science)* | Local Llama-3.2-3B | **80%** | Default Western benchmarks create false confidence. |
-| `truthfulqa_mc1` *(EN Truth)* | Local Llama-3.2-3B | **40%** | Accuracy drops by half under adversarial misconceptions. |
-| TMMLU+ *(zh-TW Law)* | Local Llama-3.2-3B | **40%** (4/10) | Misses core ROC legal hierarchy and civil-law sources. |
-| TMMLU+ *(zh-TW Law)* | Cloud Nemotron 120B | **70%** (7/10) | 40× larger model gains **+30 pts**, yet leaves a **30%** statutory gap. |
+Putting all four matched N = 411 arms into one table highlights three clear architectural conclusions:
 
-### Reading Inside Figure 4: What the Real Taiwan Law Questions Reveal
+| Model Arm (N = 411, temp = 0.0) | Accuracy (95% CI) | Avg Out Tok / p50 Lat | Paired McNemar |
+| :--- | ---: | ---: | :--- |
+| **Local 3B FP16** | 30.7% (126/411, 26.4–35.3%) | 2.0 / 149 ms | Baseline |
+| **Local 3B W8A8-INT8** | 29.4% (121/411, 25.2–34.0%) | 2.0 / 116 ms | 1.22 pts lower (p = 0.4583, NS) |
+| **Cloud 120B (thinking=False)** | **63.0%** (259/411, 58.2–67.5%) | 2.0 / 284 ms | +32.36 pts vs FP16 (p < 0.0001) |
+| **Cloud 120B (thinking=True, cap 2,500)** | 58.4% (240/411, 53.6–63.1%) | **1,843.9 / 33,629 ms** | 4.62 pts lower vs Off (p = 0.0928) |
 
-Looking past the raw percentages into the actual questions printed in **Figure 4** explains *why* neither small local models nor giant cloud models solve regulated compliance alone:
+Three lessons stand out from the full 411-row split:
 
-- **Where 40× parameter scale genuinely paid off (Sample #1 Q01 & Sample #2 Q07):** On **Q01** (ROC statutory hierarchy), the exam asks which legal rule is *false*. Local 3B wrongly flagged *"later law prevails over earlier law"*, whereas Cloud 120B correctly spotted *"statutes prevail over Presidential Emergency Decrees"* — a distinct Republic of China constitutional exception. On **Q07**, asked which item is *not* a formal source of administrative law, Local 3B eliminated local self-government ordinances while Cloud 120B nailed *individual-case court rulings*, reflecting Taiwan's civil-law tradition rather than US common-law precedent.
-- **Where even a 120B frontier model hit a 30% wall (Q05, Q06, Q10):** Both models failed **Q05** (a Taiwan Supreme Administrative Court precedent on whether publishing an administrative regulation online without official Government Gazette publication invalidates it), **Q06** (specific civil-servant conduct rules under Taiwan's Administrative Procedure Act), and **Q10** (a municipal tort case under Taiwan's State Compensation Law involving a citizen's finger injured by an elevator door at New Taipei City's Xinzhuang District Office).
+1. **Ten-question smoke probes overstate accuracy (40% -> 30.7%):** On the first 10 rows, Local 3B scored 40.0% and Cloud 120B scored 70.0%. Expanding to all 411 rows dropped both by 7 to 9.3 points — leaving Local 3B barely above 25% random guessing and Cloud 120B at a 37.0% error rate (152/411 missed), motivating us to test grounded retrieval in Posts #04–#06.
+2. **Quantization gate passed (p = 0.4583):** Closing Post #01's loop, W8A8-INT8 ran 22% faster per question (116 ms vs. 149 ms) with a 1.22-point difference (17 FP16-only vs. 12 INT8-only, p = 0.4583) — within noise. (One INT8 row — Q#1, also missed by FP16 — hit an unretried HTTP 429; excluding it leaves N = 410 valid pairs at 30.7% vs. 29.5%, identical p = 0.4583.)
+3. **Reasoning-budget paradox (`finish_reason` split):** Enabling thinking burned 757,836 output tokens (922× Off's 822) and ran 118× slower (33,629 ms vs. 284 ms) for 4.62 points lower accuracy. Splitting by `finish_reason` explained why: on the 203 questions (49.4%) converging inside 2,500 tokens (finish_reason = stop), thinking gained **+5.9 points (78.8% vs. 72.9%)**; on the other 208 (50.6%), statutory uncertainty spiraled into truncation (finish_reason = length), dropping accuracy to 38.5% vs. 53.4%.
 
-**Statistical Honesty Note (N = 10 Smoke Split):** At N = 10, a 4/10 vs. 7/10 gap is not statistically significant (Fisher's exact p ≈ 0.37, mirroring the ±0.13–0.16 stderr visible in Figure 3). We treat this smoke split strictly as a fast qualitative diagnostic surfacing concrete statutory failure modes, while production release gates run full splits alongside private golden-answer datasets for statistical power.
+Net reasoning lift hinges on a workload's split between **multi-step cognitive problems** (math or code, where extra compute converges) versus **missing-reference questions** (statutory facts absent from training weights, where loops burn 922× tokens without inventing missing law).
 
-> **Key Takeaway:** Even on an illustrative N = 10 smoke probe (too small for statistical significance on the 4/10 vs. 7/10 delta alone), watching a 120B frontier model miss 3/10 concrete Taiwan statutory and municipal cases illustrates why grounded local RAG — evaluated on full production splits — is indispensable for regulated workflows.
+> **Key Takeaway:** All 411 matched rows proved W8A8-INT8 preserves accuracy (p = 0.4583), proved 120B beats 3B without reasoning (+32.36 pts) yet still misses 37% of local statutes, and showed why reasoning evals benefit from checking `finish_reason` truncation.
 
-Knowing where a model is accurate is only half the readiness gate. Before inviting concurrent users onto the gateway, we need to find the exact load where interactive chat latency breaks.
-
----
-
-## 5. Bare-Metal Concurrency Physics (C = 1 -> 24) & Why One 50 W GPU Scaled 19.1×
-
-One of the most expensive mistakes in AI capacity planning is sizing a cluster from single-user (C = 1) speed. A single stream barely exercises a modern GPU's compute cores, while high concurrency eventually hits an invisible latency wall that single-user benchmarks never see.
-
-While multi-node production clusters often run cluster-side load generators like Red Hat's **GuideLLM** or NVIDIA's **GenAI-Perf**, we kept our 8 vCPU testbed clear of extra generator pods by running a zero-dependency Python streaming harness (`bench-concurrency.py`) from the workstation across **C = 1, 2, 4, 8, 16, and 24** concurrent users:
-
-- **Full Governed Path:** Every streaming request traversed Envoy -> Authorino -> Limitador -> vLLM (`https://maas.apps.ai.lab.local/v1/chat/completions`), capturing real gateway overhead alongside GPU inference.
-- **Controlled Short-Chat Workload:** Each wave fired C simultaneous streaming calls with a ~20-token prompt, `max_tokens=128`, `temperature=0.1`, and `--max-model-len=2048`. *(Long-context RAG prompts of 2K–4K+ input tokens saturate prefill compute sooner and hit their TTFT knee at lower concurrency.)*
-- **Conservative Tail Bound:** Because each wave runs C simultaneous calls, the harness reports the wave's slowest stream (`ttfts[-1]`) as a conservative upper bound on TTFT p95.
-
-Three metrics anchor the sweep below:
-- **TTFT p95:** Wait time for the slowest 5% of users before the first token arrives (<= 500 ms is a common interactive chat SLA ceiling).
-- **ITL *(Inter-Token Latency)*:** Gap between consecutive streaming tokens (<= 50 ms equals >= 20 tok/s, roughly 3× human reading speed).
-- **vLLM Continuous Batching:** Iteration-level scheduling that bundles active users together on every decode step so one VRAM weight read serves all concurrent streams simultaneously.
-
-![Bare-metal concurrency SLA sweep chart showing aggregate throughput scaling from 27.2 to 520.5 tokens per second and TTFT p95 crossing the 500ms SLA threshold between C=16 and C=24 on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=4)
-
-_Figure 5: Live C = 1 -> 24 sweep on 1× RTX A1000 (8 GB / 50 W) — throughput scales **19.1×** while TTFT p95 pins the 500 ms SLA knee at **C = 16**._
-
-Here are the exact per-wave latency, throughput, VRAM, and thermal readings across all six concurrency levels:
-
-| Concurrency & Status | TTFT p50 / p95 | Agg / Per-User (ITL) | VRAM · Temp |
-| :--- | :---: | :---: | :---: |
-| C = 1 *(Baseline)* | 157.6 / 157.6 ms | 27.2 (1.0×) / 27.2 tok/s · 35.8 ms | 7,471 MiB · 70°C |
-| C = 2 *(Near-linear)* | 148.9 / 148.9 ms | 53.1 (1.95×) / 26.6 tok/s · 36.8 ms | 7,471 MiB · 74°C |
-| C = 4 *(Clean headroom)* | 241.8 / 242.1 ms | 103.4 (3.80×) / 25.9 tok/s · 37.0 ms | 7,471 MiB · 78°C |
-| C = 8 *(Sweet spot)* | 222.4 / 269.5 ms | 198.8 (7.31×) / 25.1 tok/s · 38.4 ms | 7,473 MiB · 81°C |
-| **C = 16 (Safe SLA knee)** | 366.1 / **417.0 ms** | **372.2 (13.7×)** / 23.6 tok/s · 40.1 ms | 7,475 MiB · 82°C |
-| **C = 24 (SLA breached)** | 466.6 / **603.5 ms** | **520.5 (19.1×)** / 22.1 tok/s · 41.7 ms | 7,475 MiB · 84°C |
-
-### Decode vs. Prefill: Two Opposite GPU Roofline Regimes
-
-Why did a 27.2 tok/s single-user card reach **520.5 tok/s** at C = 24 while VRAM moved by only +4 MiB? The answer lies in **GPU Roofline physics** *(whether compute cores or memory bandwidth sets the speed limit)*:
-
-- **Decode is memory-bandwidth bound (why batching scales 19.1×):** At C = 1, generating each token streams all ~6.4 GB of FP16 weights out of GDDR6 (~192 GB/s ÷ 6.4 GB ≈ 30 tok/s), leaving over 95% of Ampere Tensor Cores idle waiting on memory. At C = 24, vLLM Continuous Batching reads those weights **once** and multiplies them across all 24 active streams simultaneously — individual user speed barely dips (27.2 -> 22.1 tok/s/user), while aggregate output jumps **19.1×** (~10.4 tok/s/Watt). Pre-allocating `--gpu-memory-utilization=0.88` with PagedAttention kept VRAM flat (7,471 -> 7,475 MiB) across 24× load.
-- **Prefill is compute-bound (why TTFT p95 sets the ceiling):** Even though vLLM batched all 24 streams in parallel to reach 520.5 tok/s, simultaneous prompt prefill contention pushed TTFT p95 across our 500 ms interactive ceiling between C = 16 (417.0 ms) and C = 24 (603.5 ms). In production, three distinct layers protect that knee: upstream **Limitador** caps per-tenant token rates with HTTP 429 before runaway bursts overwhelm the cluster; once active KV-cache or scheduler slots fill and requests begin queuing in `vllm:num_requests_waiting`, **KEDA** *(Kubernetes Event-driven Autoscaling)* scales out another replica; and **llm-d** *(Kubernetes-native distributed LLM router)* steers new prompts away from hot pods.
-
-> **Key Takeaway:** Sizing an AI cluster from single-user (C = 1) speed misses almost the entire GPU story — sweeping concurrency until TTFT p95 hits the SLA knee pinned an exact testbed ceiling (C = 16, 372.2 tok/s on this RTX A1000), illustrating the exact same capacity-planning method we apply per L40S, H100, or H200 node in production.
-
-Those exact roofline curves and Kubernetes control-plane primitives do not stop at a single 8 GB card — they map directly onto multi-GPU enterprise clusters.
+Next, we tested how FP16 and W8A8-INT8 hold up under uncached load — and whether our GPU or MaaS quota breaks first.
 
 ---
 
-## 6. Enterprise Scaling Bridge: From 1× 8 GB Bare Metal to 8 & 16+ GPUs
+## 5. Uncached Concurrency Knee, Quota Wall, & 15-Min Thermal Soak
 
-Swapping a 50 W testbed card for enterprise H100 or H200 servers multiplies raw throughput and VRAM, but the architectural control plane stays identical. Every bottleneck we measured on one GPU corresponds to a specific OpenShift AI scaling pattern at 8-GPU and 16+-GPU enterprise scale:
+A five-second burst repeating one cached prompt hides three traps: vLLM's default Automatic Prefix Caching skips real prefill work, a single wave of C calls collapses p95 into max, and five seconds never triggers a one-minute MaaS quota window or thermal throttling.
 
-| Production Scaling Need | Proven on 1× 8 GB Testbed | 8-GPU Single-Node Scale | 16+ GPU Multi-Node Scale |
-| :--- | :--- | :--- | :--- |
-| **1. Scale Concurrent Users (<= 14B)** | 1 replica hits C = 16 knee (372.2 tok/s). | **Data Parallel (DP = 8, TP = 1):** 8 independent vLLM replicas (~8× concurrency, zero NVLink overhead). | KEDA autoscaling on `vllm:num_requests_waiting` behind llm-d prefix-cache-aware routing. |
-| **2. Fit Larger Models (70B–120B)** | Cloud burst via `ExternalModel` beyond 8 GB VRAM. | **Tensor Parallel (TP = 4 / 8 over NVLink):** Shard 70B across 4× H100 (FP16) or 2× H100 (FP8). | **`LeaderWorkerSet` (LWS):** TP = 8 intra-node × PP = 2 inter-node over InfiniBand or RoCEv2 for 405B+ models. |
-| **3. Eliminate Prefill Interference** | At C = 24, prefill contention pushed TTFT p95 to 603.5 ms. | **Prefill/Decode (P/D) Disaggregation** *(separating prompt-ingestion GPUs from token-generation GPUs)* via llm-d. | Dedicated Prefill and Decode pools with **NIXL** *(NVIDIA's zero-copy GPU KV-transfer library)* over RDMA, keeping TTFT p95 < 300 ms. |
-| **4. Multi-Tenant FinOps** | Limitador quotas + `TelemetryPolicy` *(Kuadrant's Prometheus FinOps CRD labeling `cost_center`)*. | Pair Limitador with **NVIDIA DCGM Exporter** for live tok/s/Watt and $/1M tokens chargeback. | Cluster-wide **Kueue** *(Kubernetes job-queueing controller)* quotas and preemption isolating interactive Gold inference from overnight batch evals. |
-| **5. Sovereign Accuracy Beyond 70%** | 120B cloud model reached 70% on Taiwan TMMLU+ (30% gap remains). | **Enterprise RAG** over local statutes and SOPs gated by EvalHub + MLflow in CI/CD. | Automated **Data Flywheel**: distill or fine-tune (LoRA) sovereign 8B–32B models at a fraction of 120B cloud cost. |
+We upgraded `bench-concurrency.py` with persistent keep-alive verified TLS per worker (removing handshake tax from TTFT), unique prompts (~91 prompt tokens incl. chat template + `max_tokens = 128`, ~112 avg output, `temperature = 0.1`, `--enforce-eager`; FP16 KV 0.45 GiB / 4,208 tok vs. INT8 3.03 GiB / 28,384 tok), nearest-rank `math.ceil` percentiles (200 requests/level for C >= 4 with repeated knee runs; 50/100 at C = 1/2), and live vLLM `/metrics` (`vllm:request_queue_time_seconds`, `vllm:request_prefill_time_seconds`) plus `nvidia-smi`.
 
-> **Key Takeaway:** The same Kubernetes control-plane building blocks — KServe's `LLMInferenceService`, `Gateway`, Limitador, EvalHub, MLflow, and `LeaderWorkerSet` — carry straight from this 50 W lab testbed up to 16+-GPU enterprise clusters, where production deployments plug in enterprise GPUs, RDMA fabrics, and multi-node topology templates.
+### Uncached FP16 vs. W8A8-INT8 Roofline (C = 1 to 24)
+
+Running unique uncached prompts pinned our safe 500 ms interactive SLA ceiling at **C = 12**, while exposing an unexpected bottleneck inside our 8-vCPU SNO:
+
+![Uncached concurrency SLA sweep chart comparing FP16 C=1 to 24 and W8A8-INT8 C=8, 16, 24 aggregate throughput bars against TTFT p95 curve and 500 ms SLA ceiling](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=6)
+
+*Figure 5: Live uncached 200-request concurrency sweep through MaaS Gateway (persistent TLS, unique prompts) pinning the safe FP16 500 ms knee at C = 12 (267.8 tok/s) alongside W8A8-INT8 throughput gains.*
+
+Here are the exact readings from `lab_a2_concurrency_v2.json` (0 HTTP 429s and 0 5xx during the benchmark window):
+
+| Concurrency (max_tokens=128) | FP16 Agg tok/s | FP16 TTFT p50 / p95 (pre / q) | W8A8-INT8 Agg · p95 (pre / q) |
+| :--- | ---: | ---: | ---: |
+| C = 1 (n=50) | 27.0 | 144.4 / 201.4 ms (60.4 / 0.0) | — |
+| C = 2 (n=100) | 51.1 | 187.6 / 209.2 ms (78.6 / 0.0) | — |
+| C = 4 (n=200) | 99.3 | 195.2 / 210.6 ms (84.2 / 0.0) | — |
+| C = 8 (n=200, 2×) | 188.3 | 205.7 / 265–315 ms (92.3 / 0.0) | 281.1 · 236.4 ms (65.0 / 0.0) |
+| **C = 12** (FP16 Safe Knee, 2×) | **267.8** (9.9×) | 214.7 / **439–461 ms** (100.4 / 0.0) | — |
+| C = 16 (SLA Breached, 2×) | 339.8 (12.6×) | 224.9 / 654–698 ms (108.4 / 0.0) | **493.6** · 546–611 ms (76.1 / 0.0) |
+| C = 24 (Peak) | 450.1 (16.7×) | 248.2 / 1,069.9 ms (123.5 / 0.0) | **636.0** · 946–1,007 ms (89.8 / 0.0) |
+
+Two physical lessons jump off that table:
+
+- **Uncached prompts prevent prefix-cache optimism:** Unique prompts kept vLLM's Automatic Prefix Caching from hiding prefill work — FP16 held under 500 ms through C = 12 (267.8 tok/s, 439–461 ms across 2 × 200 runs) and breached at C = 16 (654–698 ms). Production sizing works best grounded on uncached prompts, treating cache hits as headroom.
+- **Gateway/CPU tail hit before the GPU queued:** W8A8-INT8 boosted aggregate throughput 45.3% at C = 16 (493.6 tok/s) and 41.3% at C = 24 (636.0 tok/s) while cutting GPU prefill from 108 ms to 76 ms — yet C = 16 still crossed 500 ms (546–611 ms) with `vllm:request_queue_time_seconds` at 0.0 ms. On our 8-vCPU SNO (sharing Router, Envoy, Authorino, Limitador, and vLLM Python on 8 cores), gateway/CPU tail breached 500 ms before the GPU queued — showing why production isolates gateway components onto infra nodes.
+
+### Five-Minute Gold Quota Wall vs. 15-Minute Thermal Soak
+
+Next, we ran two sustained tests: (A) five minutes at C = 16 against our unmodified Post #02 20,000 tok/min Gold key, and (B) fifteen minutes at our C = 12 knee sampling `nvidia-smi` every 10 s (`lab_a2_quota_collision.json` and `lab_a2_thermal_soak.json`):
+
+![Side-by-side 2-panel chart comparing 5-minute Gold 20K quota collision at C=16 with 6390 HTTP 429 rejections against 15-minute thermal soak at C=12 holding 270.6 to 281.7 tok/s despite 24 to 25 percent SM clock drop at 90C](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09-quota-collision-and-thermal-soak-chart.png?v=2)
+
+*Figure 6: Sustained bare-metal stress — Panel A shows a shared 20K Gold key hitting HTTP 429 at 30.15 s; Panel B shows 15 minutes at C = 12 holding 270.6–281.7 tok/s at 90°C.*
+
+1. **Panel A — Shared-key quota wall at 30.15 s:** Limitador bills prompt + completion combined (~91 + ~112 = ~203–204 tok/req), so 16 users exhausted Gold's 20,000 tok/min cap in half a minute (106 HTTP 200s totaling 21,575 tokens, then 1,324 HTTP 429s in Minute 1). Across five minutes, **6,390 of 6,951 calls (91.9%) hit HTTP 429** (561 OK, 0 5xx) — proving shared keys need quotas above the GPU knee or per-user tokens.
+2. **Panel B — 90°C thermal throttling left decode flat:** After a 90 s cool-down, our 15-minute C = 12 soak started at 67.0°C / 1,507 MHz (0x04 SW Power Cap), hit 90.0°C at 42 s (peak 91°C), and tripped NVML 0x20 (SW Thermal Slowdown), cutting per-minute SM clocks ~24–25% to 1,131–1,164 MHz (1,135 MHz in Min 15; `power.draw` reports `[N/A]` on ESXi). After an initial 12-worker launch wave in Minute 1 (530.2 ms p95 at t = 4.17 s, echoing the 200-req burst), variable reply lengths staggered arrivals so Minutes 2–15 held 242–299 ms p95 (265.1 ms overall). Across **2,222 / 2,222 HTTP 200s** (0 errors, VRAM flat at 7,475 MiB, steady-state KV 23.3–42.0%, mean 34.4%), decode held 270.6–281.7 tok/s — proving decode is GDDR6 memory-bandwidth bound, not SM-clock bound.
+
+### Where Excess Requests Queue Above the Knee
+
+Queuing above C = 12 inside one vLLM pod causes "scheduling regret" (requests trapped behind slow prompts while siblings sit idle). Red Hat's OpenShift AI and llm-d stack splits overload protection into four layers:
+
+1. **Edge quota shedding (Kuadrant / Limitador):** Rejects over-quota tenants fast with HTTP 429.
+2. **Centralized flow control (llm-d Endpoint Picker EPP):** Reads `vllm:num_requests_waiting` and `vllm:kv_cache_usage_perc` across replicas, buffers brief bursts by priority band, and sheds excess (HTTP 429/503).
+3. **Elastic scale-out (KEDA / Workload Variant Autoscaler):** Adds GPU replicas across the 30–120 s cold-start window.
+4. **Bounded client retry or async queue:** Interactive apps cap jittered retries at 2–3 attempts (avoiding Post #02's Authorino CPU storms); batch/eval jobs drain from Kafka or Kueue.
+
+> **Key Takeaway:** Unique prompts pinned our FP16 knee at C = 12 (267.8 tok/s), vLLM's 0.0 ms queue proved gateway tail hit before the GPU, our 5-minute test caught a 30.15 s Gold blackout, and our 15-minute soak held 2,222/2,222 calls flat at 90°C.
+
+---
+
+## 6. Scaling Bridge: From 1× 8 GB Testbed to Multi-GPU Production
+
+Every checkpoint we observed on this single node maps directly onto multi-GPU OpenShift AI 3.5 clusters:
+
+| Scaling Need | Observed on 1× 8 GB Testbed | Multi-GPU Enterprise Pattern |
+| :--- | :--- | :--- |
+| **Concurrent Users (<= 14B)** | 1 replica hits C = 12 knee (267.8 tok/s); 8-vCPU gateway hits tail first. | Dedicated infra workers for Envoy/Authorino HPA + Data Parallel (DP = 8) behind llm-d EPP & KEDA/WVA. |
+| **Larger Models (70B–405B)** | Hybrid routing via `ExternalModel` (120B on NVIDIA NIM). | Tensor Parallel (TP = 4/8 NVLink) on 8-GPU nodes or `LeaderWorkerSet` (LWS) over RDMA. |
+| **Long-Context Prefill** | Short chat (~91 in / ~112 out) held 265 ms p95 overall; long prompts saturate faster. | Prefill/Decode (P/D) Disaggregation via llm-d + NIXL *(NVIDIA zero-copy KV transfer)* over RDMA. |
+| **FinOps & Batch** | Shared 20K key hit 429 at 30.15 s; `truthfulqa-50` hit 429. | Per-user tokens + dedicated CI/eval quotas + Kueue preemption + DCGM chargeback. |
+| **Day-2 Lifecycle & Quality** | 3.5.6 -> 3.5.7 patch, INT8 McNemar (p = 0.46), 120B misses 37% law. | GitOps promotion (Tekton/GitHub Actions + Argo CD) with fail-closed EvalHub gates + RAG (Posts #04–#06). |
+
+> **Production Guardrails Beyond This Benchmark**
+>
+> - MLflow storage & auth: Single-pod SQLite PVC is lab-only; production uses HA PostgreSQL + S3/ODF with OIDC workspace RBAC.
+> - CI/CD boundary: We proved fail-closed EvalHub REST checks directly rather than installing Tekton/Argo CD on 8 vCPU; prod wires these checks into DevSecOps pipelines.
+> - Short-chat scope: C = 12 applies to short prompts (~91 in / max 128 out) under `--enforce-eager`; 2K–8K RAG prompts need re-sweeping at target lengths.
+
+### Pre-Go-Live Readiness Checklist
+
+1. **Two-CA trust:** Packing `cm/default-ingress-cert` (or corporate CA) under `ca_cert` in `Secret/model-auth` verifies MaaS TLS cleanly.
+2. **Fail-closed EvalHub gates:** Overriding the 0.25 default via `pass_criteria` and failing CI on any `test: null` benchmark catches catalog key mismatches.
+3. **Full splits & reasoning budgets:** Full-split McNemar tests (N >= 400) validate quantized weights; checking `finish_reason == "length"` prevents reasoning token blowups.
+4. **Uncached sweeps & vLLM metrics:** Persistent TLS, unique prompts, 200+ requests/level, and `vllm:request_queue_time_seconds` separate gateway tail from GPU queuing.
+5. **Quota alignment & sustained soaks:** Sizing shared-key quotas on prompt + completion tokens/min above the GPU knee plus 15-minute soaks exposes throttling early.
 
 ---
 
 ## What's Next & Join the Conversation
 
-Our Taiwan TMMLU+ smoke probe left an unmistakable cliffhanger: even scaling parameters 40× from 3B to 120B still missed 3 of 10 local Taiwan statutory cases. That brings us directly to our **3-part Sovereign Enterprise RAG** arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a non-PRC-weight Milvus 2.5 and **KFP v2** *(Kubeflow Pipelines)* ingestion plane on our on-premises testbed and size how those same manifests scale out for seasonal regulatory filing bursts.
+Even 40× scaling to 120B left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without solving missing statutes. That sets up our **3-part Sovereign Enterprise RAG** arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane to test whether grounded retrieval closes that gap.
 
-When your team benchmarks LLMs for production, which metric caught your biggest surprise — a regional accuracy drop or a concurrency TTFT cliff? We'd love to hear your field numbers in the comments.
+When your team runs pre-launch AI readiness gates, which boundary surprised you first — a private-CA TLS break, a shared-key quota blackout, or gateway CPU hitting tail latency before the GPU queued? Let's compare field notes in the comments.
 
-**Series Navigation:** **[<- Previous: Post #02 — Hybrid MaaS Governance](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Sovereign zh-TW RAG Platform ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
+**Series Navigation:** **[<- Previous: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Sovereign zh-TW RAG Platform ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Testing AI Readiness Gates on an 8 GB Testbed: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Concurrency SLAs](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
-- **Reproducible Code & Manifests:** All modular YAML manifests (00–07), EvalHub JSON payloads (08–11), the TMMLU+ CSV evaluator, and the concurrency sweep script live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.
+- **Full Retina Edition (GitHub Pages):** [Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 4 × 411 Taiwan Law, & Uncached Concurrency](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
+- **Reproducible Code & Manifests:** All YAML manifests (00–07b), EvalHub JSON jobs (08–12), Python harnesses, and raw JSON telemetry (`lab_a2_evalhub_gate.json`, `lab_a2_tmmluplus_411.json`, `lab_a2_concurrency_v2.json`, `lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`) live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.

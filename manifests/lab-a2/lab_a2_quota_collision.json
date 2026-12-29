@@ -1,0 +1,99 @@
+{
+  "mode": "quota-collision",
+  "concurrency": 16,
+  "duration_s": 300.3,
+  "max_tokens": 128,
+  "total_reqs": 6951,
+  "http_200": 561,
+  "http_429": 6390,
+  "http_5xx": 0,
+  "first_429_s": 30.15,
+  "first_ttft_500ms_breach_s": 4.26,
+  "ttft_p50_ms": 217.4,
+  "ttft_p95_ms": 581.4,
+  "safety_abort": {
+    "triggered": false,
+    "temp_c": null
+  },
+  "per_minute": [
+    {
+      "minute": 1,
+      "http_200": 106,
+      "http_429": 1324,
+      "comp_tokens": 11918,
+      "total_tokens": 21575,
+      "agg_tps": 198.6,
+      "ttft_p50_ms": 219.7,
+      "ttft_p95_ms": 763.1,
+      "avg_temp_c": null,
+      "avg_sm_mhz": null,
+      "avg_power_w": null
+    },
+    {
+      "minute": 2,
+      "http_200": 113,
+      "http_429": 1279,
+      "comp_tokens": 12670,
+      "total_tokens": 22983,
+      "agg_tps": 211.2,
+      "ttft_p50_ms": 216.6,
+      "ttft_p95_ms": 772.3,
+      "avg_temp_c": null,
+      "avg_sm_mhz": null,
+      "avg_power_w": null
+    },
+    {
+      "minute": 3,
+      "http_200": 114,
+      "http_429": 1269,
+      "comp_tokens": 12704,
+      "total_tokens": 23096,
+      "agg_tps": 211.7,
+      "ttft_p50_ms": 211.3,
+      "ttft_p95_ms": 365.3,
+      "avg_temp_c": null,
+      "avg_sm_mhz": null,
+      "avg_power_w": null
+    },
+    {
+      "minute": 4,
+      "http_200": 115,
+      "http_429": 1271,
+      "comp_tokens": 12735,
+      "total_tokens": 23225,
+      "agg_tps": 212.2,
+      "ttft_p50_ms": 211.8,
+      "ttft_p95_ms": 425.8,
+      "avg_temp_c": null,
+      "avg_sm_mhz": null,
+      "avg_power_w": null
+    },
+    {
+      "minute": 5,
+      "http_200": 113,
+      "http_429": 1239,
+      "comp_tokens": 12791,
+      "total_tokens": 23107,
+      "agg_tps": 213.2,
+      "ttft_p50_ms": 245.7,
+      "ttft_p95_ms": 514.7,
+      "avg_temp_c": null,
+      "avg_sm_mhz": null,
+      "avg_power_w": null
+    },
+    {
+      "minute": 6,
+      "http_200": 0,
+      "http_429": 8,
+      "comp_tokens": 0,
+      "total_tokens": 0,
+      "agg_tps": 0.0,
+      "ttft_p50_ms": 0.0,
+      "ttft_p95_ms": 0.0,
+      "avg_temp_c": null,
+      "avg_sm_mhz": null,
+      "avg_power_w": null
+    }
+  ],
+  "gpu_samples": []
+}

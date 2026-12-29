@@ -71,34 +71,6 @@ POSTS = [
         "[manifests/lab-a5](manifests/lab-a5/) · [Dev.to Post #08]",
         "manifests/lab-a5.md",
     ),
-    (
-        "blog/h1-rosa-hcp-day1-baseline-tco.md",
-        "track-h/h1-rosa-hcp-day1-baseline-tco.md",
-        "https://dev.to/michlin0825/from-bare-metal-to-managed-cloud-without-starting-over-designing-your-rosa-hcp-baseline-pgo",
-        "",
-        "",
-    ),
-    (
-        "blog/h2-rosa-hcp-regulated-perimeter.md",
-        "track-h/h2-rosa-hcp-regulated-perimeter.md",
-        "https://dev.to/michlin0825/the-only-version-regulated-enterprises-accept-private-rosa-hcp-inside-an-aws-sra-multi-account-3pkk",
-        "",
-        "",
-    ),
-    (
-        "blog/h3-rosa-hcp-karpenter-autonode-finops.md",
-        "track-h/h3-rosa-hcp-karpenter-autonode-finops.md",
-        "https://dev.to/michlin0825/rosa-hcp-karpenter-autonode-vs-cluster-autoscaler-cutting-compute-40-44k6",
-        "",
-        "",
-    ),
-    (
-        "blog/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md",
-        "track-h/h4-rosa-hcp-rhoai-keda-karpenter-gpu.md",
-        "https://dev.to/michlin0825/elastic-ai-on-rosa-hcp-rhoai-35-keda-karpenter-gpus-zero-drop-sse-375k",
-        "",
-        "",
-    ),
 ]
 
 MANIFEST_READMES = [
@@ -111,7 +83,6 @@ MANIFEST_READMES = [
 
 TRACK_HUBS = [
     ("tracks/track-a.md", "track-a/index.md"),
-    ("tracks/track-h.md", "track-h/index.md"),
 ]
 
 DEVTO_TO_DST = {

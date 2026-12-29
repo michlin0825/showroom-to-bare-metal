@@ -1,0 +1,26 @@
+{
+  "name": "llama32-3b-guidellm-c4",
+  "description": "Native RHOAI 3.5.7 EvalHub guidellm concurrent performance job (C=4) via governed MaaS Gateway",
+  "experiment": {
+    "name": "lab-a2-llama32-3b-evals"
+  },
+  "model": {
+    "url": "https://maas.apps.ai.lab.local/v1",
+    "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
+    "auth": {
+      "secret_ref": "model-auth"
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "concurrent",
+      "provider_id": "guidellm",
+      "parameters": {
+        "rate": 4,
+        "max_seconds": 20,
+        "prompt_tokens": 64,
+        "output_tokens": 64
+      }
+    }
+  ]
+}

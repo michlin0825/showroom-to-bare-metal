@@ -1,0 +1,46 @@
+# Lab A2 — Optional Red Hat W8A8-INT8 A/B Variant (LLMInferenceService v1alpha2)
+# Exact same digest as Lab A1 (`05b`) so Post #03 runs the 411-row Taiwan TMMLU+
+# accuracy gate and C=16/24 concurrency knee check before promoting quantized weights.
+# Restore FP16 baseline afterwards with: oc apply -f 06-sr-a2-project-and-llama32.yaml
+---
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata:
+  name: llama-32-3b-instruct
+  namespace: sr-a2-evalhub-maas
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/genai-asset: "true"
+  annotations:
+    openshift.io/display-name: "Llama-3.2-3B-Instruct (W8A8-INT8 Eval)"
+    opendatahub.io/hardware-profile-namespace: redhat-ods-applications
+    opendatahub.io/hardware-profile-name: nvidia-rtx-a1000-8gb
+    opendatahub.io/model-type: generative
+spec:
+  replicas: 1
+  model:
+    name: llama-32-3b-instruct
+    uri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:e03e3372be9b774e9724933cea5f5d915548f274bfe958cd5c9a5256e90fb1e5
+  router:
+    gateway:
+      refs:
+        - name: maas-default-gateway
+          namespace: openshift-ingress
+    route: {}
+  template:
+    containers:
+      - name: main
+        env:
+          - name: HF_HOME
+            value: /tmp/hf_home
+          - name: VLLM_ADDITIONAL_ARGS
+            value: "--dtype=auto --max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager --enable-force-include-usage"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 2Gi
+            nvidia.com/gpu: "1"
+          limits:
+            cpu: "4"
+            memory: 8Gi
+            nvidia.com/gpu: "1"

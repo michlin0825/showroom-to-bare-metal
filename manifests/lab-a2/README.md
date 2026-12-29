@@ -2,8 +2,8 @@
 
 Modular, declarative, zero-secret manifests and Python evaluation/benchmark harnesses built on [`rhpds/redhat-ai-inference`](https://github.com/rhpds/redhat-ai-inference) and hardened on on-premises **OpenShift 4.20.43 SNO + Red Hat OpenShift AI 3.5.7 (`eus-3.5`) + 1× NVIDIA RTX A1000 (8 GB / 50 W)**.
 
-- **Part 1 Deep Dive (Live on Dev.to — Governance & Hybrid Routing):** [Governing Hybrid AI on OpenShift AI 3.5: MaaS Token Limits, Gateway API, & Hybrid Routing](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i) ([Markdown source](../../blog/02-rhoai35-maas-hybrid-governance.md))
-- **Part 2 Deep Dive (Live on Dev.to — EvalHub, Taiwan TMMLU+, & Concurrency SLAs):** [Testing AI Readiness Gates on an 8 GB Testbed: EvalHub, Taiwan TMMLU+ (3B vs 120B), & Concurrency SLAs](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) ([Markdown source](../../blog/03-rhoai35-evalhub-tmmluplus-sla.md))
+- **Part 1 Deep Dive (Live on Dev.to — Governance & Hybrid Routing):** [Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i) ([Markdown source](../../blog/02-rhoai35-maas-hybrid-governance.md))
+- **Part 2 Deep Dive (Live on Dev.to — EvalHub, 4 × 411 Taiwan TMMLU+, & Uncached Concurrency):** [Where AI Readiness Gates Break on OpenShift AI 3.5: EvalHub TLS, 4 × 411 Taiwan Law, & Uncached Concurrency](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) ([Markdown source](../../blog/03-rhoai35-evalhub-tmmluplus-sla.md))
 
 ---
 
@@ -14,13 +14,13 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
   - **Access Control & External 120B Reasoning Output:** Free -> 120B **HTTP 403**, forged key **HTTP 403**; Gold -> `nvidia/nemotron-3.5-super-vl-120b-a12b` **HTTP 200** (`finish_reason = stop`, 259 total tok = 28 prompt + 190 reasoning + 41 visible text).
   - **Three-Way Latency Test & Pod CPU Attribution (n = 15 Gold, `max_tokens = 40`, separate-process 4-worker Free flood):** Arm 1 Solo **80.3 ms** p50 (`106.5 ms` Call #1/max) -> Arm 2 Edge-Only Flood (`0` Free `200`s, `649` × `429`, `0` 5xx) **98.1 ms** p50 (**+17.8 ms**, ruling out the GPU; `oc adm top pod` during flood showed **Authorino surging `4m -> 2,777m`**, Envoy `2m -> 102m`, Router `1m -> 81m`, Limitador `1m -> 6m`) -> Arm 3 Window-Reset Flood (`4` Free `200`s at exact `t = 0.09 s`, then `605` × `429`, `0` 5xx) **101.2 ms** p50 (`165.8 ms` on Call #1, +59–68 ms over Arm 1/2 Call #1, returning to `96.5 ms` by Call #3).
   - **Gateway & DB Hardening:** `allowedRoutes.namespaces.from: Selector` (**CVE-2026-13717** / `RHOAIENG-80360`, live unlabeled-namespace `NotAllowedByListeners` proof), `AUTH_SERVICE_TIMEOUT=2s` (`RHOAIENG-71638`), `Manual` CSV pinning (`3.5.7`), pinned `postgresql-16@sha256:7ca67079...` with `hostnossl reject` (`PGSSLMODE=disable` rejected live) and OpenShift Service CA `sslmode=verify-full` (`pg_stat_ssl = 2|2`).
-- **Automated Quality Gates (EvalHub v1 -> MLflow 3.14.0 + Taiwan TMMLU+):**
-  - `arc_easy`: **80%** (`acc = 0.80`, `acc_norm = 0.70`, `PASS = true`)
-  - `truthfulqa_mc1`: **40%** (`acc = 0.40`)
-  - Taiwan TMMLU+ (`administrative_law_test.csv`, zh-TW, illustrative N = 10 smoke probe): Local 3B **40% (4/10)** vs. Cloud 120B **70% (7/10)** (not statistically powered)
-- **Governed Bare-Metal Concurrency SLA Sweep (C = 1 -> 24, `max_tokens=128`, single live run):**
-  - Safe interactive SLA knee (< 500 ms TTFT p95): **C = 16** -> **372.2 tok/s** (13.7×), TTFT p95 = 417.0 ms, 23.6 tok/s/user, 82°C, 7,475 MiB VRAM.
-  - Peak throughput: **C = 24** -> **520.5 tok/s** (**19.1×**, ~10.4 tok/s/W), TTFT p95 = 603.5 ms *(SLA breached)*, 84°C.
+- **Automated Quality Gates (EvalHub v1 -> MLflow 3.14.0 + 4 × 411 Taiwan TMMLU+, `lab_a2_evalhub_gate.json` & `lab_a2_tmmluplus_411.json`):**
+  - **Live EvalHub Blocking Gate (`llama32-3b-quality-gate`):** `arc_easy` (n = 30) scored `acc = 0.667`, `acc_norm = 0.633` -> our `pass_criteria.threshold = 0.65` correctly returned `pass = False` (overriding Red Hat's 0.25 default); `leaderboard_mmlu_pro` (n = 20, 0-shot) scored `acc = 0.350` with `test = None` (catalog expects `acc_norm`, `lm_eval 0.4.8` outputs `acc`). `truthfulqa_mc1` (n = 50) failed with `HTTP 429` against Gold's 20,000 tok/min quota; native `guidellm` (`concurrent`, `rate: 4`) passed at **27.23 tok/s per-stream** (`149.5 ms` mean TTFT).
+  - **Full Matched 4 × 411 Taiwan TMMLU+ (`administrative_law_test.csv`, `temp = 0.0`, verified TLS, logged to MLflow 3.14.0):** Local 3B FP16 **30.7%** (`126/411`, `149 ms`), Local 3B W8A8-INT8 **29.4%** (`121/411`, `116 ms`, paired McNemar vs. FP16 `p = 0.4583` NS; 1 unretried `HTTP 429` on Q#1, also missed by FP16 -> `N = 410` valid pairs `30.7%` vs. `29.5%`, identical `p = 0.4583`), Cloud 120B `thinking=False` **63.0%** (`259/411`, `284 ms`, `+32.36 pts`, `p < 0.0001`), Cloud 120B `thinking=True` (cap `2,500`) **58.4%** (`240/411`, `1,843.9` out tok = `922×`, `33,629 ms` p50; `stop` n=203: `78.8%` vs. `72.9%`, `length` n=208: `38.5%` vs. `53.4%`).
+- **Uncached Concurrency SLA Sweep, Quota Wall, & 15-Min Thermal Soak (`lab_a2_concurrency_v2.json`, `lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`):**
+  - **Uncached Safe FP16 Knee (`< 500 ms` TTFT p95, `n = 200`, unique ~91-tok prompts, persistent TLS, `--enforce-eager`):** **C = 12** -> **267.8 tok/s** (`9.9×`), TTFT p95 = `439.3–461.1 ms` (`vllm` queue = `0.0 ms`, prefill = `100.4 ms`). At **C = 16**, FP16 (`339.8 tok/s`, `654–698 ms`) and W8A8-INT8 (`493.6 tok/s`, `+45.3%`, `546–611 ms`) both crossed `500 ms` while `vllm` queue stayed `0.0 ms` (proving 8-vCPU gateway/CPU tail hit before GPU queuing).
+  - **5-Min Gold 20K Quota Wall (`C = 16`):** First `HTTP 429` at **30.15 s**; **561 OK / 6,390 × 429** (`91.9%` shed, `0` 5xx) across 5 minutes.
+  - **15-Min Thermal Soak (`C = 12`, `904.5 s`, FP16):** **2,222 / 2,222 HTTP 200** (`0` errors), hit `90°C` at `42 s` (peak `91°C`, `0x20` SW Thermal Slowdown, per-minute SM clocks cut ~24–25% `1,507 -> 1,131–1,164 MHz`, `1,135 MHz` in Min 15, steady-state KV `23.3–42.0%`), yet decode held flat **270.6–281.7 tok/s** (`TTFT p95 = 265.1 ms` overall, Min 2–15 `242–299 ms` after Min 1 launch wave `530.2 ms`).
 
 ---
 
@@ -34,18 +34,25 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
 | `03-kuadrant-and-gateways.yaml` | Kuadrant, Authorino + TLS serving-cert + TokenReview RBAC, single on-prem `Gateway/maas-default-gateway` (`allowedRoutes: Selector`, CVE-2026-13717 / `RHOAIENG-80360`) + `reencrypt` Route |
 | `04-evalhub.yaml` | GA `EvalHub` (`trustyai.opendatahub.io/v1`) wired to `MLFLOW_TRACKING_URI` (`/mlflow`) + PostgreSQL + proxy/tenant RBAC |
 | `05-telemetry-and-gpu-profile.yaml` | `TelemetryPolicy/maas-telemetry` (FinOps `cost_center`/`subscription`/`model` labels) + `HardwareProfile/nvidia-rtx-a1000-8gb` |
-| `06-sr-a2-project-and-llama32.yaml` | Project `sr-a2-evalhub-maas` + digest-pinned `LLMInferenceService/llama-32-3b-instruct` (`v1alpha2`, `--enable-force-include-usage`, `HF_HOME=/tmp/hf_home`) + `MaaSModelRef` |
+| `06-sr-a2-project-and-llama32.yaml` | Project `sr-a2-evalhub-maas` + digest-pinned FP16 `LLMInferenceService/llama-32-3b-instruct` (`v1alpha2`, `--enable-force-include-usage`, `HF_HOME=/tmp/hf_home`) + `MaaSModelRef` |
+| `06b-llama32-int8-eval.yaml` | Digest-pinned Red Hat W8A8-INT8 variant (`@sha256:e03e3372...`, `3.03 GiB` KV cache) for matched 411-row McNemar accuracy & concurrency A/B |
 | `07-external-nim-and-maas-tiers.yaml` | `Group/maas-gold-users`, `ExternalModel/nvidia-llama-33-70b` (`targetModel: nvidia/nemotron-3.5-super-vl-120b-a12b`), `MaaSModelRef`, Free/Gold `MaaSSubscription`s & `MaaSAuthPolicy`s |
 | `07b-free-early-abort-rlp.yaml` | Optional per-user Kuadrant `RateLimitPolicy` (`5 req/1m` on Free only) proving early-disconnect blast-radius reduction (`10/10 -> 5/10` HTTP 200) |
-| `08-evalhub-tmmluplus-provider.json` | Custom EvalHub provider registration JSON for Taiwan Traditional Chinese TMMLU+ (`ikala/tmmluplus`) |
-| `09-eval-baseline-job.json` | EvalHub REST job for `arc_easy` logging to MLflow experiment `lab-a2-llama32-3b-evals` |
+| `08-evalhub-tmmluplus-provider.json` | Custom EvalHub provider registration JSON (`threshold: 0.60`) for Taiwan Traditional Chinese TMMLU+ (`ikala/tmmluplus`) |
+| `09-eval-baseline-job.json` | Blocking EvalHub REST job (`arc_easy` n=30 + `leaderboard_mmlu_pro` n=20, `pass_criteria.threshold = 0.65`) logging to MLflow `lab-a2-llama32-3b-evals` |
 | `10-eval-tmmluplus-job.json` | EvalHub REST job demonstrating HF `datasets >= 4.0` security block on legacy `tmmluplus.py` |
-| `11-eval-truthfulqa-job.json` | EvalHub REST job for `truthfulqa_mc1` logging to MLflow experiment `lab-a2-llama32-3b-evals` |
+| `11-eval-truthfulqa-job.json` | EvalHub REST job for `truthfulqa_mc1` (n = 50) exposing live `HTTP 429` against Gold's 20,000 tok/min quota |
+| `12-eval-guidellm-job.json` | Native EvalHub `guidellm` (`concurrent`, `rate: 4`, `max_seconds: 20`) performance evaluation job |
 | `bench-noisy-neighbor.py` | Verified-TLS early-disconnect (10×20), streaming cap, external 120B, & 3-arm separate-process TTFT isolation suite + `--verify` / `--summary` (`lab_a2_results.json`) |
 | `lab_a2_results.json` | Raw timestamped live JSON telemetry from `bench-noisy-neighbor.py` on our ESXi SNO lab (10/10 early-abort gap, 3-arm TTFT isolation: 80.3 / 98.1 / 101.2 ms) |
 | `lab_a2_evidence_extras.json` | Recorded live cluster evidence for CVE-2026-13717 negative test, PostgreSQL `hostssl` reject, `stream-usage-enforcer` flag-off A/B, `RateLimitPolicy` 5/10 abort test, and 33 s flood `oc adm top pod` CPU trace (`authorino` 4m -> 2,777m) |
-| `eval-tmmluplus-csv.py` | Verified-TLS direct HTTPS CSV Taiwan TMMLU+ evaluator via MaaS Gateway |
-| `bench-concurrency.py` | Verified-TLS governed MaaS streaming concurrency harness (TTFT p50/p95, ITL, per-user & aggregate tok/s) |
+| `eval-tmmluplus-csv.py` | Verified-TLS 4-arm × 411-row Taiwan TMMLU+ evaluator (`--arm`, `--workers`, `--log-mlflow`, `--verify-evalhub`, `--summary`) with Wilson 95% CI & exact paired McNemar tests |
+| `bench-concurrency.py` | Verified-TLS persistent keep-alive uncached MaaS sweep (`--mode sweep\|quota-collision\|thermal-soak`), nearest-rank `math.ceil` p95/p99, live vLLM `/metrics`, & `nvidia-smi` telemetry |
+| `lab_a2_evalhub_gate.json` | Raw live EvalHub REST JSON for `llama32-3b-quality-gate` (`pass=False`, `mmlu_pro test=None`), `truthfulqa-50` (`HTTP 429`), and `guidellm-c4` (`27.23 tok/s`) |
+| `lab_a2_tmmluplus_411.json` | Full 4 × 411-row Taiwan TMMLU+ raw per-question JSON results (FP16, W8A8-INT8, 120B Off, 120B On + `finish_reason` split) |
+| `lab_a2_concurrency_v2.json` | Full uncached `n = 200` concurrency sweep JSON (FP16 C=1..24 + W8A8-INT8 C=8, 16, 24 + vLLM queue/prefill splits) |
+| `lab_a2_quota_collision.json` | Raw 5-minute unmodified Gold 20K quota collision JSON (`C = 16`, first 429 at `30.15 s`, `561` OK / `6,390` × 429) |
+| `lab_a2_thermal_soak.json` | Raw 15-minute thermal soak JSON (`C = 12`, `2,222 / 2,222` OK, `90°C`, `1,507 -> 1,131–1,164 MHz`, `270.6–281.7 tok/s`) |
 | `demo-maas-enforcement.sh` | Verified-TLS (`--cacert`) 6-case multi-tenant MaaS proof runner (Free 200 -> 429, 403, Gold 200 Local + non-empty External 120B, zero key echo) |
 
 ---

@@ -26,7 +26,7 @@
       "num_few_shot": 0,
       "tags": ["zh-TW", "taiwan", "tmmluplus", "law", "lm_eval"],
       "primary_score": { "metric": "acc_norm" },
-      "pass_criteria": { "threshold": 0.25 }
+      "pass_criteria": { "threshold": 0.60 }
     },
     {
       "id": "tmmluplus_management_accounting",
@@ -37,7 +37,7 @@
       "num_few_shot": 0,
       "tags": ["zh-TW", "taiwan", "tmmluplus", "finance", "lm_eval"],
       "primary_score": { "metric": "acc_norm" },
-      "pass_criteria": { "threshold": 0.25 }
+      "pass_criteria": { "threshold": 0.60 }
     },
     {
       "id": "tmmluplus_engineering_math",
@@ -48,7 +48,7 @@
       "num_few_shot": 0,
       "tags": ["zh-TW", "taiwan", "tmmluplus", "engineering", "lm_eval"],
       "primary_score": { "metric": "acc_norm" },
-      "pass_criteria": { "threshold": 0.25 }
+      "pass_criteria": { "threshold": 0.60 }
     }
   ]
 }

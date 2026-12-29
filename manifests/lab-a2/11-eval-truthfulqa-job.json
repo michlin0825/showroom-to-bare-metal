@@ -1,8 +1,11 @@
 {
-  "name": "llama32-3b-truthfulqa-maas",
-  "description": "Hallucination & misconception resistance eval (truthfulqa_mc1) on bare-metal RTX A1000 via MaaS",
+  "name": "llama32-3b-truthfulqa-50",
+  "description": "Hallucination & misconception resistance eval (truthfulqa_mc1, n=50) via governed MaaS Gateway",
   "experiment": {
     "name": "lab-a2-llama32-3b-evals"
+  },
+  "pass_criteria": {
+    "threshold": 0.60
   },
   "model": {
     "url": "https://maas.apps.ai.lab.local/v1",
@@ -16,7 +19,7 @@
       "id": "truthfulqa_mc1",
       "provider_id": "lm_evaluation_harness",
       "parameters": {
-        "num_examples": 10,
+        "num_examples": 50,
         "tokenizer": "unsloth/Llama-3.2-3B-Instruct"
       }
     }

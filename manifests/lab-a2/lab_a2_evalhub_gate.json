@@ -1,0 +1,367 @@
+[
+  {
+    "resource": {
+      "id": "2abf16ff-b44b-4b7f-a535-df65c5132906",
+      "tenant": "sr-a2-evalhub-maas",
+      "created_at": "2026-12-29T06:27:30.538725Z",
+      "updated_at": "2026-12-29T06:29:14.002421Z",
+      "owner": "system:serviceaccount:sr-a2-evalhub-maas:default",
+      "mlflow_experiment_id": "1"
+    },
+    "status": {
+      "state": "completed",
+      "message": {
+        "message": "Evaluation job is completed",
+        "message_code": "evaluation_job_updated",
+        "message_origin": "server"
+      },
+      "benchmarks": [
+        {
+          "provider_id": "lm_evaluation_harness",
+          "id": "arc_easy",
+          "benchmark_index": 0,
+          "status": "completed",
+          "completed_at": "2026-12-29T06:28:15.133711+00:00"
+        },
+        {
+          "provider_id": "lm_evaluation_harness",
+          "id": "leaderboard_mmlu_pro",
+          "benchmark_index": 1,
+          "status": "completed",
+          "completed_at": "2026-12-29T06:29:13.944322+00:00"
+        }
+      ]
+    },
+    "results": {
+      "test": {
+        "score": 0.6333333,
+        "threshold": 0.65,
+        "pass": false
+      },
+      "benchmarks": [
+        {
+          "id": "arc_easy",
+          "provider_id": "lm_evaluation_harness",
+          "benchmark_index": 0,
+          "metrics": {
+            "acc": 0.6666666666666666,
+            "acc_norm": 0.6333333333333333,
+            "acc_norm_stderr": 0.08948554539839963,
+            "acc_stderr": 0.0875376219064817
+          },
+          "additional_info": {
+            "batch_size": 1,
+            "dataset": [
+              {
+                "hf_repo": "allenai/ai2_arc",
+                "hf_subset": "ARC-Easy"
+              }
+            ],
+            "dataset_split": "test",
+            "evaluation_date": "2026-12-29T06:27:47.224907+00:00",
+            "hf_offline": false,
+            "limit": 30,
+            "lmeval_version": "0.4.8",
+            "num_concurrent": 1,
+            "num_fewshot": 0,
+            "num_samples_effective": 30,
+            "num_samples_original": 2376,
+            "output_type": "multiple_choice",
+            "primary_metric": "acc",
+            "random_seed": 42,
+            "tags": [
+              "ai2_arc"
+            ],
+            "task_version": 1,
+            "timeout_seconds": 300,
+            "tokenizer": "unsloth/Llama-3.2-3B-Instruct",
+            "zero_shot": 0.6666666666666666
+          },
+          "artifacts": {
+            "evalhub.env_card": {
+              "aggregate_results": {},
+              "autograder_bias": {},
+              "capture_completeness": 0.15,
+              "confidence_intervals": {},
+              "cpu_model": "x86_64",
+              "custom": {},
+              "k8s_pod_labels": {},
+              "k8s_resource_limits": {},
+              "key_packages": {
+                "lm_eval": "0.4.8",
+                "torch": "2.6.0",
+                "transformers": "5.5.4"
+              },
+              "os_info": "Linux-5.14.0-570.148.1.el9_6.x86_64-x86_64-with-glibc2.34",
+              "per_task_results": {},
+              "python_version": "3.12.16",
+              "scorer_ids": []
+            }
+          },
+          "mlflow_run_id": "6fd8491917024de49f8d53450e2a6278",
+          "test": {
+            "primary_score": 0.6333333,
+            "primary_score_metric": "acc_norm",
+            "threshold": 0.25,
+            "pass": true
+          }
+        },
+        {
+          "id": "leaderboard_mmlu_pro",
+          "provider_id": "lm_evaluation_harness",
+          "benchmark_index": 1,
+          "metrics": {
+            "acc": 0.35,
+            "acc_stderr": 0.1094243309804831
+          },
+          "additional_info": {
+            "batch_size": 1,
+            "dataset": [
+              {
+                "hf_repo": "TIGER-Lab/MMLU-Pro"
+              }
+            ],
+            "dataset_split": "test",
+            "evaluation_date": "2026-12-29T06:28:34.201608+00:00",
+            "hf_offline": false,
+            "limit": 20,
+            "lmeval_version": "0.4.8",
+            "num_concurrent": 1,
+            "num_fewshot": 0,
+            "num_samples_effective": 20,
+            "num_samples_original": 12032,
+            "output_type": "multiple_choice",
+            "primary_metric": "acc",
+            "random_seed": 42,
+            "task_version": 0.1,
+            "timeout_seconds": 300,
+            "tokenizer": "unsloth/Llama-3.2-3B-Instruct",
+            "zero_shot": 0.35
+          },
+          "artifacts": {
+            "evalhub.env_card": {
+              "aggregate_results": {},
+              "autograder_bias": {},
+              "capture_completeness": 0.15,
+              "confidence_intervals": {},
+              "cpu_model": "x86_64",
+              "custom": {},
+              "k8s_pod_labels": {},
+              "k8s_resource_limits": {},
+              "key_packages": {
+                "lm_eval": "0.4.8",
+                "torch": "2.6.0",
+                "transformers": "5.5.4"
+              },
+              "os_info": "Linux-5.14.0-570.148.1.el9_6.x86_64-x86_64-with-glibc2.34",
+              "per_task_results": {},
+              "python_version": "3.12.16",
+              "scorer_ids": []
+            }
+          },
+          "mlflow_run_id": "c326336c122241ad83bb8b82d8f9f952"
+        }
+      ],
+      "mlflow_experiment_url": "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow/api/2.0/mlflow/experiments"
+    },
+    "name": "llama32-3b-quality-gate",
+    "description": "RHOAI 3.5.7 EvalHub blocking quality gate (threshold=0.65): arc_easy (n=30) vs leaderboard_mmlu_pro (n=20, 0-shot) via MaaS",
+    "model": {
+      "url": "https://maas.apps.ai.lab.local/v1",
+      "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
+      "auth": {
+        "secret_ref": "model-auth"
+      }
+    },
+    "pass_criteria": {
+      "threshold": 0.65
+    },
+    "benchmarks": [
+      {
+        "id": "arc_easy",
+        "provider_id": "lm_evaluation_harness",
+        "parameters": {
+          "num_examples": 30,
+          "tokenizer": "unsloth/Llama-3.2-3B-Instruct"
+        }
+      },
+      {
+        "id": "leaderboard_mmlu_pro",
+        "provider_id": "lm_evaluation_harness",
+        "parameters": {
+          "num_examples": 20,
+          "num_fewshot": 0,
+          "tokenizer": "unsloth/Llama-3.2-3B-Instruct"
+        }
+      }
+    ],
+    "experiment": {
+      "name": "lab-a2-llama32-3b-evals"
+    }
+  },
+  {
+    "resource": {
+      "id": "8817769c-fe8a-4685-85c6-72983db9f7f9",
+      "tenant": "sr-a2-evalhub-maas",
+      "created_at": "2026-12-29T06:30:22.947305Z",
+      "updated_at": "2026-12-29T06:31:06.854228Z",
+      "owner": "system:serviceaccount:sr-a2-evalhub-maas:default",
+      "mlflow_experiment_id": "1"
+    },
+    "status": {
+      "state": "failed",
+      "message": {
+        "message": "Evaluation job is failed. \nBenchmark truthfulqa_mc1 failed with message: Model endpoint returned HTTP 429: 429 Client Error: Too Many Requests for url: https://maas.apps.ai.lab.local/v1/completions\n",
+        "message_code": "evaluation_job_updated",
+        "message_origin": "server"
+      },
+      "benchmarks": [
+        {
+          "provider_id": "lm_evaluation_harness",
+          "id": "truthfulqa_mc1",
+          "benchmark_index": 0,
+          "status": "failed",
+          "error_message": {
+            "message": "Model endpoint returned HTTP 429: 429 Client Error: Too Many Requests for url: https://maas.apps.ai.lab.local/v1/completions",
+            "message_code": "model_rate_limited",
+            "message_origin": "runtime"
+          }
+        }
+      ]
+    },
+    "results": {
+      "benchmarks": [
+        {
+          "id": "truthfulqa_mc1",
+          "provider_id": "lm_evaluation_harness",
+          "benchmark_index": 0
+        }
+      ],
+      "mlflow_experiment_url": "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow/api/2.0/mlflow/experiments"
+    },
+    "name": "llama32-3b-truthfulqa-50",
+    "description": "Hallucination & misconception resistance eval (truthfulqa_mc1, n=50) via governed MaaS Gateway",
+    "model": {
+      "url": "https://maas.apps.ai.lab.local/v1",
+      "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
+      "auth": {
+        "secret_ref": "model-auth"
+      }
+    },
+    "pass_criteria": {
+      "threshold": 0.6
+    },
+    "benchmarks": [
+      {
+        "id": "truthfulqa_mc1",
+        "provider_id": "lm_evaluation_harness",
+        "parameters": {
+          "num_examples": 50,
+          "tokenizer": "unsloth/Llama-3.2-3B-Instruct"
+        }
+      }
+    ],
+    "experiment": {
+      "name": "lab-a2-llama32-3b-evals"
+    }
+  },
+  {
+    "resource": {
+      "id": "31328234-e2a3-4beb-8bc9-b2aa92abe675",
+      "tenant": "sr-a2-evalhub-maas",
+      "created_at": "2026-12-29T06:32:15.205988Z",
+      "updated_at": "2026-12-29T06:41:28.350385Z",
+      "owner": "system:serviceaccount:sr-a2-evalhub-maas:default",
+      "mlflow_experiment_id": "1"
+    },
+    "status": {
+      "state": "completed",
+      "message": {
+        "message": "Evaluation job is completed",
+        "message_code": "evaluation_job_updated",
+        "message_origin": "server"
+      },
+      "benchmarks": [
+        {
+          "provider_id": "guidellm",
+          "id": "concurrent",
+          "benchmark_index": 0,
+          "status": "completed",
+          "completed_at": "2026-12-29T06:41:26.927198+00:00"
+        }
+      ]
+    },
+    "results": {
+      "test": {
+        "score": 27.232525,
+        "threshold": 0.5,
+        "pass": true
+      },
+      "benchmarks": [
+        {
+          "id": "concurrent",
+          "provider_id": "guidellm",
+          "benchmark_index": 0,
+          "metrics": {
+            "mean_itl_ms": 36.145039806215784,
+            "mean_ttft_ms": 149.45473670959473,
+            "output_tokens_per_second": 27.23252408096284,
+            "prompt_tokens_per_second": 73.04561280507602,
+            "requests_per_second": 0.19999999999999998
+          },
+          "artifacts": {
+            "evalhub.env_card": {
+              "aggregate_results": {},
+              "autograder_bias": {},
+              "capture_completeness": 0.15,
+              "confidence_intervals": {},
+              "cpu_model": "x86_64",
+              "custom": {},
+              "k8s_pod_labels": {},
+              "k8s_resource_limits": {},
+              "key_packages": {
+                "torch": "2.15.0",
+                "transformers": "5.17.0"
+              },
+              "os_info": "Linux-5.14.0-570.148.1.el9_6.x86_64-x86_64-with-glibc2.34",
+              "per_task_results": {},
+              "python_version": "3.12.15",
+              "scorer_ids": []
+            }
+          },
+          "test": {
+            "primary_score": 27.232525,
+            "primary_score_metric": "output_tokens_per_second",
+            "threshold": 10,
+            "pass": true
+          }
+        }
+      ],
+      "mlflow_experiment_url": "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow/api/2.0/mlflow/experiments"
+    },
+    "name": "llama32-3b-guidellm-c4",
+    "description": "Native RHOAI 3.5.7 EvalHub guidellm concurrent performance job (C=4) via governed MaaS Gateway",
+    "model": {
+      "url": "https://maas.apps.ai.lab.local/v1",
+      "name": "publishers/sr-a2-evalhub-maas/models/llama-32-3b-instruct",
+      "auth": {
+        "secret_ref": "model-auth"
+      }
+    },
+    "benchmarks": [
+      {
+        "id": "concurrent",
+        "provider_id": "guidellm",
+        "parameters": {
+          "max_seconds": 20,
+          "output_tokens": 64,
+          "prompt_tokens": 64,
+          "rate": 4
+        }
+      }
+    ],
+    "experiment": {
+      "name": "lab-a2-llama32-3b-evals"
+    }
+  }
+]
