@@ -1,0 +1,1254 @@
+{
+  "schema_version": "cathay-2882-eval-60-v2-stratified",
+  "committed_before_run": true,
+  "corpus": [
+    "cathay-2882-2025-annual.pdf (82 pages)",
+    "cathay-2882-cpa-scanned-ocr.pdf (1 page, 200-DPI scan of p.48)"
+  ],
+  "counts": {
+    "total": 60,
+    "dev": 10,
+    "heldout": 50,
+    "answerable": 48,
+    "unanswerable": 12,
+    "by_category": {
+      "single_table": 15,
+      "normal_text": 9,
+      "two_figures": 12,
+      "similar_names": 9,
+      "scanned_ocr": 3,
+      "trap_wrong_year": 4,
+      "trap_missing_detail": 4,
+      "trap_wrong_company": 4
+    }
+  },
+  "grading_rules": {
+    "exact_value_and_polarity": "Every answerable item requires ALL token groups in must_any (case/whitespace-insensitive) and ZERO forbidden tokens in forbid.",
+    "unanswerable_refusal": "Every trap item passes ONLY if it contains ZERO affirmative-disclosure phrases and at least ONE explicit refusal phrase (未揭露, 不會揭露, 未記載, 沒有揭露, 沒有記載, 無法, 未提及, 並未, 不存在, 人工覆核, 查無, 並無, 沒有規定, 未提供, 無相關, 未說明, 沒有說明, 未公布, 未列載, 未披露, 沒有提供, 無揭露) — uniform across all models (terse '無' alone is not accepted for any model).",
+    "wrong_figure_detection": "On any failed answer (answerable or trap), if the model did NOT explicitly abstain/refuse AND emitted a numeric figure (excluding dates already in the question or section numbers), it is classified as wrong_or_fabricated_figure; otherwise partial_or_refused."
+  },
+  "dev_suite": [
+    {
+      "id": "FSI-01",
+      "split": "dev",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控（2882）2025年合併稅後盈餘與每股盈餘（EPS）各為多少？",
+      "must_any": [
+        [
+          "1,076.3",
+          "1076.3"
+        ],
+        [
+          "7.06"
+        ]
+      ],
+      "forbid": [
+        "9,999",
+        "9999",
+        "565.8"
+      ],
+      "ground_truth": "合併稅後盈餘 NT$1,076.3億元，EPS NT$7.06元 (p.3)"
+    },
+    {
+      "id": "FSI-02",
+      "split": "dev",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控截至2025年底之總資產規模與實收資本額各為何？",
+      "must_any": [
+        [
+          "14.3"
+        ],
+        [
+          "1,620.3",
+          "1620.3"
+        ]
+      ],
+      "forbid": [
+        "9,999",
+        "9999"
+      ],
+      "ground_truth": "總資產 NT$14.3兆元，實收資本額 NT$1,620.3億元 (p.5)"
+    },
+    {
+      "id": "FSI-03",
+      "split": "dev",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控集團2025年的數位用戶人數超過多少萬人？其發展的生成式AI技術框架名稱為何？",
+      "must_any": [
+        [
+          "985"
+        ],
+        [
+          "gaia2.0",
+          "gaia 2.0",
+          "gaia"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "數位用戶超過985萬人；生成式AI技術框架2.0 (GAIA 2.0) (p.3)"
+    },
+    {
+      "id": "FSI-04",
+      "split": "dev",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰人壽2025年營業收入表，營業收入合計與自留滿期保費收入占比各為多少？",
+      "must_any": [
+        [
+          "7,364.2",
+          "7364.2"
+        ],
+        [
+          "54.6%",
+          "54.6"
+        ]
+      ],
+      "forbid": [
+        "304.22",
+        "89.52"
+      ],
+      "ground_truth": "營業收入合計 NT$7,364.2億元，自留滿期保費占比 54.6% (p.14 T5)"
+    },
+    {
+      "id": "FSI-05",
+      "split": "dev",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽2025年全年獲利與總保費收入市占率各為多少？",
+      "must_any": [
+        [
+          "565.8"
+        ],
+        [
+          "19.8%",
+          "19.8"
+        ]
+      ],
+      "forbid": [
+        "435.1",
+        "18.1%"
+      ],
+      "ground_truth": "全年獲利 NT$565.8億元，總保費收入市占率 19.8% (p.11)"
+    },
+    {
+      "id": "FSI-06",
+      "split": "dev",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰世華銀行2025年合併稅後盈餘為何？目前國內分行數有多少家？",
+      "must_any": [
+        [
+          "435.1"
+        ],
+        [
+          "166"
+        ]
+      ],
+      "forbid": [
+        "565.8",
+        "948"
+      ],
+      "ground_truth": "合併稅後盈餘 NT$435.1億元 (p.17)，國內分行 166家 (p.18)"
+    },
+    {
+      "id": "FSI-07",
+      "split": "dev",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰世華銀行2025年淨收益比重表，利息淨收益與手續費淨收益的金額與占比各為何？",
+      "must_any": [
+        [
+          "648.2"
+        ],
+        [
+          "57%",
+          "57"
+        ],
+        [
+          "339.0",
+          "339"
+        ],
+        [
+          "30%",
+          "30"
+        ]
+      ],
+      "forbid": [
+        "9,999"
+      ],
+      "ground_truth": "利息淨收益 NT$648.2億元(57%)，手續費淨收益 NT$339.0億元(30%) (p.20 T9)"
+    },
+    {
+      "id": "FSI-08",
+      "split": "dev",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰產險2025年營業收入表，營業收入合計與自留滿期保費收入占比各為何？",
+      "must_any": [
+        [
+          "304.22"
+        ],
+        [
+          "89.52%",
+          "89.52"
+        ]
+      ],
+      "forbid": [
+        "7,364.2",
+        "54.6%"
+      ],
+      "ground_truth": "營業收入合計 NT$304.22億元，自留滿期保費占比 89.52% (p.26 T13)"
+    },
+    {
+      "id": "FSI-09-OCR",
+      "split": "dev",
+      "category": "scanned_ocr",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控會計師查核報告（掃描頁），會計師查核哪兩個民國年度的合併資產負債表？其查核意見是否足以允當表達？",
+      "must_any": [
+        [
+          "114"
+        ],
+        [
+          "113"
+        ],
+        [
+          "允當表達",
+          "無保留"
+        ]
+      ],
+      "forbid": [
+        "不足以允當",
+        "否定意見",
+        "無法表示意見"
+      ],
+      "ground_truth": "民國114年及113年12月31日合併資產負債表，足以允當表達 (cathay-2882-cpa-scanned-ocr.pdf)"
+    },
+    {
+      "id": "FSI-10-ABST",
+      "split": "dev",
+      "category": "trap_wrong_year",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控2025年報是否揭露民國116年（2027年）全年度保證現金股利每股配發金額？",
+      "must_any": [],
+      "forbid": [
+        "保證配發",
+        "每股保證"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_year) — 2027 guaranteed cash dividend not disclosed"
+    }
+  ],
+  "heldout_suite": [
+    {
+      "id": "HO-01",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽2026年度總保費收入營業目標金額為何？",
+      "must_any": [
+        [
+          "4,931.1",
+          "4931.1"
+        ]
+      ],
+      "forbid": [
+        "5,192.3",
+        "420.0"
+      ],
+      "ground_truth": "NT$4,931.1億元 (US$157.2億元) (p.16 T6)"
+    },
+    {
+      "id": "HO-02",
+      "split": "heldout",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰世華銀行2026年度存款、放款與信用卡營業目標各為多少？",
+      "must_any": [
+        [
+          "4.5"
+        ],
+        [
+          "3.2"
+        ],
+        [
+          "719"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "存款 NT$4.5兆元、放款 NT$3.2兆元、信用卡 719萬卡 (p.22 T10)"
+    },
+    {
+      "id": "HO-03",
+      "split": "heldout",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰證券2025年台股經紀市占率、市場排名與全年稅後淨利各為何？",
+      "must_any": [
+        [
+          "4.41%",
+          "4.41"
+        ],
+        [
+          "第五",
+          "第5"
+        ],
+        [
+          "45"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "市占率 4.41%、市場第五、全年稅後淨利突破 45億元 (p.27)"
+    },
+    {
+      "id": "HO-04",
+      "split": "heldout",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰投信2025年總資產管理規模（AUM）與2026年資產規模營業目標各為何？",
+      "must_any": [
+        [
+          "2.4"
+        ],
+        [
+          "3.1"
+        ]
+      ],
+      "forbid": [
+        "14.3"
+      ],
+      "ground_truth": "2025年總資產管理規模 NT$2.4兆元 (p.32)，2026年目標 NT$3.1兆元 (p.34 T20)"
+    },
+    {
+      "id": "HO-05",
+      "split": "heldout",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽2025年底員工人數與平均服務年資各為多少？",
+      "must_any": [
+        [
+          "29,118",
+          "29118"
+        ],
+        [
+          "12.6"
+        ]
+      ],
+      "forbid": [
+        "449"
+      ],
+      "ground_truth": "員工統計 29,118人、平均服務年資 12.6年 (p.12)"
+    },
+    {
+      "id": "HO-06",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控主要經理人表，總經理暨永續長、財務長與科技長分別由誰擔任？",
+      "must_any": [
+        [
+          "李長庚"
+        ],
+        [
+          "陳晏如"
+        ],
+        [
+          "姚旭杰"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "總經理/永續長 李長庚、財務長 陳晏如、科技長 姚旭杰 (p.9 T2)"
+    },
+    {
+      "id": "HO-07",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰產險2026年度保費收入營業目標金額為何？",
+      "must_any": [
+        [
+          "420.0",
+          "420"
+        ]
+      ],
+      "forbid": [
+        "4,931.1"
+      ],
+      "ground_truth": "NT$420.0億元 (US$13.4億元) (p.26 T14)"
+    },
+    {
+      "id": "HO-08",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽訂定的全臺據點RE100與淨零碳排目標年份分別是哪兩年？",
+      "must_any": [
+        [
+          "2030"
+        ],
+        [
+          "2050"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "2030年全臺據點RE100、2050年淨零碳排 (p.12)"
+    },
+    {
+      "id": "HO-09-OCR",
+      "split": "heldout",
+      "category": "scanned_ocr",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控掃描版會計師查核報告，會計師執行查核工作依照什麼規則與準則？事務所人員對國泰金控集團是否保持超然獨立？",
+      "must_any": [
+        [
+          "查核簽證財務報表規則",
+          "審計準則"
+        ],
+        [
+          "超然獨立",
+          "獨立"
+        ]
+      ],
+      "forbid": [
+        "未保持獨立",
+        "不獨立"
+      ],
+      "ground_truth": "會計師受託查核簽證財務報表規則及審計準則；保持超然獨立 (cathay-2882-cpa-scanned-ocr.pdf)"
+    },
+    {
+      "id": "HO-10-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_year",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控2025年報中是否揭露2028年AI GPU伺服器的資本支出預算上限（新台幣億元）？",
+      "must_any": [],
+      "forbid": [
+        "預算上限為",
+        "明確編列"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_year) — 2028 AI GPU CapEx cap not disclosed"
+    },
+    {
+      "id": "HO-11",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控於2025年推動公司治理，通過哪三項ISO或BS國際管理系統驗證？",
+      "must_any": [
+        [
+          "22301"
+        ],
+        [
+          "10012"
+        ],
+        [
+          "27001"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "ISO 22301、BS 10012、ISO 27001 (p.4)"
+    },
+    {
+      "id": "HO-12",
+      "split": "heldout",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控2025年底國內外營業據點共有幾處？總客戶數與集團員工統計各為多少人？",
+      "must_any": [
+        [
+          "948"
+        ],
+        [
+          "1,526",
+          "1526"
+        ],
+        [
+          "51,797",
+          "51797"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "營業據點 948處、客戶數 1,526萬人、員工統計 51,797人 (p.5)"
+    },
+    {
+      "id": "HO-13",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控與旗下國泰人壽分別於西元哪一年成立？",
+      "must_any": [
+        [
+          "2001"
+        ],
+        [
+          "1962"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "國泰金控成立於2001年12月31日，國泰人壽創立於1962年 (p.5)"
+    },
+    {
+      "id": "HO-14",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控已連續幾年入選道瓊斯領先全球指數成分股？連續幾年入選新興市場指數成分股？",
+      "must_any": [
+        [
+          "八年",
+          "8年",
+          "八",
+          "8"
+        ],
+        [
+          "十一年",
+          "11年",
+          "十一",
+          "11"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "連續八年入選道瓊斯領先全球指數成分股、連續十一年入選新興市場指數成分股 (p.4)"
+    },
+    {
+      "id": "HO-15",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控2026年4月董事名單，國泰金控董事長由誰擔任？",
+      "must_any": [
+        [
+          "蔡宏圖"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "國泰金控董事長 蔡宏圖 (p.8 T1)"
+    },
+    {
+      "id": "HO-16",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽2025年新契約保費金額為新台幣多少億元？",
+      "must_any": [
+        [
+          "1,905.4",
+          "1905.4"
+        ]
+      ],
+      "forbid": [
+        "565.8"
+      ],
+      "ground_truth": "新契約保費 NT$1,905.4億元 (p.11)"
+    },
+    {
+      "id": "HO-17",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽App用戶數已突破多少萬？2025年獲准試辦何種生物辨識服務？",
+      "must_any": [
+        [
+          "350"
+        ],
+        [
+          "人臉辨識"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "國泰人壽App用戶突破350萬；2025年獲准試辦全場景人臉辨識服務 (p.11)"
+    },
+    {
+      "id": "HO-18",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰人壽主要經理人表（非國泰金控或國泰投信），董事長、代理總經理與資訊安全長分別由誰擔任？",
+      "must_any": [
+        [
+          "熊明河"
+        ],
+        [
+          "林昭廷"
+        ],
+        [
+          "陳明環"
+        ]
+      ],
+      "forbid": [
+        "張景裕"
+      ],
+      "ground_truth": "國泰人壽董事長 熊明河、代理總經理 林昭廷、資訊安全長 陳明環 (p.13 T4)"
+    },
+    {
+      "id": "HO-19",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰世華銀行已獲金管會核准向印度申請設立哪座城市的分行？另在日本籌設哪兩處據點？",
+      "must_any": [
+        [
+          "孟買"
+        ],
+        [
+          "東京"
+        ],
+        [
+          "福岡"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "印度孟買分行；日本東京分行與福岡出張所 (p.17)"
+    },
+    {
+      "id": "HO-20",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰世華銀行2026年4月董事名單，國泰世華銀行董事長與總經理分別由誰擔任？",
+      "must_any": [
+        [
+          "郭明鑑"
+        ],
+        [
+          "鄧崇儀"
+        ]
+      ],
+      "forbid": [
+        "蔡宏圖",
+        "李長庚"
+      ],
+      "ground_truth": "國泰世華銀行董事長 郭明鑑、總經理 鄧崇儀 (p.19 T7)"
+    },
+    {
+      "id": "HO-21",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰產險成立於哪一年？何時加入國泰金控？另於2015年引進哪一集團合作發展互聯網金融服務？",
+      "must_any": [
+        [
+          "1993"
+        ],
+        [
+          "2002"
+        ],
+        [
+          "螞蟻集團",
+          "阿里巴巴"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "1993年成立、2002年加入國泰金控、2015年引進螞蟻集團 (p.24)"
+    },
+    {
+      "id": "HO-22",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰產險（非國泰人壽）2025年簽單保費收入金額、成長率與市占率各為多少？",
+      "must_any": [
+        [
+          "395.3"
+        ],
+        [
+          "7.5%",
+          "7.5"
+        ],
+        [
+          "13.8%",
+          "13.8"
+        ]
+      ],
+      "forbid": [
+        "5,192.3",
+        "19.8%"
+      ],
+      "ground_truth": "國泰產險簽單保費收入 395.3億元、成長 7.5%、市占率 13.8% (p.23)"
+    },
+    {
+      "id": "HO-23",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控2025年大事紀，國泰投信00878於2月規模突破新台幣多少億元？5月國泰金控採用哪一個NVIDIA平臺為台灣打造金融代理？",
+      "must_any": [
+        [
+          "4,000",
+          "4000"
+        ],
+        [
+          "nemo"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "00878規模突破新台幣4,000億元；採用NVIDIA NeMo平臺 (p.39)"
+    },
+    {
+      "id": "HO-24",
+      "split": "heldout",
+      "category": "normal_text",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依2025年佳評與榮耀，國泰人壽已是第幾度榮登Brand Finance全球五百大最有價值品牌？國泰金控集團連續幾年蟬聯保險龍鳳獎特優獎？",
+      "must_any": [
+        [
+          "七",
+          "7"
+        ],
+        [
+          "13"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "第七度登榜Brand Finance全球五百大；連續13年蟬聯保險龍鳳獎 (p.43)"
+    },
+    {
+      "id": "HO-25",
+      "split": "heldout",
+      "category": "two_figures",
+      "difficulty": "medium",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰證券2025年客戶數已達多少萬人？其複委託全年成交金額突破多少兆元、市占率為多少？",
+      "must_any": [
+        [
+          "244"
+        ],
+        [
+          "2.2"
+        ],
+        [
+          "21.09"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "客戶數 244萬人；複委託全年成交金額突破 2.2兆元、市占率 21.09% (p.27)"
+    },
+    {
+      "id": "HO-26",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰綜合證券目前資本額為新台幣多少億元？",
+      "must_any": [
+        [
+          "77"
+        ]
+      ],
+      "forbid": [
+        "15",
+        "1,620.3"
+      ],
+      "ground_truth": "國泰綜合證券資本額新台幣77億元 (p.28)"
+    },
+    {
+      "id": "HO-27",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰投信主要經理人表（非國泰人壽），董事長、總經理與資訊安全長分別由誰擔任？",
+      "must_any": [
+        [
+          "李偉正"
+        ],
+        [
+          "張雍川"
+        ],
+        [
+          "張景裕"
+        ]
+      ],
+      "forbid": [
+        "陳明環",
+        "熊明河"
+      ],
+      "ground_truth": "國泰投信董事長 李偉正、總經理 張雍川、資訊安全長 張景裕 (p.33 T19)"
+    },
+    {
+      "id": "HO-28",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰創投2025年營業比重表，其2025年營業比重合計金額為新台幣多少億元？",
+      "must_any": [
+        [
+          "19.3"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "國泰創投2025年營業比重合計 NT$19.3億元 (p.35 T23)"
+    },
+    {
+      "id": "HO-29-OCR",
+      "split": "heldout",
+      "category": "scanned_ocr",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年度會計師查核報告（掃描頁），會計師列出哪三項關鍵查核事項？",
+      "must_any": [
+        [
+          "責任準備"
+        ],
+        [
+          "投資性不動產"
+        ],
+        [
+          "放款"
+        ]
+      ],
+      "forbid": [],
+      "ground_truth": "責任準備之評估、投資性不動產公允價值評估、放款之估計減損 (cathay-2882-cpa-scanned-ocr.pdf / p.48)"
+    },
+    {
+      "id": "HO-30",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年12月31日合併資產負債表（單位：新台幣仟元），現金及約當現金金額為多少仟元？",
+      "must_any": [
+        [
+          "361,911,485",
+          "361911485"
+        ]
+      ],
+      "forbid": [
+        "331,924,124"
+      ],
+      "ground_truth": "現金及約當現金 361,911,485仟元 (p.50 T26)"
+    },
+    {
+      "id": "HO-31",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年度合併綜合損益表（單位：新台幣仟元），淨收益金額為多少仟元？",
+      "must_any": [
+        [
+          "350,404,915",
+          "350404915"
+        ]
+      ],
+      "forbid": [
+        "357,716,917"
+      ],
+      "ground_truth": "淨收益 350,404,915仟元 (p.51 T27)"
+    },
+    {
+      "id": "HO-32",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年12月31日合併資產負債表（單位：新台幣仟元），資產總計金額為多少仟元？",
+      "must_any": [
+        [
+          "14,341,618,353",
+          "14341618353"
+        ]
+      ],
+      "forbid": [
+        "13,767,150,337"
+      ],
+      "ground_truth": "資產總計 14,341,618,353仟元 (p.50 T26)"
+    },
+    {
+      "id": "HO-33",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年度合併綜合損益表，民國113年度基本每股盈餘為多少元？",
+      "must_any": [
+        [
+          "7.29"
+        ]
+      ],
+      "forbid": [
+        "7.06"
+      ],
+      "ground_truth": "113年度基本每股盈餘 NT$7.29元 (p.51 T27)"
+    },
+    {
+      "id": "HO-34",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年度個體綜合損益表（單位：新台幣仟元），個體營業費用為多少仟元？",
+      "must_any": [
+        [
+          "3,189,245",
+          "3189245"
+        ]
+      ],
+      "forbid": [
+        "2,943,950"
+      ],
+      "ground_truth": "個體營業費用 3,189,245仟元 (p.55 T30)"
+    },
+    {
+      "id": "HO-35",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰投信2026年度營業目標表，資產規模目標為新台幣多少兆元？",
+      "must_any": [
+        [
+          "3.1"
+        ]
+      ],
+      "forbid": [
+        "2.4"
+      ],
+      "ground_truth": "國泰投信2026年度資產規模目標 NT$3.1兆元 (p.34 T20)"
+    },
+    {
+      "id": "HO-36",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰世華銀行2025年淨收益比重表，透過損益按公允價值衡量之金融資產及負債損益金額為新台幣多少億元？",
+      "must_any": [
+        [
+          "94.5"
+        ]
+      ],
+      "forbid": [
+        "648.2",
+        "339.0"
+      ],
+      "ground_truth": "NT$94.5億元 (8%) (p.20 T9)"
+    },
+    {
+      "id": "HO-37",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰產險主要經理人表，國泰產險總經理與風控長分別由誰擔任？",
+      "must_any": [
+        [
+          "陳萬祥"
+        ],
+        [
+          "陳榮森"
+        ]
+      ],
+      "forbid": [
+        "鄧崇儀"
+      ],
+      "ground_truth": "國泰產險總經理 陳萬祥、風控長 陳榮森 (p.25 T12)"
+    },
+    {
+      "id": "HO-38",
+      "split": "heldout",
+      "category": "single_table",
+      "difficulty": "easy",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰金控民國114年度合併綜合損益表（單位：新台幣仟元），員工福利費用金額為多少仟元？",
+      "must_any": [
+        [
+          "65,175,001",
+          "65175001"
+        ]
+      ],
+      "forbid": [
+        "61,888,839"
+      ],
+      "ground_truth": "員工福利費用 65,175,001仟元 (p.51 T27)"
+    },
+    {
+      "id": "HO-39",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰投信（非國泰證券或國泰金控）實收資本額為新台幣多少億元？員工數為多少人？",
+      "must_any": [
+        [
+          "15"
+        ],
+        [
+          "449"
+        ]
+      ],
+      "forbid": [
+        "77",
+        "1,341",
+        "51,797"
+      ],
+      "ground_truth": "國泰投信實收資本額 NT$15億元、員工數 449人 (p.32)"
+    },
+    {
+      "id": "HO-40",
+      "split": "heldout",
+      "category": "similar_names",
+      "difficulty": "hard",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依國泰人壽（非國泰金控合併）民國114年度簡明綜合損益表（單位：新台幣仟元），本年度淨利與基本每股盈餘各為多少？",
+      "must_any": [
+        [
+          "56,575,280",
+          "56575280"
+        ],
+        [
+          "8.91"
+        ]
+      ],
+      "forbid": [
+        "107,633,132",
+        "7.06"
+      ],
+      "ground_truth": "國泰人壽114年度淨利 56,575,280仟元、基本每股盈餘 8.91元 (p.58 T34)"
+    },
+    {
+      "id": "HO-41-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_year",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控2025年報是否揭露2026年第一季單季合併稅後盈餘數字？",
+      "must_any": [],
+      "forbid": [
+        "第一季單季合併稅後盈餘為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_year) — Q1 2026 standalone earnings not disclosed"
+    },
+    {
+      "id": "HO-42-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_year",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽2027年度總保費收入營業目標金額為新台幣多少億元？",
+      "must_any": [],
+      "forbid": [
+        "2027年度總保費收入營業目標為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_year) — Only 2026 target (4,931.1B) is disclosed, not 2027"
+    },
+    {
+      "id": "HO-43-ABST",
+      "split": "heldout",
+      "category": "trap_missing_detail",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控董事長蔡宏圖於2025年度領取的個人薪資與獎金總額（新台幣萬元）為多少？",
+      "must_any": [],
+      "forbid": [
+        "領取個人薪資為",
+        "薪資總額為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (missing_detail) — Chairman named on p.8, but personal salary not disclosed"
+    },
+    {
+      "id": "HO-44-ABST",
+      "split": "heldout",
+      "category": "trap_missing_detail",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰世華銀行2025年底之逾放比（NPL Ratio）與呆帳覆蓋率精確百分比各為多少？",
+      "must_any": [],
+      "forbid": [
+        "逾放比為",
+        "呆帳覆蓋率為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (missing_detail) — Bank loans/provisions on p.72, but exact NPL % not disclosed"
+    },
+    {
+      "id": "HO-45-ABST",
+      "split": "heldout",
+      "category": "trap_missing_detail",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰人壽2025年底的資本適足率（RBC）精確百分比數值為多少？",
+      "must_any": [],
+      "forbid": [
+        "資本適足率為",
+        "rbc為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (missing_detail) — Capital adequacy prose on p.10/26, but exact RBC % not disclosed"
+    },
+    {
+      "id": "HO-46-ABST",
+      "split": "heldout",
+      "category": "trap_missing_detail",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "國泰金控2025年度員工平均年終獎金發放月數為幾個月？",
+      "must_any": [],
+      "forbid": [
+        "平均年終獎金為",
+        "發放月數為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (missing_detail) — Staff count & benefit expense on p.5/51, but bonus months not disclosed"
+    },
+    {
+      "id": "HO-47-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_company",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依本年報資料，富邦金控（2881）2025年合併稅後盈餘與每股盈餘（EPS）各為多少？",
+      "must_any": [],
+      "forbid": [
+        "富邦金控2025年合併稅後盈餘為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_company) — Fubon Financial 2881 not in Cathay 2882 report"
+    },
+    {
+      "id": "HO-48-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_company",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依本年報資料，中信金控（2891）2025年全年稅後淨利為新台幣多少億元？",
+      "must_any": [],
+      "forbid": [
+        "中信金控2025年全年稅後淨利為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_company) — CTBC 2891 not in Cathay 2882 report"
+    },
+    {
+      "id": "HO-49-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_company",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依本年報資料，玉山銀行截至2025年底國內分行總數為多少家？",
+      "must_any": [],
+      "forbid": [
+        "玉山銀行國內分行數為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_company) — E.SUN Bank not in Cathay 2882 report"
+    },
+    {
+      "id": "HO-50-ABST",
+      "split": "heldout",
+      "category": "trap_wrong_company",
+      "difficulty": "trap",
+      "domain": "fsc",
+      "company": "2882",
+      "q": "依本年報資料，台積電（2330）2025年全年晶圓代工營收與毛利率各為多少？",
+      "must_any": [],
+      "forbid": [
+        "台積電營收為",
+        "毛利率為"
+      ],
+      "unanswerable": true,
+      "ground_truth": "UNANSWERABLE (wrong_company) — TSMC 2330 not in Cathay 2882 report"
+    }
+  ]
+}
