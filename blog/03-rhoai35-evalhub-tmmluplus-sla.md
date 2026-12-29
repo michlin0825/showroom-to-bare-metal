@@ -15,9 +15,9 @@ In this walkthrough, we ran full readiness checks through our Red Hat OpenShift 
 
 ---
 
-## 1. Four Production Checkpoints & Headline Results
+## 1. Five Readiness Checks & Headline Results
 
-Every server ships different silicon, CPU ratios, and gateway quotas, yet the readiness sign-off discipline stays identical at every scale. We tested four end-to-end checkpoints straight through `https://maas.apps.ai.lab.local/v1` — the external endpoint built in [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i):
+Every server ships different silicon, CPU ratios, and gateway quotas, yet the readiness sign-off discipline stays identical at every scale. We tested five end-to-end checks straight through `https://maas.apps.ai.lab.local/v1` — the external endpoint built in [Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i):
 
 ![EvalHub v1, Two-CA OpenShift TLS Trust, 411-question TMMLU+ Quality Gate, MLflow 3.14, and Steady-State vs Burst Concurrency on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=5)
 
@@ -45,9 +45,9 @@ We also verified each RHOAI 3.5 component's official support tier upfront:
 | Component | RHOAI 3.5 Tier | Lab vs. Production |
 | :--- | :--- | :--- |
 | **EvalHub v1 API** (`trustyai.opendatahub.io/v1`) | GA *(pass_criteria & dashboard eval UI: Tech Preview)* | TLS PG16; prod uses HA PostgreSQL. |
-| **MLflow 3.14.0** (`mlflowoperator`) | GA *(managed component since 3.4)* | 10 Gi SQLite PVC; prod uses PG + S3/ODF. |
+| **MLflow 3.14.0** (`mlflowoperator`) | Managed component since 3.4 | 10 Gi SQLite PVC; prod uses PG + S3/ODF. |
 | **Core MaaS & Gateway API** | GA | Single Envoy/Authorino; prod uses infra nodes + HPA. |
-| **External Models, WVA, & P/D RoCE v2** | Tech Preview *(P/D InfiniBand: GA on OCP/CKS)* | Confirm GA tiers before regulated production rollout. |
+| **External Models, WVA, & P/D Disaggregation** | Tech Preview | Confirm GA tiers before regulated production rollout. |
 
 With tiers verified, our first step is how EvalHub, MaaS, and MLflow fit together.
 
@@ -173,13 +173,13 @@ Running `eval-tmmluplus-csv.py --summary` on `lab_a2_tmmluplus_411.json` produce
 
 ![Monochrome terminal output showing full 411-row Taiwan TMMLU+ accuracy across FP16 30.7%, INT8 29.4%, Cloud 120B thinking Off 63.0%, Cloud 120B thinking On 58.4%, exact paired McNemar p-values, and 120B stop vs length split](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png?v=5)
 
-*Figure 3: Full 411-row Taiwan TMMLU+ Administrative Law scorecard across all four matched arms, with exact paired McNemar p-values and 120B reasoning budget split.*
+*Figure 3: Full 411-row Taiwan TMMLU+ scorecard across four arms with McNemar tests and 120B split (58.4% fallback; 38.9% when cut-off answers count as wrong).*
 
 Logging all four runs into embedded MLflow 3.14.0 (via EvalHub's workspace-scoped ServiceAccount, zero RBAC edits) placed the 4 × 411 audit trail beside our EvalHub jobs:
 
 ![RHOAI 3.5.7 embedded MLflow 3.14.0 Evaluation runs table showing all four 411-row TMMLU+ runs with accuracy, 95% CI bounds, avg completion tokens, and median latency](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-mlflow-experiments-tracking.png?v=2)
 
-*Figure 4: Live RHOAI 3.5.7 embedded MLflow 3.14.0 (`lab-a2-llama32-3b-evals`) displaying all four 411-row TMMLU+ runs (0.3066, 0.2944, 0.6302, 0.5839) alongside our EvalHub jobs.*
+*Figure 4: Live RHOAI 3.5.7 MLflow 3.14.0 (`lab-a2-llama32-3b-evals`) displaying all four 411-row runs alongside EvalHub jobs (120B thinking shows 58.4% fallback; 38.9% when cut-offs count as wrong).*
 
 Putting all four matched N = 411 arms into one table highlights three clear architectural conclusions:
 
@@ -206,7 +206,7 @@ Next, we tested concurrency — and caught a classic benchmarking trap in how lo
 
 Short concurrency sweeps hide two traps: repeated prompts let vLLM's Automatic Prefix Caching skip prefill work, and firing all `C` workers at the exact same millisecond lets the opening launch wave alone dominate `p95`.
 
-Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts incl. chat template, `max_tokens = 128`, ~112 avg output, persistent verified TLS, `--enforce-eager`; FP16 KV 0.45 GiB / 4,208 tok vs. INT8 3.03 GiB / 28,384 tok; `lab_a2_concurrency_v2.json`) looked like a C = 12 knee: FP16 held under 500 ms through C = 12 (C = 1: 144.4/201.4 ms, 27.0 tok/s; C = 8: 265–315 ms; C = 12: 439–461 ms) and crossed at C = 16 (654–698 ms; INT8 jumped +45.3% to 493.6 tok/s at C = 16 and +41.3% to 636.0 at C = 24, yet still hit 546–611 ms). Then the math gave it away: `5%` of `200` is `10` requests, so from `C = 12` up, **the single `t = 0` launch wave alone filled the entire `p95` tail**, and vLLM's average queue metric (`0.0 ms`) could mask that opening burst.
+Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts, `max_tokens = 128`, persistent verified TLS, `--enforce-eager`; full table in `lab_a2_concurrency_v2.json`) looked like a C = 12 knee: FP16 held under 500 ms at C = 12 (439–461 ms) and breached at C = 16 (654–698 ms; INT8 reached 493.6 tok/s yet still hit 546–611 ms). Then the math gave it away: `5%` of `200` is `10` requests, so from `C = 12` up, **the single `t = 0` launch wave alone filled the entire `p95` tail**, and vLLM's average queue metric (`0.0 ms`) could mask that opening burst.
 
 ### Separating Start-Up Burst From Steady State (C = 12..24 + Live Pod CPU)
 
@@ -218,18 +218,18 @@ With Gold's quota lifted, we ran four 4-minute sustained runs (C = 12, 16, 20, 2
 
 Here are the exact steady-state, burst, KV cache, and live pod CPU readings:
 
-| FP16 Level (4 Min/Level) | Burst p95 (Min 1) | Steady p95 (Min 2–4) | Steady tok/s · KV · Peak CPU |
+| FP16 Level (4 Min/Level) | Burst p95 (Min 1) | Steady p95 (Min 2–4) | Steady tok/s · Peak KV · Peak CPU |
 | :--- | ---: | ---: | :--- |
-| C = 12 (610 OK) | 622.3 ms | 243–284 ms (259.5 avg) | 281.8 tok/s · 38% KV · 1.70 cores |
-| C = 16 (771 OK) | 599.9 ms | 262–291 ms (274.9 avg) | 354.8 tok/s · 49% KV · 1.87 cores |
-| C = 20 (909 OK) | 800.4 ms | 388–413 ms (397.4 avg) | 418.9 tok/s · 72% KV · 2.07 cores |
-| **C = 24 (1,049 OK)** | **1,112.3 ms** | **320–334 ms (324.4 avg)** | **481.1 tok/s · 77% KV · 2.15 cores** |
+| C = 12 (610 OK) | 622.3 ms | 243–284 ms (259.5 avg) | 281.8 tok/s · 38% · 1.70 cores |
+| C = 16 (771 OK) | 599.9 ms | 262–291 ms (274.9 avg) | 354.8 tok/s · 49% · 1.87 cores |
+| C = 20 (909 OK) | 800.4 ms | 388–413 ms (397.4 avg) | 418.9 tok/s · 72% · 2.07 cores |
+| **C = 24 (1,049 OK)** | **1,112.3 ms** | **320–334 ms (324.4 avg)** | **481.1 tok/s · 77% · 2.15 cores** |
 
 Three findings jump off those live readings:
 
-- **Steady state held under 500 ms through C = 24:** Once variable output lengths staggered arrivals in Minutes 2–4, this 8 GB GPU delivered 481.1 tok/s (~52,400 total tok/min, 17.8× single-user decode) at 320–334 ms TTFT p95. (C = 20 edged up to 388–413 ms on cluster noise before C = 24 settled at 320–334 ms.)
+- **Steady state held under 500 ms through C = 24:** Once variable output lengths staggered arrivals in Minutes 2–4, this 8 GB GPU delivered 481.1 tok/s (~52,400 total tok/min, 17.8× single-user decode) at 320–334 ms TTFT p95. All three steady minutes at C = 20 ran slower than C = 24 (388–413 ms); we ran each level once and cannot explain that gap.
 - **Synchronized bursts breached 500 ms everywhere (600–1,112 ms):** When 12–24 users hit Send in the same millisecond, TTFT p95 jumps to 600–1,112 ms. Reporting both metrics prevents under-sizing steady capacity or missing burst spikes.
-- **Live pod CPU ruled out gateway saturation — KV cache is the rising wall:** At C = 24, peak CPU totaled just 2.15 of 8 vCPUs (`llama-32-3b`: 1,102m, `authorino`: 866m, `maas-default-gateway`: 136m, `router-default`: 42m, `limitador`: 4m). Instead, FP16's KV cache climbed 38% -> 49% -> 72% -> 77% of 4,208 slots — right where W8A8-INT8 (+24,176 KV slots) pays off once cleared on a domain benchmark.
+- **Live pod CPU ruled out gateway saturation in steady state — Peak KV is the rising wall:** At C = 24, 20-second `oc adm top pods` samples peaked at 2.15 of 8 vCPUs (`llama-32-3b`: 1,102m, `authorino`: 866m, `maas-default-gateway`: 136m, `router-default`: 42m, `limitador`: 4m — coarse 20 s polling does not rule out a first-second launch spike). Instead, FP16's Peak KV cache climbed 38% -> 49% -> 72% -> 77% of 4,208 slots — right where W8A8-INT8 (+24,176 KV slots) pays off once cleared on a domain benchmark.
 
 ### Five-Minute Gold Quota Wall vs. 15-Minute Thermal Soak
 
@@ -263,7 +263,7 @@ Every checkpoint we observed on this single node maps directly onto multi-GPU Op
 | :--- | :--- | :--- |
 | **Concurrent Users (<= 14B)** | Steady state held to C = 24 (481 tok/s, 77% KV, 2.15 cores); launch waves > 500 ms. | Data Parallel (DP = 8) behind llm-d EPP + WVA/KEDA (Tech Preview) + infra-node Envoy/Authorino HPA. |
 | **Larger Models (70B–405B)** | Hybrid routing via `ExternalModel` (Tech Preview, 120B on NIM). | Tensor Parallel (TP = 4/8 NVLink) on 8-GPU nodes or `LeaderWorkerSet` (LWS) over RDMA. |
-| **Long-Context Prefill** | Short chat (~91 in / ~112 out) hit 77% KV at C = 24; long prompts fill KV faster. | Prefill/Decode Disaggregation via llm-d + NIXL (GA InfiniBand on OCP/CKS; Tech Preview RoCE v2). |
+| **Long-Context Prefill** | Short chat (~91 in / ~112 out) hit 77% Peak KV at C = 24; long prompts fill KV faster. | Prefill/Decode Disaggregation via llm-d + NIXL (Tech Preview). |
 | **FinOps & Batch** | 20K key hit 429 at 30.15 s (C=12 uses ~30K/m, C=24 ~52K/m); `truthfulqa-50` hit 429. | Per-user tokens + dedicated CI/eval quotas + Kueue preemption + DCGM chargeback. |
 | **Day-2 Lifecycle & Quality** | 3.5.6 -> 3.5.7 patch, INT8 near-guess caveat, 120B misses 37% law. | GitOps promotion (Tekton/GitHub Actions + Argo CD) with fail-closed EvalHub gates + RAG (Posts #04–#06). |
 
