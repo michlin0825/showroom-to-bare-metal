@@ -288,7 +288,7 @@ We started with one question: can a $3,000 workstation teach anything useful abo
 
 Our token limit worked until a client hung up early ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)). Our benchmark reported a 12-user ceiling that did not exist ([Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)). Our agent suite was 100% green while the app could still drop its own audit table.
 
-Every one of those looked fine until we pushed harder. So don't ask whether your AI platform is running. Ask what you've done to try breaking it.
+Every one of those looked fine until we pushed harder. So don't ask whether your AI platform is running. Ask what you've done to try to break it.
 
 When your team moved AI agents onto self-hosted Kubernetes, which seam bit first — lost approvals on pod kills, database ownership gaps, or connection-pool deadlocks? Share your war stories below.
 
