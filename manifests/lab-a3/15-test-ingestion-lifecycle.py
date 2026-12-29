@@ -686,6 +686,102 @@ def run_pipeline_and_scorer_tests():
             assert len(sup_c) == 1 and sup_c[0]["effective_date"] == "115/11/23", (cid, sup_c)
         record("CRASH-02B2", "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly")
 
+        # 13b. Tighter CLAUSE_RE rejects 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 at line start (Post #05 W1!)
+        cl_pdf = os.path.join(td, "cl.pdf")
+        FakePdfReader.PAGES_BY_FILE[cl_pdf] = [FakePage("text " * 20)]
+        fake_s3[("b", "nhia/nhia-clause-units-1160101.pdf")] = b"cl"
+        tri_cl = os.path.join(td, "cl.tri.json")
+        download_and_triage("b", "nhia/nhia-clause-units-1160101.pdf", "nhia", Art(cl_pdf), Art(tri_cl))
+        doc_hook["fn"] = lambda p, o: FakeDoc([
+            FakeItem("9.1.1. Exemestane 規範本文", page_no=1),
+            FakeItem("9.5 ng/mL 以上數值不可誤判為條次", page_no=1),
+            FakeItem("9.3 U/L 檢驗值不可誤判", page_no=1),
+            FakeItem("9.5 公克/dL 血紅素門檻", page_no=1),
+            FakeItem("9.0 個月療程評估", page_no=1),
+        ], md="9.1.1. Exemestane 116/01/01")
+        ch_cl, st_cl = os.path.join(td, "cl.ch.json"), os.path.join(td, "cl.st.json")
+        docling_parse_normalize(Art(cl_pdf), Art(tri_cl), Art(ch_cl), Art(st_cl))
+        cl_stats = json.loads(pathlib.Path(st_cl).read_text("utf-8"))
+        assert cl_stats["supersede_clauses"] == ["9.1.1"], cl_stats["supersede_clauses"]
+        record("CLAUSE-01", "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched")
+
+        # 13c. Two-column table route fails closed if old-column header leaks into Column 0 (Post #05 W5!)
+        lk_pdf = os.path.join(td, "lk.pdf")
+        FakePdfReader.PAGES_BY_FILE[lk_pdf] = [FakePage("text " * 20)]
+        fake_s3[("b", "nhia/nhia-amend-leak-1160101.pdf")] = b"lk"
+        tri_lk = os.path.join(td, "lk.tri.json")
+        download_and_triage("b", "nhia/nhia-amend-leak-1160101.pdf", "nhia", Art(lk_pdf), Art(tri_lk))
+        df_lk = FakeDF(["修訂後給付規定", "原給付規定"], [["9.67. Ponatinib 原給付規定 舊文外洩", "舊條文"]])
+        doc_hook["fn"] = lambda p, o: FakeDoc([], tables=[FakeTable(df=df_lk, page_no=1)], md="修訂後給付規定 原給付規定 116/01/01")
+        try:
+            docling_parse_normalize(Art(lk_pdf), Art(tri_lk), os.path.join(td, "lk.ch.json"), os.path.join(td, "lk.st.json"))
+            raise AssertionError("Expected RuntimeError on old-column leak in table route")
+        except RuntimeError as exc:
+            assert "leaked" in str(exc) or "Old-column" in str(exc)
+        record("AMEND-TBL-LEAK", "Two-column amendment table route fails closed when old-column header leaks into Col 0")
+
+        # 13d. Three previously missed retirement paths (Post #05 PSA #2!):
+        #   (i) New full Chapter 9 retires old Chapter 9;
+        #   (ii) New price sheet retires old price row for same drug code;
+        #   (iii) Clause-bound table chunk retires when clause is amended!
+        FakeMilvus.STORE.clear()
+        FakeMilvus.DELETE_CALLS = 0
+        # Seed old baseline full chapter with prose + table on p.1 under clause 9.67!
+        base_pdf = os.path.join(td, "base9.pdf")
+        FakePdfReader.PAGES_BY_FILE[base_pdf] = [FakePage("text " * 20)]
+        fake_s3[("b", "nhia/nhia-sec9-1151123.pdf")] = b"base9"
+        tri_b9 = os.path.join(td, "b9.tri.json")
+        download_and_triage("b", "nhia/nhia-sec9-1151123.pdf", "nhia", Art(base_pdf), Art(tri_b9))
+        doc_hook["fn"] = lambda p, o: FakeDoc(
+            [FakeItem("9.1.1. Exemestane 舊版規定內容", page_no=1), FakeItem("9.67. Ponatinib 舊版規定內容", page_no=1)],
+            tables=[FakeTable(md="| 藥品 | 條件 |\n| --- | --- |\n| Ponatinib | 舊表條件 |", page_no=1)],
+            md="9.1.1. 9.67. Ponatinib 115/11/23",
+        )
+        ch_b9, st_b9 = os.path.join(td, "b9.ch.json"), os.path.join(td, "b9.st.json")
+        docling_parse_normalize(Art(base_pdf), Art(tri_b9), Art(ch_b9), Art(st_b9))
+        embed_milvus_delta_upsert(Art(ch_b9), Art(st_b9), "col", 1151229, Art(up_out))
+        tbl_seeded = [r for r in FakeMilvus.STORE["col"] if r["chunk_kind"] == "table"]
+        assert len(tbl_seeded) == 1 and tbl_seeded[0]["clause_id"] == "9.67", tbl_seeded
+
+        # (iii) Amend 9.67 -> BOTH old prose AND old table under 9.67 must flip to superseded!
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        old_967_active = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["status"] == "active"]
+        old_967_sup = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["status"] == "superseded"]
+        assert len(old_967_active) == 0 and len(old_967_sup) == 2, (old_967_active, old_967_sup)
+        record("SUPERSEDE-TABLE", "Amending clause 9.67 retired BOTH old prose and old clause-bound table chunk")
+
+        # (i) Upload a newer full Chapter 9 (116/06/01) -> retires prior 116/01/01 clause 9.67!
+        new9_pdf = os.path.join(td, "new9.pdf")
+        FakePdfReader.PAGES_BY_FILE[new9_pdf] = [FakePage("text " * 20)]
+        fake_s3[("b", "nhia/nhia-sec9-1160601.pdf")] = b"new9"
+        tri_n9 = os.path.join(td, "n9.tri.json")
+        download_and_triage("b", "nhia/nhia-sec9-1160601.pdf", "nhia", Art(new9_pdf), Art(tri_n9))
+        doc_hook["fn"] = lambda p, o: FakeDoc([FakeItem("9.67. Ponatinib 116/06/01 全章更新版", page_no=1)], md="9.67. Ponatinib 116/06/01")
+        ch_n9, st_n9 = os.path.join(td, "n9.ch.json"), os.path.join(td, "n9.st.json")
+        docling_parse_normalize(Art(new9_pdf), Art(tri_n9), Art(ch_n9), Art(st_n9))
+        embed_milvus_delta_upsert(Art(ch_n9), Art(st_n9), "col", 1160601, Art(up_out))
+        act_967 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        assert len(act_967) == 1 and act_967[0]["effective_date"] == "116/06/01", act_967
+        record("SUPERSEDE-FULL", "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly")
+
+        # (ii) Upload older price row (115/11/23) then newer price row (116/01/01) for BC27269100 -> old price superseded!
+        pr1_pdf = os.path.join(td, "pr1.pdf")
+        FakePdfReader.PAGES_BY_FILE[pr1_pdf] = [FakePage("price " * 20)]
+        fake_s3[("b", "nhia/nhia-price-old-1151123.pdf")] = b"pr1"
+        tri_p1 = os.path.join(td, "p1.tri.json")
+        download_and_triage("b", "nhia/nhia-price-old-1151123.pdf", "nhia", Art(pr1_pdf), Art(tri_p1))
+        df_p1 = FakeDF(["健保代碼", "藥品名稱", "原支付價", "初核新支付價", "生效日期"], [["BC27269100", "Iclusig 15mg", "1674", "1357", "115/11/23"]])
+        doc_hook["fn"] = lambda p, o: FakeDoc([], tables=[FakeTable(df=df_p1, page_no=1)], md="健保代碼 原支付價 115/11/23")
+        ch_p1, st_p1 = os.path.join(td, "p1.ch.json"), os.path.join(td, "p1.st.json")
+        docling_parse_normalize(Art(pr1_pdf), Art(tri_p1), Art(ch_p1), Art(st_p1))
+        embed_milvus_delta_upsert(Art(ch_p1), Art(st_p1), "col", 1151229, Art(up_out))
+        embed_milvus_delta_upsert(Art(ch_pr), Art(st_pr), "col", 1160101, Art(up_out))
+        act_bc = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "BC27269100" and r["status"] == "active"]
+        sup_bc = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "BC27269100" and r["status"] == "superseded"]
+        assert len(act_bc) == 1 and act_bc[0]["effective_date"] == "116/01/01", act_bc
+        assert len(sup_bc) == 1 and sup_bc[0]["effective_date"] == "115/11/23", sup_bc
+        record("SUPERSEDE-PRICE", "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100")
+
     # 14. FSI exact-value + polarity scorer non-triviality
     sys.modules["mlflow"] = types.ModuleType("mlflow")
     sys.modules["requests"] = types.ModuleType("requests")

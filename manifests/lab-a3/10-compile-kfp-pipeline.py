@@ -6,8 +6,8 @@ UBI 9 Non-PRC-weight `rag-worker:ubi9` image and uploads it to RHOAI 3.5.6 DSPA:
   2. docling_parse_normalize   : True per-page OCR (Tesseract chi_tra+eng), CJK OCR space strip,
                                  TableFormer + repeated headers, dynamic NHIA column divider,
                                  full sub-clause regex anchored at line start, real page numbers & dates
-  3. embed_milvus_delta_upsert : Revival guard (effective_date_int), crash-safe embed+insert BEFORE
-                                 retire, multi-clause supersede + zero-retire guard
+  3. embed_milvus_delta_upsert : Revival guard (effective_date_int), insert-before-delete embed+insert
+                                 BEFORE retire, multi-clause supersede + zero-retire guard
   4. verify_milvus_log_mlflow  : Assert landed chunks in Milvus + log metrics to MLflow 3.14
 
 Note: All string literals inside `@dsl.component` functions use pure 7-bit ASCII
@@ -165,9 +165,10 @@ def docling_parse_normalize(
         return int(m.group(1) + m.group(2) + m.group(3)) if m else 0
 
     # Bug #05-1 & #05-2 fix: unified full-depth sub-clause regex anchored at line start
-    # Excludes inline clinical lab measurements like "9.5 g/dL" or "9.2 mg"
+    # Requires trailing dot (9.1.1., 9.67.) AND excludes clinical/time units (g/dL, ng/mL, U/L, \u516c\u514b/dL, \u500b\u6708)
     CLAUSE_RE = re.compile(
-        r"^\s*(9\.\d+(?:\.\d+)*)(?:\.|\s|$)(?!\s*(?:g/dL|mg/dL|mg|mL|ml|cm|mm|%|kg|mcg))"
+        r"^\s*(9\.\d+(?:\.\d+)*)\."
+        r"(?!\s*(?:g/dL|mg/dL|ng/mL|U/L|IU/L|mg|mL|ml|cm|mm|%|kg|mcg|\u516c\u514b|\u500b\u6708|\u5e74|\u5929|\u9031|\u6b21))"
     )
 
     def make_converter(do_ocr: bool, page_count: int):
@@ -377,22 +378,35 @@ def docling_parse_normalize(
 
     # 1. Domain Profile: NHIA 2-column Amendment
     # Fixes #04-5 (multi-clause split), #05-1 (full 9.1.1 sub-clause), #05-2 (line-start anchor),
-    # #05-3 (dynamic divider from old-rule header + leak check), #05-5 (real block page_no)
+    # #05-3 (dynamic divider from old-rule header + leak check on BOTH table and bbox routes), #05-5 (real block page_no)
+    amendment_route = ""
     if domain == "nhia" and is_amendment:
         active_items = []  # list of (orig_pg, text)
         for d_obj, pmap, was_ocr in doc_runs:
             if d_obj.tables:
+                amendment_route = "table"
                 for tbl in d_obj.tables:
                     orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
                     df = tbl.export_to_dataframe(doc=d_obj)
                     if df.shape[1] >= 2:
+                        col0_hdr = re.sub(r"\s+", "", str(df.columns[0]))
+                        if OLD_HDR in col0_hdr:
+                            raise RuntimeError(
+                                f"Old-column header '{OLD_HDR}' detected in Column 0 on p.{orig_pg} of '{fname}'."
+                            )
                         for v in df.iloc[:, 0].tolist():
                             sv = str(v).strip()
                             if was_ocr:
                                 sv = strip_cjk_ocr_spaces(sv)
-                            if sv and OLD_HDR not in re.sub(r"\s+", "", sv):
-                                active_items.append((orig_pg, sv))
+                            if not sv:
+                                continue
+                            if OLD_HDR in re.sub(r"\s+", "", sv):
+                                raise RuntimeError(
+                                    f"Old-column text leaked into Column 0 cell on p.{orig_pg} of '{fname}'."
+                                )
+                            active_items.append((orig_pg, sv))
             else:
+                amendment_route = "header_bbox"
                 # Dynamic per-page divider from OLD_HDR bbox.l (Bug #05-3 fix!)
                 page_div = {}
                 for item, _lvl in d_obj.iterate_items():
@@ -476,6 +490,8 @@ def docling_parse_normalize(
                     row_eff = parse_roc_date(row_txt) or effective_date
                     if not row_eff:
                         raise ValueError(f"NHIA price row {cid} in '{fname}' has no effective date.")
+                    if cid not in supersede_clauses:
+                        supersede_clauses.append(cid)
                     add_chunks(
                         row_txt,
                         orig_pg,
@@ -489,21 +505,10 @@ def docling_parse_normalize(
     else:
         t_counter = 0
         for d_obj, pmap, was_ocr in doc_runs:
-            for tbl in d_obj.tables:
-                t_counter += 1
-                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
-                md_tbl = tbl.export_to_markdown(doc=d_obj)
-                if was_ocr:
-                    md_tbl = strip_cjk_ocr_spaces(md_tbl)
-                sec = f"\u8868\u683c#{t_counter}(TableFormer)"
-                if domain == "fsc":
-                    sec += " \u55ae\u4f4d:\u65b0\u53f0\u5e63\u4edf\u5143(\u82e5\u672a\u53e6\u8a3b)"
-                cid = f"{company}-T{t_counter}"
-                add_chunks(md_tbl, orig_pg, sec, cid, effective_date, kind="table")
-
             cur_clause = "GENERAL"
             cur_sec = "\u672c\u6587"
             page_buf = {}
+            page_clause = {}
             for item, _lvl in d_obj.iterate_items():
                 label = getattr(item, "label", "")
                 if str(label).lower().endswith("table"):
@@ -519,10 +524,31 @@ def docling_parse_normalize(
                     if mc:
                         cur_clause = mc.group(1)
                         cur_sec = txt[:48]
+                        if cur_clause not in supersede_clauses:
+                            supersede_clauses.append(cur_clause)
                 elif "section_header" in str(label).lower() or "title" in str(label).lower():
                     cur_sec = txt[:48]
+                page_clause[orig_pg] = cur_clause
                 key = (orig_pg, cur_clause, cur_sec, was_ocr)
                 page_buf.setdefault(key, []).append(txt)
+
+            # Bind NHIA tables to the active clause_id on that page so clause updates also retire stale tables!
+            for tbl in d_obj.tables:
+                t_counter += 1
+                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
+                md_tbl = tbl.export_to_markdown(doc=d_obj)
+                if was_ocr:
+                    md_tbl = strip_cjk_ocr_spaces(md_tbl)
+                sec = f"\u8868\u683c#{t_counter}(TableFormer)"
+                if domain == "fsc":
+                    sec += " \u55ae\u4f4d:\u65b0\u53f0\u5e63\u4edf\u5143(\u82e5\u672a\u53e6\u8a3b)"
+                if domain == "nhia":
+                    cid = page_clause.get(orig_pg, "GENERAL")
+                    if cid != "GENERAL" and cid not in supersede_clauses:
+                        supersede_clauses.append(cid)
+                else:
+                    cid = f"{company}-T{t_counter}"
+                add_chunks(md_tbl, orig_pg, sec, cid, effective_date, kind="table")
 
             for (pg, cid, sec, item_was_ocr), lines in page_buf.items():
                 add_chunks(
@@ -545,6 +571,7 @@ def docling_parse_normalize(
         "chunks_generated": len(chunks),
         "supersede_clauses": supersede_clauses,
         "is_amendment": is_amendment,
+        "amendment_route": amendment_route,
         "effective_date": effective_date,
         "effective_date_int": roc_date_to_int(effective_date),
         "docling_chars": len(full_md),
@@ -571,7 +598,9 @@ def embed_milvus_delta_upsert(
 
     chunks = json.load(open(chunks_artifact.path, encoding="utf-8"))
     stats = json.load(open(stats_json.path, encoding="utf-8"))
-    now = datetime.datetime.utcnow()
+    # Use Asia/Taipei (UTC+8) fixed offset so midnight cutovers in Taiwan never lag behind UTC!
+    taipei_tz = datetime.timezone(datetime.timedelta(hours=8))
+    now = datetime.datetime.now(taipei_tz)
     eff_today_roc = as_of_roc_int if as_of_roc_int > 0 else ((now.year - 1911) * 10000 + now.month * 100 + now.day)
     uri = os.environ.get("MILVUS_URI", "http://milvus.sr-a3-rag-zhtw.svc.cluster.local:19530")
     client = MilvusClient(uri=uri)
@@ -650,7 +679,7 @@ def embed_milvus_delta_upsert(
             c["status"] = "scheduled"
             scheduled_chunks += 1
 
-    # Step 2 (Bug #04-4 Crash-Safety): Embed and INSERT new rows FIRST before retiring any old rows!
+    # Step 2 (Bug #04-4 Insert-Before-Delete): Embed and INSERT new rows FIRST before retiring any old rows!
     t0 = time.time()
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["OMP_NUM_THREADS"] = "4"
@@ -660,7 +689,7 @@ def embed_milvus_delta_upsert(
     vecs = model.encode(texts, batch_size=32, normalize_embeddings=True).tolist() if texts else []
     embed_sec = round(time.time() - t0, 2)
 
-    # Step 2 (Crash-Safety Window A): Embed & INSERT new rows FIRST, then delete old doc_hash IDs!
+    # Step 2 (Insert-Before-Delete Window A): Embed & INSERT new rows FIRST, then delete old doc_hash IDs!
     # Milvus auto_id assigns fresh PKs so old active rows stay visible until insert+flush succeeds.
     existing_same = client.query(
         collection_name=collection_name,
@@ -685,82 +714,90 @@ def embed_milvus_delta_upsert(
         client.flush(collection_name=collection_name)
         print(f"[IDEMPOTENT] Replaced {len(old_same_ids)} prior chunks for doc_hash={stats['doc_hash']} (insert-before-delete)")
 
-    # Step 3 (Crash-Safety Window B + Repeat Amendment Idempotency):
+    # Step 3 (Insert-Before-Delete Window B + Repeat Amendment Idempotency + Full-Chapter/Price/Table Retirement):
     # Insert superseded audit copies FIRST, then delete old active rows.
-    # On repeat amendment delivery or post-crash retry, treat already-superseded clauses as idempotent success.
+    # Evaluates per-clause effective_date_int so price sheets with per-row dates retire cleanly per drug code.
     superseded = 0
-    new_eff_int = int(stats.get("effective_date_int", 0))
-    if new_eff_int <= eff_today_roc:
-        for cid in stats.get("supersede_clauses", []):
-            filt = (
-                f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
-                f'and status == "active" and doc_hash != "{stats["doc_hash"]}"'
-            )
-            old_rows = client.query(
-                collection_name=collection_name,
-                filter=filt,
-                output_fields=[
-                    "id", "text", "dense_vec", "domain", "company_code", "clause_id",
-                    "fiscal_year", "effective_date", "effective_date_int",
-                    "doc_hash", "source_file", "page_num", "chunk_kind", "status",
-                ],
-                limit=1000,
-            )
-            to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) < new_eff_int]
+    clause_eff_map = {}
+    for c in chunks:
+        cid_c = c.get("clause_id", "")
+        c_eff_i = int(c.get("effective_date_int", 0))
+        if cid_c and c_eff_i > clause_eff_map.get(cid_c, 0):
+            clause_eff_map[cid_c] = c_eff_i
 
-            sup_filt = (
-                f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
-                f'and status == "superseded" and doc_hash != "{stats["doc_hash"]}"'
-            )
-            prior_sup = client.query(
-                collection_name=collection_name,
-                filter=sup_filt,
-                output_fields=["doc_hash", "page_num", "text", "effective_date_int"],
-                limit=1000,
-            )
-            older_sup = [r for r in prior_sup if int(r.get("effective_date_int", 0)) < new_eff_int]
+    for cid in stats.get("supersede_clauses", []):
+        new_eff_int = clause_eff_map.get(cid, int(stats.get("effective_date_int", 0)))
+        if new_eff_int > eff_today_roc:
+            continue
+        filt = (
+            f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
+            f'and status == "active" and doc_hash != "{stats["doc_hash"]}"'
+        )
+        old_rows = client.query(
+            collection_name=collection_name,
+            filter=filt,
+            output_fields=[
+                "id", "text", "dense_vec", "domain", "company_code", "clause_id",
+                "fiscal_year", "effective_date", "effective_date_int",
+                "doc_hash", "source_file", "page_num", "chunk_kind", "status",
+            ],
+            limit=1000,
+        )
+        to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) < new_eff_int]
 
-            if not to_retire:
-                if stats.get("is_amendment"):
-                    if older_sup:
-                        print(
-                            f"[IDEMPOTENT-AMEND] Clause {cid} already superseded "
-                            f"({len(older_sup)} prior archived chunks); repeat delivery succeeded."
-                        )
-                    else:
-                        raise RuntimeError(
-                            f"Amendment '{stats['source_file']}' targeted clause_id='{cid}' (eff={new_eff_int}) "
-                            "and found 0 prior active or superseded rows. Failing closed on regex mismatch."
-                        )
-                continue
+        sup_filt = (
+            f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
+            f'and status == "superseded" and doc_hash != "{stats["doc_hash"]}"'
+        )
+        prior_sup = client.query(
+            collection_name=collection_name,
+            filter=sup_filt,
+            output_fields=["doc_hash", "page_num", "text", "effective_date_int"],
+            limit=1000,
+        )
+        older_sup = [r for r in prior_sup if int(r.get("effective_date_int", 0)) < new_eff_int]
 
-            existing_sup_keys = {
-                (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
-                for r in older_sup
-            }
-            updated = []
-            retire_ids = []
-            for r in to_retire:
-                retire_ids.append(r["id"])
-                key = (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
-                if key not in existing_sup_keys:
-                    copy_row = dict(r)
-                    copy_row.pop("id", None)
-                    copy_row["status"] = "superseded"
-                    updated.append(copy_row)
-            if updated:
-                client.insert(collection_name=collection_name, data=updated)
-                client.flush(collection_name=collection_name)
-            client.delete(collection_name=collection_name, ids=retire_ids)
+        if not to_retire:
+            if stats.get("is_amendment"):
+                if older_sup:
+                    print(
+                        f"[IDEMPOTENT-AMEND] Clause {cid} already superseded "
+                        f"({len(older_sup)} prior archived chunks); repeat delivery succeeded."
+                    )
+                else:
+                    raise RuntimeError(
+                        f"Amendment '{stats['source_file']}' targeted clause_id='{cid}' (eff={new_eff_int}) "
+                        "and found 0 prior active or superseded rows. Failing closed on regex mismatch."
+                    )
+            continue
+
+        existing_sup_keys = {
+            (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
+            for r in older_sup
+        }
+        updated = []
+        retire_ids = []
+        for r in to_retire:
+            retire_ids.append(r["id"])
+            key = (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
+            if key not in existing_sup_keys:
+                copy_row = dict(r)
+                copy_row.pop("id", None)
+                copy_row["status"] = "superseded"
+                updated.append(copy_row)
+        if updated:
+            client.insert(collection_name=collection_name, data=updated)
             client.flush(collection_name=collection_name)
-            superseded += len(retire_ids)
-            print(
-                f"[DELTA] Soft-superseded {len(retire_ids)} older chunks for clause_id={cid} "
-                f"(inserted {len(updated)} new archive rows before deleting active IDs)"
-            )
-    else:
+        client.delete(collection_name=collection_name, ids=retire_ids)
+        client.flush(collection_name=collection_name)
+        superseded += len(retire_ids)
         print(
-            f"[STAGED] Future amendment eff={new_eff_int} > as_of={eff_today_roc}: "
+            f"[DELTA] Soft-superseded {len(retire_ids)} older chunks for clause_id={cid} "
+            f"(inserted {len(updated)} new archive rows before deleting active IDs)"
+        )
+    if scheduled_chunks > 0:
+        print(
+            f"[STAGED] Future chunks eff > as_of={eff_today_roc}: "
             f"staged {scheduled_chunks} chunks as 'scheduled'; active prior rules untouched."
         )
 

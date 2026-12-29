@@ -1976,40 +1976,41 @@
         "P052"
       ],
       "defective_rows": 4,
-      "clean_cells": 84,
-      "defective_cells": 16,
-      "cell_accuracy_pct": 84.0,
+      "clean_cells": 87,
+      "defective_cells": 13,
+      "cell_accuracy_pct": 87.0,
+      "trailing_column_truncation": 0,
       "failure_breakdown": [
         {
           "code": "P013",
           "page": 51,
-          "defective_cells": 4,
-          "mode": "Approval code shifted into Col 2 (pembrolizumab) leaving Col 1 blank + 2 trailing cols clipped by 750-char chunk boundary"
+          "defective_cells": 2,
+          "mode": "Combo row approval code cell emitted blank; P013 shifted into Col 3 (P013 不需檢附報告 併用化療); all 10 columns intact"
         },
         {
           "code": "P044",
           "page": 52,
-          "defective_cells": 2,
-          "mode": "Col 4 (atezolizumab) merged Not-Reimbursed with IC>=5% into one contradictory cell + 1 trailing col clipped"
+          "defective_cells": 1,
+          "mode": "Col 5 (atezolizumab) merged Not-Reimbursed (本藥品尚未給付於此適應症) with IC>=5% into one contradictory cell; all 10 columns intact"
         },
         {
           "code": "P051",
           "page": 52,
           "defective_cells": 2,
-          "mode": "Cols 2-3 blank from vertical PDF rowspan continuation"
+          "mode": "Cols 3-4 blank from vertical PDF rowspan continuation; all 10 columns intact"
         },
         {
           "code": "P072",
           "page": 53,
           "defective_cells": 8,
-          "mode": "Wrapped row split across two Markdown rows, truncating 8 cell values mid-phrase"
+          "mode": "Wrapped multi-line row split across two Markdown rows, slicing 8 drug cell values mid-phrase"
         }
       ]
     }
   },
   "ingestion_lifecycle_tests": {
-    "total": 22,
-    "passed": 22,
+    "total": 27,
+    "passed": 27,
     "failed": 0,
     "cases": [
       {
@@ -2116,6 +2117,31 @@
         "test": "CRASH-02B2",
         "status": "PASS",
         "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
+      },
+      {
+        "test": "CLAUSE-01",
+        "status": "PASS",
+        "detail": "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched"
+      },
+      {
+        "test": "AMEND-TBL-LEAK",
+        "status": "PASS",
+        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
+      },
+      {
+        "test": "SUPERSEDE-TABLE",
+        "status": "PASS",
+        "detail": "Amending clause 9.67 retired BOTH old prose and old clause-bound table chunk"
+      },
+      {
+        "test": "SUPERSEDE-FULL",
+        "status": "PASS",
+        "detail": "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly"
+      },
+      {
+        "test": "SUPERSEDE-PRICE",
+        "status": "PASS",
+        "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
       },
       {
         "test": "SCORER-01",
@@ -2459,5 +2485,83 @@
     ],
     "networkpolicy_present": "networkpolicy.networking.k8s.io/ds-pipeline-metadata-grpc-dspa\nnetworkpolicy.networking.k8s.io/ds-pipelines-dspa\nnetworkpolicy.networking.k8s.io/ds-pipelines-envoy-dspa\nnetworkpolicy.networking.k8s.io/kfp-s3-webhook-allow-minio\nnetworkpolicy.networking.k8s.io/mariadb-dspa",
     "unauthorized_pod_blocked": true
+  },
+  "p05_live_verification": {
+    "docling_ocr_internal_scale": "3.0 (216 DPI)",
+    "docling_scale_lines": [
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: # multiplier for 72 dpi; the default 3.0 == 216 dpi.",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: self.scale = self.options.scale",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: dpi = _POINTS_PER_INCH * self.scale",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: image_dpi = (dpi, dpi) if self.options.embed_render_dpi else None",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: scale=self.scale, cropbox=ocr_rect",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: high_res_image.save(image_file, dpi=image_dpi)",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: high_res_image.save(fname, dpi=image_dpi)",
+      "docling.models.stages.ocr.tesseract_ocr_cli_model: scale=self.scale,"
+    ],
+    "ocr_2x2_nhia_p1": {
+      "direct_tesseract_200dpi": {
+        "gt_chars": 989,
+        "ocr_chars": 995,
+        "full_cer_pct": 13.75,
+        "gt_digits": 118,
+        "ocr_digits": 127,
+        "digit_cer_pct": 9.32,
+        "cjk_phrase_before": 5,
+        "cjk_phrase_after": 5
+      },
+      "docling_pipeline_200dpi": {
+        "gt_chars": 989,
+        "ocr_chars": 1026,
+        "full_cer_pct": 24.47,
+        "gt_digits": 118,
+        "ocr_digits": 124,
+        "digit_cer_pct": 8.47,
+        "cjk_phrase_before": 0,
+        "cjk_phrase_after": 5
+      },
+      "direct_tesseract_300dpi": {
+        "gt_chars": 989,
+        "ocr_chars": 989,
+        "full_cer_pct": 16.28,
+        "gt_digits": 118,
+        "ocr_digits": 116,
+        "digit_cer_pct": 12.71,
+        "cjk_phrase_before": 4,
+        "cjk_phrase_after": 4
+      },
+      "docling_pipeline_300dpi": {
+        "gt_chars": 989,
+        "ocr_chars": 1014,
+        "full_cer_pct": 18.81,
+        "gt_digits": 118,
+        "ocr_digits": 130,
+        "digit_cer_pct": 13.56,
+        "cjk_phrase_before": 0,
+        "cjk_phrase_after": 4
+      }
+    },
+    "nhia_phrase_list": [
+      "雌激素受體",
+      "停經後婦女",
+      "局部晚期或轉移性乳癌",
+      "本案藥品使用不得超過三年",
+      "每日最大劑量",
+      "使用不得超過四年"
+    ],
+    "amend_967_route": "header_bbox",
+    "amend_967_docling_tables": 0,
+    "tableformer_100cell_audit_v3": {
+      "total_cells": 100,
+      "clean_cells": 87,
+      "defective_cells": 13,
+      "clean_rows": 6,
+      "defective_rows": {
+        "P013_combo_p51": 2,
+        "P044_p52": 1,
+        "P051_p52": 2,
+        "P072_p53": 8
+      },
+      "note": "Verified directly on live v3-hardened Milvus p.51-53 chunks (0 trailing column truncation; all 13 defects are pure Docling Fast TableFormer layout errors)."
+    }
   }
 }
