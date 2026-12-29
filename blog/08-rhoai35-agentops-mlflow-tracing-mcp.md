@@ -241,9 +241,25 @@ Four concrete bare-metal Kubernetes plumbing scars carry straight into enterpris
 
 ---
 
-## 6. Multi-Node Enterprise Blueprint & Support Tiers (December 2026)
+## 6. Five Tests Before You Promote an Agent
 
-Because our 8 vCPU / 8 GB GPU host already sits near 94% CPU requests running vLLM, PostgreSQL 16, MLflow 3.14, EvalHub, MCP, and LangGraph, standalone NeMo Guardrails (Part 07) and the MaaS Gateway (Part 02) are not co-hosted here. On multi-node OpenShift AI clusters, all eight episodes assemble into one sovereign control plane (Figure 10).
+Before promoting an AI agent past PoC, try to break it five ways:
+
+1. **Kill the pod during an approval.** Does the approval survive on the replacement pod? *(Drill #1)*
+2. **Try to delete the audit log with the app's own login.** Does PostgreSQL refuse DELETE, UPDATE, and DROP? *(EDGE-06)*
+3. **Make a tool fail.** Does the caller get an error and an ERROR trace, or a confident wrong answer under HTTP 200? *(EDGE-03)*
+4. **Call the model from a pod that should not reach it.** Is the connection blocked? *(Figure 9)*
+5. **Take tracing offline.** Does the agent follow your explicit policy — keep serving, or stop? *(Drill #3)*
+
+If you haven't tested one of these, you don't know the answer yet.
+
+---
+
+## 7. From One Node to Multi-Node Production (December 2026)
+
+Those five tests passed on one node. Production adds what a single node cannot show: high availability, real identity, and evaluation on unseen filings.
+
+Our 8 vCPU / 8 GB node already sits near 94% CPU requests, so NeMo Guardrails (Part 07) and the MaaS Gateway (Part 02) are not co-hosted here. On multi-node OpenShift AI clusters, all eight posts assemble into one sovereign control plane (Figure 10).
 
 ![Target multi-node RHOAI 3.5 production blueprint showing traffic entering via OpenShift Gateway into stateless LangGraph pods that adaptively orchestrate NeMo Guardrails Checks API, MaaS plus Multi-GPU RAG, and Read-Only MCP plus HA PostgreSQL 16 and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/06-a5-multinode-enterprise-reference.png?v=7)
 
@@ -253,32 +269,28 @@ The table below records verified feature support tiers as of December 2026:
 
 | Platform Component | Status (Dec 2026) | Role in Sovereign AgentOps |
 | :--- | :---: | :--- |
-| **RHOAI 3.5.6 EvalHub v1, KServe + vLLM, NetworkPolicy** | GA | Running across Lab A5 today with full Red Hat SLA |
+| **RHOAI 3.5.6 EvalHub v1, KServe + vLLM, NetworkPolicy** | GA | GA in RHOAI 3.5; running on this lab node (below Red Hat's supported size) |
 | **RHOAI 3.5.6 MLflow 3.14** (`mlflowoperator`) | Managed since 3.4 | Embedded tracing & eval ledger (SQLite PVC in lab; HA PG + S3 in prod) |
-| **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy on this boundary (verify channel availability before upgrading from 3.5.6) |
+| **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy (verify channel before upgrading from 3.5.6) |
 | **Red Hat AI 3.6 OpenShell** | Technology Preview | Announced Dec 8, 2026; adds sandboxed execution & delegated credentials |
-| **Amazon Bedrock AgentCore** *(vs. Agents Classic)* | GA *(Classic: maint. Jul 30, 2026)* | Strategic AWS benchmark; Agents Classic closed to new customers (90-min max idle TTL) |
+| **Amazon Bedrock AgentCore** *(vs. Agents Classic)* | GA *(Classic: maint. Jul 30, 2026)* | AWS benchmark; Agents Classic closed to new users (90-min max idle TTL) |
 
 > **Production Guardrails Beyond This Benchmark**
 >
-> - Held-out release gates: Promote agents via EvalHub v1 suites covering unseen filings and adversarial paraphrases — never a 7-case dev harness alone.
-> - HA state & pre-checkpoint scrubbing: Replace single-pod PostgreSQL 16 and SQLite MLflow with Crunchy Postgres or CloudNativePG + S3, and scrub PII ahead of `GRAPH.invoke()`.
-> - OIDC identity & async MCP: Replace static approver Secrets and `ThreadingHTTPServer` with OIDC reviewer subjects, mTLS, External Secrets Operator, and async FastMCP workers.
-> - Telemetry fail policy: Keep `safe_span()` fail-open for availability-first workloads, or switch regulated trading/clinical endpoints to fail-closed with dead-letter queuing.
+> - Held-out release gates: Promote via EvalHub v1 on unseen filings and adversarial paraphrases — never a 7-case dev harness.
+> - HA state & pre-checkpoint scrubbing: Replace single-pod PostgreSQL 16 and SQLite MLflow with Crunchy Postgres or CloudNativePG + S3; scrub PII before `GRAPH.invoke()`.
+> - OIDC identity & async MCP: Replace static Secrets and `ThreadingHTTPServer` with OIDC reviewers, mTLS, External Secrets Operator, and async FastMCP.
+> - Telemetry fail policy: Keep `safe_span()` fail-open for availability, or switch regulated endpoints to fail-closed with dead-letter queues.
 
 ---
 
-## 7. Production Readiness Checklist & Track A Wrap-Up
+## What Eight Posts Taught Us
 
-Before promoting any self-hosted AI agent past PoC on OpenShift AI, verify five concrete seams:
+We started with one question: can a $3,000 workstation teach anything useful about enterprise AI? It did — mostly by showing us where we were wrong.
 
-1. Disposable compute, external state: No in-RAM checkpoints, leaf `interrupt()`, and PostgresSaver verified under SIGKILL.
-2. Database-enforced approvals: Explicit decision/reviewer fields (HTTP 400), advisory lock + `(thread_id, checkpoint_id)` recovery, and a postgres-owned append-only audit table (DELETE/UPDATE/DROP denied).
-3. Hard-failing MCP & grounding rails: Propagate JSON-RPC errors as HTTP 502 with root ERROR spans, and fail closed (HTTP 422) on omitted or invented figures.
-4. Locked egress and ingress: No external vLLM Routes, default-deny egress plus per-pod Ingress policies, disabled SA tokens on MCP, and surgical RBAC.
-5. Telemetry-outage proof: Verify an unreachable MLflow URI fails open cleanly on a running pod.
+Our token limit worked until a client hung up early ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)). Our benchmark reported a 12-user ceiling that did not exist ([Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)). Our agent suite was 100% green while the app could still drop its own audit table.
 
-Across eight episodes on one $3,000 workstation with an 8 GB GPU, we took RHOAI 3.5.6 from first vLLM token ([Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)) through MaaS quotas, TMMLU+ benchmarks, sovereign zh-TW RAG, PDPA guardrails, and crash-safe AgentOps — proving platform engineering discipline that scales onto multi-GPU enterprise clusters.
+Every one of those looked healthy on a dashboard. So don't ask whether your AI platform is running. Ask what you've done to try breaking it.
 
 When your team moved AI agents onto self-hosted Kubernetes, which seam bit first — lost approvals on pod kills, database ownership gaps, or connection-pool deadlocks? Share your war stories below.
 
