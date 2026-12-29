@@ -1,11 +1,11 @@
 # Lab A3 — Sovereign Non-PRC RAG Worker Image (OpenShift Internal BuildConfig)
-# Builds once into image-registry.openshift-image-registry.svc:5000/sr-a3-rag-zhtw/rag-worker:latest
-# 100% Non-PRC + Commercial-Safe Core Stack (MIT / Apache 2.0; pymupdf optional offline crop helper):
-#   - Fedora 40 (RHEL-family, Python 3.12) + Tesseract 5 (chi_tra + eng)
-#   - CPU-only PyTorch (keeps image lean ~2 GB; leaves 100% of 8 GB RTX A1000 for vLLM!)
-#   - IBM Docling 2.x (TableFormer + HybridChunker + TesseractOcrOptions)
+# Builds once into image-registry.openshift-image-registry.svc:5000/sr-a3-rag-zhtw/rag-worker:ubi9
+# 100% Non-PRC + Commercial-Safe Core Stack (MIT / Apache 2.0; zero AGPL pymupdf, zero EOL Fedora):
+#   - Multi-stage CentOS Stream 9 (EPEL 9 + CRB Tesseract 5 chi_tra/eng) -> Red Hat UBI 9 Python 3.12
+#   - CPU-only PyTorch (keeps image lean; leaves 100% of 8 GB RTX A1000 for vLLM!)
+#   - IBM Docling 2.x (TableFormer + HybridChunker + TesseractOcrOptions + pypdfium2 Apache 2.0)
 #   - Pre-cached IBM Granite Multilingual Embedder + mMARCO Cross-Encoder Reranker
-#   - pymilvus (Milvus 2.5 native ICU BM25 + RRF), pypdf, pymupdf, mlflow, boto3, kfp
+#   - pymilvus (Milvus 2.5 native ICU BM25 + RRF), pypdf, mlflow, boto3, kfp
 ---
 apiVersion: image.openshift.io/v1
 kind: ImageStream
@@ -22,7 +22,7 @@ spec:
   output:
     to:
       kind: ImageStreamTag
-      name: rag-worker:latest
+      name: rag-worker:ubi9
   resources:
     requests:
       cpu: 200m
@@ -33,29 +33,48 @@ spec:
   source:
     type: Dockerfile
     dockerfile: |
-      FROM registry.fedoraproject.org/fedora:40
+      # Stage 1: Harvest RHEL-9-ABI Tesseract 5 + chi_tra/eng + shared libs (no RHSM mount needed)
+      FROM quay.io/centos/centos:stream9 AS tess
+      RUN dnf install -y epel-release 'dnf-command(config-manager)' \
+          && dnf config-manager --set-enabled crb \
+          && dnf install -y --setopt=install_weak_deps=False \
+               tesseract tesseract-langpack-chi_tra tesseract-langpack-eng python3 \
+          && dnf clean all
+      RUN python3 -c "import os, shutil, subprocess; \
+          skip = ('libc.so','libm.so','libdl.so','librt.so','libpthread.so','libgcc_s.so','libstdc++.so','ld-linux'); \
+          os.makedirs('/opt/tess/lib64', exist_ok=True); \
+          out = subprocess.check_output(['ldd', '/usr/bin/tesseract'], text=True); \
+          [shutil.copy2(p, '/opt/tess/lib64/' + os.path.basename(p)) for l in out.splitlines() if '=>' in l for p in [l.split('=>')[1].strip().split()[0]] if p.startswith('/') and not os.path.basename(p).startswith(skip)]"
+
+      # Stage 2: Red Hat UBI 9 Python 3.12 Runtime (supported through 2032, zero AGPL)
+      FROM registry.access.redhat.com/ubi9/python-312:9.7
+      USER 0
       ENV PYTHONDONTWRITEBYTECODE=1 \
           PYTHONUNBUFFERED=1 \
           PIP_NO_CACHE_DIR=1 \
           HF_HOME=/opt/app-root/hf_cache \
           DOCLING_ARTIFACTS_PATH=/opt/app-root/docling_cache \
           TESSDATA_PREFIX=/usr/share/tesseract/tessdata \
+          LD_LIBRARY_PATH=/opt/tess/lib64 \
           HOME=/tmp
-      RUN dnf install -y --setopt=install_weak_deps=False \
-            python3 python3-pip tesseract tesseract-langpack-chi_tra \
-            tesseract-langpack-eng mesa-libGL glib2 poppler-utils ca-certificates \
+      RUN dnf install -y --setopt=install_weak_deps=False mesa-libGL glib2 ca-certificates \
           && dnf clean all
+      COPY --from=tess /usr/bin/tesseract /usr/bin/tesseract
+      COPY --from=tess /usr/share/tesseract /usr/share/tesseract
+      COPY --from=tess /opt/tess/lib64 /opt/tess/lib64
+      RUN tesseract --list-langs | grep -q chi_tra \
+          && tesseract --list-langs | grep -q eng
       RUN pip3 install --upgrade pip \
           && pip3 install --index-url https://download.pytorch.org/whl/cpu torch torchvision \
           && pip3 install \
-            "docling>=2.20.0" "pypdf>=5.0.0" "pymupdf>=1.24.0" \
+            "docling>=2.20.0" "pypdf>=5.0.0" \
             "pymilvus>=2.5.0" "sentence-transformers>=3.3.0" \
             "boto3>=1.35.0" "mlflow>=2.17.0" "kfp>=2.10.0" \
             "pandas>=2.2.0" "requests>=2.32.0" "beautifulsoup4>=4.12.0"
       RUN mkdir -p /opt/app-root/hf_cache /opt/app-root/docling_cache /opt/app-root/work \
           && python3 -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('ibm-granite/granite-embedding-278m-multilingual'); CrossEncoder('cross-encoder/mmarco-mMiniLMv2-L12-H384-v1')" \
           && docling-tools models download layout tableformer --output-dir /opt/app-root/docling_cache \
-          && chmod -R g+rwX /opt/app-root
+          && chmod -R g+rwX /opt/app-root /opt/tess
       WORKDIR /opt/app-root/work
       USER 1001
   strategy:

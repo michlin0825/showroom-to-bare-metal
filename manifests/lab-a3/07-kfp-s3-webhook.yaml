@@ -1,7 +1,7 @@
 # Lab A3 — Lightweight Event-Driven MinIO S3 Webhook -> KFP v2 (DSPA) Trigger
 # Replaces 4+ vCPU Strimzi Kafka + Knative stack on 8 vCPU SNO with a 25m CPU
 # Python stdlib webhook receiver verifying TLS via OpenShift service-ca.crt.
-# Routes S3 prefix (fsc/ vs nhia/ vs law/) -> parameterized KFP v2 domain profile!
+# Routes S3 prefix (fsc/ vs nhia/) -> parameterized KFP v2 domain profile!
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -24,9 +24,19 @@ roleRef:
   name: ds-pipeline-user-access-dspa
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rag-mlflow-writer
+  namespace: sr-a3-rag-zhtw
+rules:
+  - apiGroups: ["mlflow.kubeflow.org"]
+    resources: ["experiments", "datasets", "registeredmodels"]
+    verbs: ["get", "list", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: kfp-s3-webhook-mlflow-edit
+  name: kfp-s3-webhook-mlflow-writer
   namespace: sr-a3-rag-zhtw
 subjects:
   - kind: ServiceAccount
@@ -34,8 +44,8 @@ subjects:
     namespace: sr-a3-rag-zhtw
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: edit
+  kind: Role
+  name: rag-mlflow-writer
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -70,7 +80,7 @@ data:
         vers = kfp_req(f"/apis/v2beta1/pipelines/{pid}/versions?page_size=10&sort_by=created_at%20desc").get("pipeline_versions", [])
         vid = vers[0]["pipeline_version_id"]
         prefix = key.split("/")[0].lower() if "/" in key else "fsc"
-        domain = prefix if prefix in ("fsc", "nhia", "law") else "fsc"
+        domain = prefix if prefix in ("fsc", "nhia") else "fsc"
         ts = datetime.datetime.utcnow().strftime("%H%M%S")
         fname = os.path.basename(key).replace(".pdf", "")[:28]
         payload = {
@@ -109,6 +119,11 @@ data:
                         out.append(trigger_kfp(b, k))
             except Exception as exc:
                 print(f"[ERROR] webhook handling failed: {exc}", flush=True)
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"error": str(exc)}).encode())
+                return
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -118,7 +133,7 @@ data:
             pass
 
     print(f"[READY] kfp-s3-webhook listening :8080 -> {DSPA} ({PIPE_NAME})", flush=True)
-    http.server.HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    http.server.ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -140,7 +155,7 @@ spec:
       serviceAccountName: kfp-s3-webhook
       containers:
         - name: webhook
-          image: registry.access.redhat.com/ubi9/python-311:latest
+          image: registry.access.redhat.com/ubi9/python-312:9.7
           command: ["python3", "/app/server.py"]
           env:
             - name: KFP_ENDPOINT

@@ -1,200 +1,211 @@
 ---
-title: "Taming Real Taiwan PDFs for Sovereign RAG: Docling TableFormer, 0-Byte CPA OCR, & NHIA Clause Superseding"
+title: "Taming Healthcare PDFs for Sovereign RAG: OCR, Tables, & Rule Staging"
 published: true
-description: "Zero pre-slicing across 292 untouched Taiwan FSC & NHIA PDF pages plus 1 synthetic 200-DPI 0-byte CPA scan (3.55% CER): 10-challenge map, 250-DPI proofs, and spatial NHIA clause superseding."
+description: "Hardening Taiwan NHIA oncology PDF parsing on OpenShift AI 3.5.6: 200 vs. 300 DPI OCR physics (16.28% full / 12.71% digit CER), 100-cell TableFormer audit (84/100 clean), dynamic column cuts, and live temporal staging with revival blocking."
 tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=2
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=4
 ---
 
-Most RAG tutorials look effortless because the author hand-extracts two clean paragraphs before indexing. Real Taiwan corporate filings and healthcare reimbursement bulletins are far less forgiving, mixing double-page spreads, 0-byte scanned audit reports, and borderless two-column amendment tables that silently poison LLMs with repealed rules.
+Most RAG tutorials look effortless because the author hand-extracts two clean paragraphs before indexing. Real clinical reimbursement bulletins are far less forgiving, packing multiple oncology drugs onto one page, shipping dense 10-column biomarker matrices, and publishing future-dated amendment tables that quietly poison search indexes with repealed rules.
 
-Rather than pre-slicing toy pages, we dropped **292 untouched public pages** of real Taiwan filings plus **1 synthetic 200-DPI 0-byte scanned CPA page** (293 pages total) straight into our bare-metal **Red Hat OpenShift AI (RHOAI) 3.5.6** pipeline. Five annotated 250-DPI proofs below show how layout-aware parsing, OCR triage, and spatial cutting trimmed table chunk bloat by **54.6%**, recovered the 0-byte CPA scan at **3.55% whitespace-normalized Character Error Rate (CER)**, and exercised immediate clause-level soft-superseding on **2 legacy chunks** out of 318.
+Using Taiwan's National Health Insurance Administration (NHIA) Chapter 9 cancer-drug reimbursement bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6, we audited every parsing and versioning seam end to end. Raising scan resolution from 200 to 300 DPI cut full-text OCR error by 47.7% (**31.14% to 16.28%**), yet digits still missed **12.71%**. A 100-cell audit of Docling's fast table parser caught **16 corrupted clinical cells** (including a merged *"Not reimbursed + IC >= 5%"* contradiction), while dynamic header cutting, future-date staging, and a live revival guard closed every layout-split, page-attribution, and temporal-cutover defect we tested.
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
 ---
 
-## 1. Zero Pre-Slicing: Mapping All 10 Taiwan RAG Challenges (C1–C10)
+## 1. Why Clinical Bulletins Break Textbook Chunkers
 
-When a financial analyst asks for a subsidiary's operating cost under Taiwan's Financial Supervisory Commission (**FSC**, 金管會) filings, or an oncologist checks whether a NT$100K/month cancer drug is reimbursed under Taiwan's **National Health Insurance Administration (NHIA)** *(健保署)* rules, a single scrambled table row or repealed amendment turns a slick AI demo into a compliance liability.
+When an oncologist or hospital pharmacist checks whether a high-cost targeted therapy is covered under Taiwan's NHIA *(健保署)* reimbursement rules, retrieving the wrong clause or an outdated amendment creates immediate financial clawback and patient-safety risk.
 
-To test our ingestion plane honestly without manual hand-cleanup, we dropped **292 untouched public Taiwan PDF pages** — including double-page financial spreads and live cancer-drug amendment bulletins — plus **1 synthetic 200-DPI 0-byte rasterized Certified Public Accountant (CPA) audit page** (293 pages total) straight into object storage and tracked every breakdown end-to-end.
+Textbook fixed-character RAG pipelines assume documents are flat, static prose. Real healthcare reimbursement corpora violate all three assumptions simultaneously:
+
+- Shared-page drug rules: Three distinct cancer drugs with conflicting duration limits sit on the same PDF page, interleaved with inline clinical lab values like 9.5 g/dL.
+- Wide multi-page clinical matrices: Immune-checkpoint biomarker tables span 10 columns across consecutive pages with vertical row spans and wrapped cells.
+- Temporal amendment lifecycles: Regulators publish future-dated two-column comparison tables weeks before cutover, requiring pipelines to stage upcoming rules without retiring the regulation still in force today.
 
 > **Testbed & Context at a Glance**
-> - **Hardware & Lab Scope:** One ~$3K Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 inside Free ESXi 8 (Intel i9-13900HK, 8 vCPU cap, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000) — chosen strictly as a compact proving ground to validate the same declarative ingestion pipeline and VRAM discipline deployed on enterprise L40S, H100, and H200 clusters.
-> - **Non-PRC Model Weights & OCR Stack:** Built on the **Non-PRC-weight** *(excluding PRC-origin OCR and weights such as PaddleOCR and Qwen)* **KFP v2** *(Kubeflow Pipelines v2)* and **Milvus 2.5.27** plane from [Part 1 (Post #04)](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), pairing Docling 2.x (IBM-trained TableFormer and `docling-layout-heron` layout checkpoint, MIT; per `arXiv:2509.11720`, `heron`'s `RT-DETRv2` architecture and pre-trained ResNet-vd ImageNet backbone initialization trace to Baidu/PekingU — see Post #04 §4 Model-BOM note), Tesseract 5 OCR (Apache 2.0), IBM Granite 278M embeddings (Apache 2.0), and local Llama-3.2-3B-Instruct.
-> - **Public Corpus (292 Untouched Pages + 1 Synthetic 0-Byte Scan):** TSMC (ticker 2330, 92 pages), Cathay Financial Holding Company (FHC, ticker 2882, 82 pages plus our 1-page 200-DPI rasterized 0-byte CPA scan of p.48), and NHIA Chapter 9 (第9節 抗癌瘤藥物, 109 pages plus 9 pages of Dec 2026 live amendment bulletins).
+>
+> - Platform & Worker Stack: Built on the RHOAI 3.5.6 Kubeflow Pipelines v2 (KFP v2) plane from [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) with our UBI 9.7 worker (`rag-worker:ubi9`), Docling 2.159.2, Tesseract 5, Granite 278M, and Milvus 2.5.27. This 8 vCPU / 52 GB Single Node OpenShift (SNO) 4.20 lab runs below Red Hat's 32 vCPU / 128 GiB SNO minimum.
+> - Healthcare Corpus Used as Workload: Untouched public Taiwan NHIA Chapter 9 cancer-drug rules (`nhia-sec9-1151123.pdf`, 109 pages, Republic of China [ROC] date 115/11/23 / 2026-11-23) plus December 2026 Clause 9.67 Ponatinib amendment and price bulletins (`nhia-amend-967-v2-1160101.pdf`, `nhia-price-967-v2-1160101.pdf`, effective 116/01/01 / 2027-01-01). We also rasterized Chapter 9 page 1 at 200 and 300 DPI for exact OCR testing.
 
-Working from raw PDFs through live queries revealed **10 distinct enterprise hurdles (C1–C10)** across two architectural planes. **Plane 1 (Offline Ingestion)** parses, chunks, and indexes raw documents whenever filings arrive, while **Plane 2 (Online Retrieval & Inference)** searches and answers live queries within strict latency and VRAM budgets.
+Before walking through each mechanism, here is the live parsing and versioning scorecard committed in `lab_a3_results.json`:
 
-Below, this two-plane map separates our **five ingestion-led document challenges (C1–C4 and C7, with C2's companion lookup completed in Plane 2)** from **Plane 2's retrieval and GPU physics (C5–C6 and C8–C10)** covered in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4):
+| Data-Engineering Seam | What Broke First | Verified Fix & Measured Result |
+| :--- | :--- | :--- |
+| **Scanned clinical OCR** | Whole-PDF gate skipped sparse scans; Tesseract injected inter-CJK spaces; 200 DPI had 31.14% Character Error Rate (CER) | Per-page <40-char triage + blank-OCR fail-closed + CJK space strip; 300 DPI cut CER to 16.28% full / 12.71% digit |
+| **10-col biomarker tables** | Fast TableFormer shifted approval code P013, merged contradictions on P044, and split wrapped rows on P072 | 100-cell hand audit measured 84/100 clean cells (6/10 clean rows); motivates Accurate mode + column assertions |
+| **Nested clause chunking** | Fixed chunks mixed 9.1.1 (3 yrs), 9.1.2 (5 yrs), and 9.1.3 (4 yrs); loose regex matched 9.5 g/dL | Line-start sub-clause regex (9.1.1, 9.67) with clinical-unit lookahead isolates every drug cleanly |
+| **2-col amendment tables** | Fixed 48% cut risked drift; spanning text leaked; amendment chunks hardcoded page 1 | Dynamic 原給付規定 header x-cut rejects right & spanning blocks; preserves real p.1 / p.2 page numbers |
+| **Temporal cutover & revival** | Dec upload retired active Dec rules 3 weeks early; re-uploading old baseline revived repealed 9.67 | `as_of_roc_int` stages future rules scheduled, flips active/superseded on cutover, and blocks old-rule revival live |
 
-![Two-Plane Map of All 10 Taiwan Enterprise RAG Challenges splitting Plane 1 Offline Ingestion C1-C4 and C7 in Post 05 from Plane 2 Online Retrieval and GPU Physics C5-C6 and C8-C10 in Post 06](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00-taiwan-pdf-10challenges-map.png?v=4)
-
-_Figure 1: Visual map of all 10 Taiwan RAG hurdles across our 293-page corpus — separating Plane 1 ingestion challenges (**C1–C4, C7**) from Plane 2 retrieval and GPU physics (**C5–C6, C8–C10**)._
-
-Here are the five Plane 1 ingestion hurdles we walk through below with 250-DPI ground-truth crops:
-
-| ID | Plane 1 Ingestion Trap (Covered in This Post) | Exact Technique Used | Section |
-| :-: | :--- | :--- | :-: |
-| **C1** | **Multi-Header & Double-Page FSC Financial Spreads** | Docling 2.x TableFormer + `compact_md()` (54.6% fewer chunks) | **§2** |
-| **C2** | **ROC** *(Republic of China)* **Years (民國114年), Accounting Parentheses (2,969,734), & Detached Units (單位：新台幣仟元)** | Static FSC unit header + 6-field zh-TW metadata + Same-Page Companion (< 3 ms in Plane 2) | **§3** |
-| **C3** | **0-Byte Scanned CPA Audit Reports (會計師查核報告)** | `download_and_triage` (`len(txt) < 40`, `scan_ratio >= 0.5`) -> Docling + Tesseract 5 (`chi_tra+eng`, 3.55% CER) | **§4** |
-| **C4** | **Deeply Nested NHIA Clinical Rules & Adjacent-Drug Bleed** | Clause-aware NHIA regex (`^(9\.\d+(?:\.\d+)?)\.`) + contextual `clause_id` header | **§5** |
-| **C7** | **Borderless 2-Col NHIA 修訂對照表 & Partial Clause Superseding** | **Docling spatial `bbox.l < 0.48 * pg_w` cut** + Milvus `status="superseded"` + Price Row Lock | **§6** |
-
-Plane 2's five online retrieval and GPU challenges (**C5–C6, C8–C10**) — hybrid Chinese search, cross-entity filtering, out-of-scope abstention, 8 GB prefix caching, and 10-digit arithmetic — are benchmarked end-to-end in **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**.
+What stands out is that two of these five seams — OCR digit accuracy and fast table extraction — still have hard physical ceilings even after engineering fixes. Measuring those ceilings honestly separates a trustworthy architecture from a demo.
 
 ---
 
-## 2. C1 — Double-Page FSC Financial Spreads (TSMC 2330)
+## 2. Scanned Clinical PDFs: 200 vs. 300 DPI OCR Physics
 
-Opening `tsmc-2330-2025-annual.pdf` to **PDF Page 65** (printed book spread pp. 126–127) explains immediately why naive PDF parsers corrupt financial RAG. TSMC prints **two complete 5-column income statements side-by-side on one wide landscape page**: Consolidated (台積公司及子公司財務報表) on the left and Standalone (台積公司財務報表) on the right, each topped by a tiny 單位：新台幣仟元 (*Unit: NT$ Thousands*) caption.
+Hospital pharmacy archives routinely contain scanned bulletin attachments alongside born-digital PDFs. Running OCR blindly across every page wastes CPU on digital text, while gating OCR at the whole-document level (`scan_ratio >= 0.5`) silently skips scanned pages embedded inside mostly digital files.
 
-![C1 Ground Truth real 250-DPI crop of TSMC 2025 Annual Report p.65 showing side-by-side Consolidated 3,809,054,272 and Standalone 3,784,388,760 tables with red, green, and orange callout boxes](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c1-tsmc-spread.png?v=3)
+In `10-compile-kfp-pipeline.py`, Stage 1 (`download_and_triage`) inspects every page with `pypdf` and flags any page with fewer than 40 extracted characters, catching scans that still carry a short digital header or page number. Stage 2 (`docling_parse_normalize`) then extracts only those flagged pages, runs Tesseract 5 (chi_tra + eng), and maps them back onto their original 1-based page numbers. It strips Docling's inter-CJK word-box spaces via `strip_cjk_ocr_spaces()` and raises a `RuntimeError` if any scanned page yields zero characters.
 
-_Figure 2: Real 250-DPI crop of `tsmc-2330-2025-annual.pdf` p.65 — isolating Consolidated (3,809,054,272, Red) and Standalone (3,784,388,760, Green) tables plus detached 單位：新台幣仟元 headers (Amber) across the center spread seam._
+To measure exact Traditional Chinese OCR accuracy without guesswork, we rasterized real NHIA Chapter 9 page 1 (989 non-whitespace ground-truth characters, 118 ground-truth digits) into an image-only PDF (0-byte text layer) at both **200 DPI** and **300 DPI**. Stripping synthetic chunk headers before scoring yielded both full-text CER and digit-only CER (`lab_a3_results.json`):
 
-Traditional stream-order parsers like PyPDF scan horizontally across the entire page width, interleaving Left Row 1 (3,809,054,272) straight into Right Row 1 (3,784,388,760) as a scrambled line of digits.
+| Scan Resolution | Full-Text CER (989 Chars) | Digit-Only CER (118 Digits) | Engineering Interpretation |
+| :--- | ---: | ---: | :--- |
+| 200 DPI raster scan | 31.14% | 17.80% | Too noisy for numeric dates or doses; dense stroke merges |
+| **300 DPI raster scan** | **16.28% (47.7% lower)** | **12.71% (28.6% lower)** | **Searchable after CJK space strip; unsafe for unaudited dosing** |
 
-**Docling's TableFormer** *(IBM and Red Hat's open-source table-structure recognition model)* detects the two disjoint table bounding boxes first and reconstructs each grid's rows and columns independently into Markdown pipes. To balance CPU throughput on long annual reports, `10-compile-kfp-pipeline.py` switches to `TableFormerMode.FAST` above 20 pages while reserving `TableFormerMode.ACCURATE` for compact filings and bulletins.
+Keep one benchmark boundary in mind: rasterizing a clean digital PDF represents a best-case scan with zero skew, coffee stains, or red stamps. Real faxed or photocopied hospital circulars will score worse than 16.28% full / 12.71% digit CER.
 
-Passing TableFormer's Markdown through our 4-line `compact_md()` whitespace normalizer then collapses ~480,000 pretty-printed alignment spaces, cutting TSMC's 92-page index from **1,412 to 641 clean chunks (54.6% fewer chunks)** with 100% intact column alignment.
+Figure 1 contrasts the steep 47.7% drop in full-text error against the stubborn 12.71% digit error floor.
 
----
+![Traditional Chinese OCR error chart comparing 200 DPI vs 300 DPI Tesseract 5 chi_tra on real NHIA Chapter 9 page 1 showing full-text CER dropping from 31.14% to 16.28% and digit-only CER dropping from 17.80% to 12.71%](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=3)
 
-## 3. C2 — ROC Years, Accounting Parentheses, & Detached Units (Cathay 2882)
+_Figure 1: Header-stripped Tesseract 5 (chi_tra + eng) CER on NHIA Chapter 9 page 1 — 300 DPI cut full-text error 47.7%, yet digit error stayed at 12.71%._
 
-Taiwan corporate statements stack four subtle layout traps inside the same financial tables, all visible in our 250-DPI crops of **Cathay FHC (`cathay-2882-2025-annual.pdf`) Pages 51 and 59**:
+The operational lesson is direct. Stripping inter-CJK OCR spaces makes scanned Chinese bulletins searchable inside Milvus 2.5's International Components for Unicode (ICU) index, so clinicians can locate the right attachment reliably. However, **12.71% digit error on a clean 300-DPI scan means CPU Tesseract alone cannot drive automated dosage or price answers** without linking the original PDF page for human review or routing flagged numeric scans through a sovereign vision-language parser.
 
-1. **ROC Calendar Years (民國114年度 = 2025, 113年度 = 2024):** Real analyst queries freely mix ROC and Western years.
-2. **Wide-Spaced Accounting Parentheses:** On p.59 (*Cathay Life Vietnam*, 越南國泰人壽), negative costs appear as `(   2,969,734 )` with internal padding rather than `-2,969,734`.
-3. **Detached Unit Captions & Red Corporate Chop Seals (印鑑):** On p.51, 單位：新台幣仟元，惟每股盈餘為元 floats in the upper-right margin outside the table grid, while three official red chop seals sit below.
-4. **Detached Statement & Subsidiary Headings (Our Initial Miss):** On p.51 and p.59, Docling emitted standalone statement headings (such as 越南國泰人壽保險有限公司 簡明綜合損益表) separately from the numeric tables below, causing our initial benchmark run to rank the heading #1 and miss the numbers entirely.
-
-![C2 Ground Truth multi-region real 250-DPI crop of Cathay FHC 2882 p.51 showing Code 41000 337,809,583 plus red corporate chop seals and p.59 showing detached Vietnam Cathay Life heading, unit caption, and accounting parentheses (2,969,734)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c2-cathay-tables-seals.png?v=3)
-
-_Figure 3: Multi-region 250-DPI crop of `cathay-2882-2025-annual.pdf` pp. 51 & 59 — showing Code 41000 (NT$337,809,583 thousand), detached 單位：新台幣仟元 (Amber), subsidiary heading (Blue), parentheses `(2,969,734)`, and red seals._
-
-Solving this cleanly took a matched **Ingestion + Retrieval pair**. During ingestion (Plane 1), `10-compile-kfp-pipeline.py` stamps every FSC TableFormer table chunk with a 6-field zh-TW metadata header, a sequential table `clause_id` (`2882-T1`, `2882-T2`, ...), and Taiwan FSC's static default currency annotation (`單位:新台幣仟元(若未另註)`):
-
-```text
-[領域:FSC | 對象:2882 | 條次:2882-T1 | 年度/生效日:114/12/31 | 來源:cathay-2882-2025-annual.pdf p.51 | 表格#1(TableFormer) 單位:新台幣仟元(若未另註)]
-```
-
-*(Lab-vs.-production note: stamping the standard Taiwan FSC default unit works cleanly across NT$-thousand statements, while production pipelines handling multi-currency subsidiaries or mixed per-share tables should override that default with a per-page unit-extraction regex.)*
-
-Rather than blindly merging headings and full multi-row tables into oversized chunks (which would overflow both our 384-token embedder and 2,048-token 8 GB GPU budget), our Plane 2 retrieval layer runs a < 3 ms **Same-Page Companion Lookup** (`source_file` + `page_num`). That lookup stitches sibling table chunks back onto heading hits selectively, turning our Cathay p.51 Code 41000 query (FSC-05) from an initial miss straight into verbatim **新台幣337,809,583仟元**.
-
-*Known Boundary:* Cathay Life Vietnam on p.59 (FSC-06) exposed a 1-page printed-vs.-PDF offset outside same-page scope — a residual miss we track transparently in [Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) and close with a bounded 2-hop lookup in [Post #08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp).
+> **Key Takeaway:** Per-page OCR triage and CJK space normalization make scanned Chinese bulletins searchable without wasting CPU. Still, 12.71% digit error at 300 DPI requires human verification or vision-model fallback for clinical dosages.
 
 ---
 
-## 4. C3 — 0-Byte Scanned CPA Audit Reports (會計師查核報告)
+## 3. Auditing 100 Clinical Cells: Where Fast TableFormer Silently Breaks
 
-In Taiwan financial filings and bank credit packages, stamped **CPA Audit Reports (會計師查核報告)** are routinely embedded as flat raster scans inside otherwise digital PDFs. To test this honestly, we rasterized Cathay FHC p.48 at 200 DPI (0 embedded text bytes) and uploaded `fsc/cathay-2882-cpa-scanned-ocr.pdf` straight to S3.
+Most RAG write-ups declare victory the moment a parser emits Markdown pipes. To verify whether Docling's table extraction held up on real clinical rules, we audited **10 rows across 10 columns (100 cells total)** from the NHIA Chapter 9 PD-L1 immune-checkpoint biomarker matrix (`nhia-sec9-1151123.pdf`, pages 51–53, `lab_a3_results.json`). Because `10-compile-kfp-pipeline.py` switches to `TableFormerMode.FAST` on documents exceeding 20 pages to protect CPU throughput, this 109-page bulletin ran in fast mode.
 
-![C3 Ground Truth real 250-DPI crop of Cathay FHC 2882 p.48 CPA Audit Report showing Audit Title, CPA Opinion, and Key Audit Matters with PyPDF 0 chars vs Docling plus Tesseract 5 chi_tra 3,379 chars verdict](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c3-cathay-cpa-ocr.png?v=3)
+The hand audit measured **84 / 100 clean cells (84.0%)** across 6 clean rows (P001, P015, P012, P021, P043, P052) and exposed **four distinct silent failures across the remaining 4 rows**:
 
-_Figure 4: Real 250-DPI crop of `cathay-2882-cpa-scanned-ocr.pdf` (p.48 CPA Audit Report) — Red = Audit Title, Green = CPA Opinion, Blue = Key Audit Matters (關鍵查核事項)._
+| Approval Code (Page) | Defective Cells | Exact Failure Observed in Fast TableFormer |
+| :--- | ---: | :--- |
+| P013 (p.51) | 4 / 10 | Approval code P013 shifted into Col 2 (pembrolizumab), leaving Col 1 blank; 2 trailing cols clipped at 750-char chunk boundary |
+| **P044 (p.52)** | **2 / 10** | **Col 4 (atezolizumab) merged "Not reimbursed" (本藥品尚未給付於此適應症) and "IC >= 5%" into one contradictory cell; 1 trailing col clipped** |
+| P051 (p.52) | 2 / 10 | Cols 2–3 emitted blank due to a vertical PDF rowspan continuation across rules |
+| P072 (p.53) | 8 / 10 | Wrapped multi-line row split into two Markdown rows, slicing 8 drug cells mid-phrase |
 
-Running full-page OCR blindly across all 293 pages would waste 5× CPU unnecessarily. Instead, our Stage 1 triage step (`download_and_triage`) measures each page's embedded character count in under a second and appends any page with `len(txt) < 40` to `scan_pages`. Checking `< 40` rather than `== 0` is deliberate: many corporate scans still contain a 10–25 character digital header or footer that fools an `== 0` check.
+Look closely at row **P044** (p.52). That single merged cell tells an LLM that atezolizumab is simultaneously *not reimbursed* and *reimbursed at IC >= 5%* *(immune-cell PD-L1 score >= 5%)* — with zero parser exception raised and valid Markdown syntax all the way into Milvus. Across the remaining 14 defective cells, shifted approval codes (P013), vertical rowspan blanks (P051), and split wrapped rows (P072) silently scrambled drug-to-indication alignment without tripping any ingestion alert.
 
-Stage 2 (`docling_parse_normalize`) then computes `scan_ratio = len(scan_pages) / n_pages` and activates `TesseractCliOcrOptions(lang=["chi_tra", "eng"], force_full_page_ocr=True)` whenever `scan_ratio >= 0.5`. That document-level gate prevents a single blank section divider inside a 92-page digital annual report from triggering full-document OCR, while immediately routing our 1-page synthetic CPA scan (`scan_ratio = 1.0`) through **Tesseract 5 (`chi_tra+eng`, Apache 2.0, Non-PRC OCR engine)** — replacing Docling's default RapidOCR/PaddleOCR to satisfy regulated procurement rules.
+Our hardened pipeline already preserves Markdown table headers across split chunks (`add_chunks()` in `10-compile-kfp-pipeline.py`) so downstream rows never lose their drug column labels. For production hospital tables, three extra safeguards belong directly in Stage 2:
+- Selective Accurate Mode: Tables wider than 6 columns run under `TableFormerMode.ACCURATE`, paying the CPU cost only on dense matrices rather than across all 109 pages.
+- Row-Width & Contradiction Checks: Programmatic assertions verify `len(cells) == len(headers)` and flag any cell combining positive and negative reimbursement phrases for human review before indexing.
+- Dynamic Wide-Row Ceiling: Expanding the chunk limit whenever a single wide table row exceeds 750 characters prevents trailing drug columns from being truncated mid-row.
 
-*(Lab-vs.-production note: for production pipelines ingesting mixed PDFs where 2–3 scanned CPA pages sit inside an 80-page digital report, we recommend splitting out and OCRing only the flagged `scan_pages` subset per page rather than gating the entire PDF on `scan_ratio >= 0.5`.)*
-
-Because we synthesized `cathay-2882-cpa-scanned-ocr.pdf` directly from digital p.48 (1,916 non-whitespace ground-truth chars via `pdftotext`, 1,997 raw), we measured exact OCR quality directly against the original text: Tesseract 5 (`chi_tra+eng`) recovered **1,909 non-whitespace chars** (1,968 raw) with a **Character Error Rate (CER) of 3.55%** whitespace-normalized (68 / 1,916 Levenshtein edits; 4.76% raw including whitespace) — producing **8 active Milvus chunks totaling 3,379 raw indexed characters** (reflecting Docling's inter-CJK word-box spacing plus our 6-field metadata headers) in 10.85 seconds where PyPDF returned 0 characters, while preserving 會計師查核報告, 查核意見, and 關鍵查核事項.
-
----
-
-## 5. C4 — Nested NHIA Clinical Exclusions & Adjacent-Drug Bleed (第9節)
-
-Healthcare compliance (健保給付規定) creates a completely different hazard from financial spreadsheets: **multiple high-cost cancer drugs packed tightly onto the exact same page**. Look closely at **Page 1 of real `nhia-sec9-1151123.pdf`** (第9節 抗癌瘤藥物, *Chapter 9: Antineoplastic Drugs*):
-
-- **9.1.1. Exemestane:** Cannot be combined with tamoxifen or another aromatase inhibitor, and usage **must not exceed 3 years** (不得超過三年).
-- **Adjacent 9.1.2. Anastrozole (five lines below):** Principle duration **not exceeding 5 years** (不超過五年為原則).
-- **Adjacent 9.1.3. Letrozole (bottom of the same page):** Maximum daily dose **2.5 mg**, usage **must not exceed 4 years** (不得超過四年).
-
-![C4 Ground Truth real 250-DPI crop of NHIA Chapter 9 p.1 showing 9.1.1 Exemestane exclusion and 3-year limit in green and red vs neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole 2.5mg 4-year trap clauses in orange](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=2)
-
-_Figure 5: Real 250-DPI crop of `nhia-sec9-1151123.pdf` p.1 — illustrating how naive fixed-character chunking bleeds 9.1.2's **5-year** cap and 9.1.3's **4-year** cap directly into 9.1.1 Exemestane's **3-year** statutory rule._
-
-Without RAG, our local 8 GB GPU generator (Llama-3.2-3B-Instruct) fabricated a nonexistent contraindication (*"cannot be combined with Methoxyflurane"*).
-
-To keep neighboring drugs isolated, our NHIA chunker splits strictly on statutory clause headings (`^(9\.\d+(?:\.\d+)?)\.` for Chapter 9, generalized to `^\d+\.\d+(?:\.\d+)?\.` across all NHIA chapters in production) and groups page text by `(pg, cur_clause, cur_sec)`. Because sub-clauses (1) and (2) never reset `cur_clause`, they remain bound to their parent drug's `clause_id` in Milvus — and if a long drug rule exceeds the 750-character chunk ceiling, every continuation chunk repeats that exact parent header. With that boundary in place, Llama-3.2-3B returned the verbatim statutory rule for 9.1.1 Exemestane with zero bleed from neighboring drugs.
+> **Key Takeaway:** Valid Markdown pipes do not guarantee accurate clinical tables. Auditing 100 real biomarker cells exposed column shifts and contradictory merged cells that require row-width assertions and selective accurate-mode parsing.
 
 ---
 
-## 6. C7 (The Crown Jewel) — Borderless 2-Col NHIA Amendments (bbox.l < 48%) & Live Superseding
+## 4. Stopping Adjacent-Drug Bleed With Line-Anchored Regex
 
-**Note on numbering:** C5 and C6 live in Plane 2 online retrieval and are benchmarked in Part 3 — here we jump straight to **C7**, our final Plane 1 ingestion trap.
+Oncology regulations create a hazard rarely seen in financial filings: **multiple high-cost drugs sharing one page with completely different duration limits**. Page 1 of `nhia-sec9-1151123.pdf` packs three Aromatase Inhibitors into 28 lines:
 
-This final document-engineering hurdle is the one no out-of-the-box cloud or open-source RAG pipeline handles automatically. On **December 11, 2026**, Taiwan's NHIA issued official bulletin **健保審字第1150058724號** updating **Clause 9.67 Ponatinib (Iclusig)** effective **116/01/01 (Jan 1, 2027)**. The amendment expanded reimbursement to newly diagnosed **Ph+ ALL** *(Philadelphia chromosome-positive acute lymphoblastic leukemia)* adult patients combined with chemotherapy, paired with a price-change table (BC27269100 15 mg: NT$1,674 -> NT$1,215).
+- 9.1.1 Exemestane: Cannot be combined with tamoxifen or another aromatase inhibitor, and usage must not exceed 3 years (不得超過三年).
+- 9.1.2 Anastrozole (five lines below): Principle duration not exceeding 5 years (不超過五年為原則).
+- 9.1.3 Letrozole (bottom of page 1): Maximum daily dose 2.5 mg, usage must not exceed 4 years (不得超過四年).
 
-The official amendment PDF (`nhia-amend-967-v2-1160101.pdf`) prints a **two-column side-by-side comparison table (修訂對照表)**: **Revised Rules (修訂後給付規定)** on the left and **Original Repealed Rules (原給付規定)** on the right. Because NHIA bulletins often insert Chinese kerning spaces (修 訂 後) and omit inner grid borders, even TableFormer sometimes sees free-floating text columns (`doc.tables == []`). Indexing both columns together hands clinicians contradictory rules for the exact same drug.
+Fixed-character chunkers slice straight across those headings, blending Anastrozole's 5-year cap or Letrozole's 4-year cap into Exemestane's chunk. Meanwhile, an early naive clause regex (`9\.\d+`) failed in **two opposite directions**: it truncated 9.1.1 down to 9.1 (breaking sub-clause matching on updates), and when unanchored it falsely matched inline clinical lab measurements like 9.5 g/dL hemoglobin thresholds inside drug prose.
 
-![C7 Ground Truth real 250-DPI Left-Right crop of NHIA 9.67 Ponatinib amendment showing bold crimson dashed vertical spatial cut at x=48 percent keeping Col 0 Active 116/01/01 and dropping Col 1 Legacy on the left plus Drug Price Table locking Row 1 BC27269100 15mg 1,674 to 1,215 on the right](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=4)
-
-_Figure 6: Real 250-DPI **C7** proof — Left: spatial cut (`bbox.l < 48%`) keeps Col 0 (Green) and drops Col 1 (Red X); Right: Row 1 price lock (`1,674 -> 1,215`) isolated from Row 2._
-
-Our deterministic fix leverages a quiet superpower inside Docling: **every extracted text element carries exact PDF page coordinates (`item.prov[0].bbox.l` in points)**. When an NHIA amendment table lacks inner borders (`doc.tables == []`), we fall back to spatial coordinates and discard every element whose left edge starts past 48% of page width (`pg_w * 0.48`), leaving a 2% safety margin left of the center divider. In production, we recommend deriving that cut dynamically from the 原給付規定 header cell's `bbox.l` whenever present, falling back to `0.48 * pg_w`.
-
-Finally, instead of permanently deleting outdated regulations (which breaks medical-legal audit trails), Stage 3 (`embed_milvus_delta_upsert`) performs a **clause-level soft-supersede** in Milvus 2.5. It flips only the two outdated 9.67 chunks inside the 109-page base PDF to `status="superseded"` while leaving the other 316 chunks active:
+Our hardened chunker anchors the full-depth sub-clause regex to line start and adds a negative lookahead excluding clinical units:
 
 ```python
-# Condensed excerpt from manifests/lab-a3/10-compile-kfp-pipeline.py
-# Pure-ASCII \uXXXX escapes keep KFP v2 component source valid inside RHOAI's latin1 MariaDB
-md_ns = re.sub(r"\s+", "", full_md)
-is_amendment = ("\u4fee\u8a02\u5f8c\u7d66\u4ed8\u898f\u5b9a" in md_ns and "\u539f\u7d66\u4ed8\u898f\u5b9a" in md_ns)
-
-# Stage 2: Extract Col 0 from TableFormer tables, falling back to spatial bbox.l < 48% on borderless gazettes
-if domain == "nhia" and is_amendment:
-    active_col_lines = []
-    for tbl in doc.tables:
-        df = tbl.export_to_dataframe(doc=doc)
-        if df.shape[1] >= 2:
-            active_col_lines.append("\n".join(str(v).strip() for v in df.iloc[:, 0].tolist() if str(v).strip()))
-    if not active_col_lines:
-        for item, _lvl in doc.iterate_items():
-            txt, prov = (getattr(item, "text", "") or "").strip(), getattr(item, "prov", None)
-            if txt and prov:
-                pg_no = prov[0].page_no
-                pg_w = doc.pages[pg_no].size.width if pg_no in doc.pages else 595.0
-                if prov[0].bbox.l < pg_w * 0.48:  # Keep Left Col (Revised); drop Right Col (Legacy)
-                    active_col_lines.append(txt)
-
-# Stage 3 (embed_milvus_delta_upsert): Soft-supersede prior active rows (auto_id=True -> delete + re-insert)
-for cid in stats.get("supersede_clauses", []):
-    old_rows = client.query(collection_name, filter=f'domain == "{domain}" and clause_id == "{cid}" and status == "active"', output_fields=["id", ...])
-    if old_rows:
-        client.delete(collection_name=collection_name, ids=[r["id"] for r in old_rows])
-        client.insert(collection_name=collection_name, data=[{**{k: v for k, v in r.items() if k != "id"}, "status": "superseded"} for r in old_rows])
+# Verbatim from manifests/lab-a3/10-compile-kfp-pipeline.py
+CLAUSE_RE = re.compile(
+    r"^\s*(9\.\d+(?:\.\d+)*)(?:\.|\s|$)"
+    r"(?!\s*(?:g/dL|mg/dL|mg|mL|ml|cm|mm|%|kg|mcg))"
+)
 ```
 
-**Critical Production Staging Caveat (Dec 2026 vs. Effective Date 116/01/01):** Because our lab immediately marked the prior active rows `status="superseded"` upon uploading the Dec 11, 2026 bulletin, the Jan 1, 2027 (116/01/01) rule went active three weeks early and retired the clause still legally in force during December. Our lab proves the spatial cut and Milvus mutation mechanic — **not** production cutover timing. In live hospital deployments, pipelines must assign deterministic primary keys (avoiding `auto_id=True` delete-then-insert non-atomicity), **insert new rows first**, and pair `status == "active"` with an **`effective_date <= query_date`** filter so pre-published bulletins activate precisely on 116/01/01.
+Grouping page blocks by `(orig_pg, cur_clause, cur_sec, was_ocr)` binds every numbered sub-item (1) and (2) strictly to its parent `clause_id` (9.1.1, 9.1.2, or 9.1.3) and repeats that parent metadata header whenever a long drug rule spans multiple chunks. Figure 2 shows all three clauses cleanly separated on page 1.
 
-Dropping `nhia-amend-967-v2-1160101.pdf` into S3 produced this exact live Milvus verification:
+![Real 300-DPI crops of NHIA Chapter 9 page 1 isolating 9.1.1 Exemestane 3-year limit from neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole 2.5 mg 4-year limits using line-start regex with clinical-unit lookahead](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=4)
 
-![Live WSL2 terminal output showing Milvus 2.5 taiwan_sovereign_rag with nhia-sec9-1151123 having 316 ACTIVE and 2 SUPERSEDED chunks, nhia-amend-967-v2-1160101 ACTIVE 116/01/01, C7 Docling Col 0 only diff vs PyPDF soup, and C3 PyPDF 0 chars vs Docling Tesseract chi_tra recovery](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png?v=3)
+_Figure 2: Real 300-DPI crops of `nhia-sec9-1151123.pdf` page 1 — line-anchored sub-clause chunking isolates 9.1.1 Exemestane (3 yrs) from 9.1.2 (5 yrs) and 9.1.3 (2.5 mg / 4 yrs) while ignoring 9.5 g/dL._
 
-_Figure 7: Live Milvus 2.5 verification (1,970 chunks total) — 2 legacy 9.67 chunks flipped to **SUPERSEDED** while 316 stay **ACTIVE**, zero Col-1 leaks, 3,355-char CPA OCR body, and native Milvus REST v2 proof._
-
-That 1,970-chunk total spans our 293 PDF pages plus the 617 Taiwan Ministry of Justice statutory articles evaluated in Part 3; as noted above, this proves the immediate supersede mechanic while live hospital cutovers add the `effective_date <= query_date` staging filter. Two authentic details visible in Figure 7 are worth calling out directly: the 3 superseded rows under `nhia-amend-967-v2-1160101.pdf` come from an earlier pre-spatial-cut test pass cleanly retired by our final `bbox.l < 48%` run, and `nhia-price-967-v2-1160101.pdf` shows NHIA's 115/11/23 fallback metadata date because the tabular price sheet omits the prose `自 116 年 1 月 1 日生效` header while preserving 116/01/01 verbatim inside each extracted price row.
-
-> **Key Takeaway:** Pairing PDF bounding-box geometry (`bbox.l < 48%`) with clause-level `status="superseded"` metadata lets regulated teams ingest live policy amendments safely without losing historical auditability.
+Isolating drugs inside a single baseline PDF solves static chunking, but real reimbursement manuals change every month — introducing a harder two-column geometry and cutover problem.
 
 ---
 
-## What's Next & Join the Conversation
+## 5. Two-Column Amendments, Dynamic Cuts, & Live Temporal Staging
 
-With Plane 1 turning 292 untouched Taiwan PDF pages plus 1 synthetic 0-byte CPA scan into clean, version-governed UTF-8 chunks inside Milvus 2.5, **[Part 3 (Post #06)](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** puts **Plane 2** to the test — proving 40% -> 90% Recall@3, Naive 12/12 HTTP 400 vs. Hero 83.3%, 4.80× vLLM prefix caching, and our honest Taiwan **TMMLU+** *(Traditional Chinese legal/academic benchmark)* Context-Poisoning discovery.
+The hardest real-world healthcare hurdle arrives whenever NHIA updates an existing drug rule. On December 11, 2026, NHIA published official bulletin 健保審字第1150058724號 revising **Clause 9.67 Ponatinib (Iclusig)** effective **116/01/01 (January 1, 2027)** to cover newly diagnosed **Ph+ ALL** *(Philadelphia chromosome-positive acute lymphoblastic leukemia)* adults. A companion price-reduction table lowered 15 mg reimbursement (BC27269100) from NT$1,674 to NT$1,215.
 
-What is the trickiest real-world PDF layout your team has had to parse for RAG — multi-column regulatory amendments, multi-page landscape financial tables, or scanned stamps? Drop your war stories in the comments.
+The amendment PDF (`nhia-amend-967-v2-1160101.pdf`) lays out a **two-column side-by-side comparison table (修訂對照表)** with Revised Rules (修訂後給付規定) on the left and Repealed Original Rules (原給付規定) on the right. Indexing both columns together injects repealed restrictions directly beside the new eligibility criteria.
 
-**Series Navigation:** **[<- Previous: Post #04 — Sovereign zh-TW RAG Platform](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** · *Part 05 (You are here)* · **[Next: Post #06 — Retrieval Precision, Milvus ICU, & Closing TMMLU+ ->](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**
+Early prototypes relied on a hardcoded `bbox.l < 0.48 * pg_w` split, hardcoded `page_num = 1` on amendments, and immediately retired active December rules upon December upload — breaking three weeks of live December hospital queries. In `10-compile-kfp-pipeline.py`, we replaced all three shortcuts with deterministic geometry and temporal state controls:
+
+1. **Dynamic Header Divider + Span Rejection:** When TableFormer detects a two-column comparison table, Stage 2 keeps Column 0 (`df.iloc[:, 0]`) while rejecting any cell carrying the old header. When Docling emits text items instead, Stage 2 locates the 原給付規定 header cell's `bbox.l` per page (`div_x = bbox.l - 4.0`, falling back to `0.48 * pg_w` only if absent). It discards every block starting at `>= div_x` or extending past `div_x + 12.0` and raises a `RuntimeError` if any old-column header leaks through.
+2. **Real Per-Block Page Numbers & Per-Row Price Dates:** Multi-page amendments retain each block's true PDF page number (p.1 and p.2 instead of hardcoded page 1). Price schedules extract the ROC effective date **per drug row** (116/01/01 on BC27269100) and reject undated NHIA documents with `ValueError`.
+3. **Future Staging -> Cutover -> Revival Guard:** Stage 3 compares each chunk's `effective_date_int` (INT64, e.g., 1160101) against `as_of_roc_int`:
+
+```python
+# Condensed from manifests/lab-a3/10-compile-kfp-pipeline.py (Stage 3)
+if cid in newer_clause_dates and c_eff < newer_clause_dates[cid]:
+    c["status"] = "superseded"  # Revival guard: block older baseline reactivation
+elif stats["domain_profile"] == "nhia" and c_eff > eff_today_roc:  # as_of_roc_int
+    c["status"] = "scheduled"   # Future rule staged; active rules untouched
+# ... Embed & INSERT new rows first (crash-safe) ...
+if new_eff_int <= eff_today_roc:
+    to_retire = [r for r in old_rows if int(r["effective_date_int"]) < new_eff_int]
+```
+
+Figure 3 shows the real 250-DPI two-column amendment and companion price table processed by those controls.
+
+![Real 250-DPI crops of NHIA 9.67 Ponatinib two-column comparison table and companion drug price schedule showing dynamic header column cut keeping left revised column and per-row 116/01/01 date lock on BC27269100](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=7)
+
+_Figure 3: Real 250-DPI crops of the NHIA 9.67 Ponatinib amendment and price bulletin — dynamic 原給付規定 header cutting drops repealed rules while per-row parsing locks 116/01/01 on BC27269100._
+
+We verified all three lifecycle phases live in Milvus 2.5 on our cluster (`lab_a3_results.json`):
+- Phase 1 — Dec 29 Staging (`as_of_roc_int = 1151229`): Uploading the Jan 1 amendment and price sheet landed both 9.67 chunks (p.1, p.2) and both price rows as scheduled, leaving December's active 115/11/23 9.67 chunks (p.44, p.45) completely untouched.
+- Phase 2 — Jan 1 Cutover (`as_of_roc_int = 1160101`): Running cutover embedded and inserted the 116/01/01 9.67 chunks (p.1, p.2) as active first, then flipped the two 115/11/23 chunks (p.44, p.45) to superseded for medical-legal auditability.
+- Phase 3 — Live Revival Guard: Re-uploading the old 109-page 115/11/23 baseline PDF kept 116/01/01 active and forced the re-uploaded 115/11/23 9.67 chunks directly to superseded.
+
+Figure 4 shows all three live Milvus 2.5 state transitions captured straight from the cluster.
+
+![Live monochrome terminal printout of Milvus 2.5 NHIA Clause 9.67 temporal lifecycle showing Dec 29 staging as SCHEDULED, Jan 1 cutover flipping 116/01/01 ACTIVE and 115/11/23 SUPERSEDED, and live revival guard blocking old baseline reactivation](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/04-milvus-delta-and-docling-diff.png?v=4)
+
+_Figure 4: Live Milvus 2.5 temporal lifecycle for Clause 9.67 — future staging (scheduled), crash-safe Jan 1 cutover (p.1/p.2 active, p.44/p.45 superseded), and live revival blocking._
+
+> **Key Takeaway:** Dynamic header cutting paired with effective-date staging lets pipelines ingest future regulatory amendments without retiring live rules early or losing historical audit trails.
+
+---
+
+## 6. Five Parsing Checks Before Going Live on Regulated PDFs
+
+Before promoting any healthcare or regulatory document parser into production, five adversarial checks catch the silent failures that break downstream RAG:
+
+1. **Inline clinical thresholds (9.5 g/dL or 9.2 mg):** Does the clause splitter ignore lab units while still isolating nested sub-clauses like 9.1.1 and 9.67?
+2. **100-cell audit on the widest multi-page table:** Did fast TableFormer shift any approval codes or merge contradictory coverage statuses into one cell?
+3. **Separate digit-only CER on 300-DPI scans:** Does the application warn users or route to a vision model whenever scanned numbers are involved?
+4. **Future-dated amendment upload before cutover:** Do current active rules remain untouched while upcoming clauses land in scheduled state?
+5. **Old baseline re-upload after a newer amendment is live:** Does the pipeline block older clauses from reviving and overwriting newer regulations?
+
+---
+
+## 7. Production Support Posture & Guardrails
+
+Every component exercised in this healthcare ingestion pass maps directly to the [Red Hat OpenShift AI 3.5 release notes](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/release_notes/index) support posture established in [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k):
+
+| OpenShift AI / Parsing Component | RHOAI 3.5 Support Tier | Role in This Build |
+| :--- | :--- | :--- |
+| **AI Pipelines (KFP v2)** | GA | Runs per-page triage, Docling/Tesseract parsing, and `as_of_roc_int` staging DAGs |
+| **Docling 2.159.2 & Tesseract 5** | Community / Open-Source (MIT / Apache 2.0) | Runs offline inside our multi-stage Red Hat UBI 9.7 worker (`rag-worker:ubi9`) |
+| **Milvus 2.5.27 (Standalone)** | Community / Self-Managed | Stores UTF-8 chunks with `effective_date_int` (INT64) and `status` temporal metadata |
+
+Moving these healthcare parsing patterns from a single-node proving ground into a live hospital cluster adds four non-negotiable production guardrails:
+
+> **Production Guardrails Beyond This Benchmark**
+>
+> - **Deterministic Primary Keys & Atomic Cutover:** Production Milvus schemas replace `auto_id=True` delete-then-insert with deterministic primary keys and an explicit `effective_date_int <= query_date_int` query filter so midnight cutovers never depend on a batch re-run.
+> - **Selective Accurate TableFormer & Cell Validation:** Wide clinical matrices (> 6 columns) run under `TableFormerMode.ACCURATE` paired with row-width assertions and contradiction checks before chunks become searchable.
+> - **Human-in-the-Loop or Vision Fallback for Scanned Doses:** Scanned pages flagged with `chunk_kind == "ocr_text"` surface direct PDF page citations in the UI and route numeric dosing queries through a sovereign vision-language model or pharmacist sign-off.
+> - **Multi-Chapter Regex Generalization:** Expanding beyond Chapter 9 generalizes `CLAUSE_RE` across all NHIA sections (`^\d+\.\d+(?:\.\d+)*`) backed by an automated regression suite covering every chapter's formatting quirks.
+
+With healthcare parsing, OCR ceilings, and temporal rule lifecycles verified, **[Part 06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** shifts cleanly to **Financial Services (Cathay Financial Holding 2882)**. There we run a 6-stage Milvus retrieval comparison, a 2×2 model-scale vs. retrieval matrix (3B vs. 120B), and live 8 GB GPU prefix-caching physics.
+
+Have you ever hand-audited your RAG parser's output on a dense 10-column regulatory or clinical table — and what silent cell merge or column shift surprised you most? Share your war stories in the comments.
+
+**Series Navigation:** **[<- Previous: Post #04 — Sovereign RAG Pipelines on OpenShift AI 3.5](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** · *Part 05 (You are here)* · **[Next: Post #06 — Retrieval Precision & 8 GB GPU Physics ->](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Taming Real Taiwan PDFs for Sovereign RAG: Docling TableFormer, 0-Byte CPA OCR, & NHIA Amendments](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/)
-- **Reproducible Code & Manifests:** All declarative manifests, KFP v2 Docling/Tesseract ingestion pipelines, and `bbox.l < 48%` delta scripts live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.
+- **Full Retina Edition (GitHub Pages):** [Taming Healthcare PDFs for Sovereign RAG: OCR, Tables, & Rule Staging](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/)
+- **Reproducible Code & Manifests:** All declarative manifests, KFP v2 Docling/Tesseract pipelines, and temporal staging logic live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.

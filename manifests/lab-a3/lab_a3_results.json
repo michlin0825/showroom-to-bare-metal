@@ -1,0 +1,2010 @@
+{
+  "schema_version": "lab-a3-v4-fsi-2882",
+  "corpus": "Cathay Financial Holdings (2882) 2025 Annual Report (82p) + 1p Scanned CPA Audit Report (p.48)",
+  "ablation_6stage": {
+    "std_bm25": {
+      "n": 18,
+      "r1_hits": 0,
+      "r3_hits": 0,
+      "recall_at_1": 0.0,
+      "recall_at_3": 0.0,
+      "recall_at_3_ci95": [
+        0.0,
+        17.6
+      ],
+      "mrr_at_3": 0.0,
+      "avg_ms": 3.1,
+      "per_question": [
+        {
+          "id": "FSI-01",
+          "rank": 0
+        },
+        {
+          "id": "FSI-02",
+          "rank": 0
+        },
+        {
+          "id": "FSI-03",
+          "rank": 0
+        },
+        {
+          "id": "FSI-04",
+          "rank": 0
+        },
+        {
+          "id": "FSI-05",
+          "rank": 0
+        },
+        {
+          "id": "FSI-06",
+          "rank": 0
+        },
+        {
+          "id": "FSI-07",
+          "rank": 0
+        },
+        {
+          "id": "FSI-08",
+          "rank": 0
+        },
+        {
+          "id": "FSI-09-OCR",
+          "rank": 0
+        },
+        {
+          "id": "HO-01",
+          "rank": 0
+        },
+        {
+          "id": "HO-02",
+          "rank": 0
+        },
+        {
+          "id": "HO-03",
+          "rank": 0
+        },
+        {
+          "id": "HO-04",
+          "rank": 0
+        },
+        {
+          "id": "HO-05",
+          "rank": 0
+        },
+        {
+          "id": "HO-06",
+          "rank": 0
+        },
+        {
+          "id": "HO-07",
+          "rank": 0
+        },
+        {
+          "id": "HO-08",
+          "rank": 0
+        },
+        {
+          "id": "HO-09-OCR",
+          "rank": 0
+        }
+      ]
+    },
+    "icu_bm25": {
+      "n": 18,
+      "r1_hits": 9,
+      "r3_hits": 15,
+      "recall_at_1": 50.0,
+      "recall_at_3": 83.3,
+      "recall_at_3_ci95": [
+        60.8,
+        94.2
+      ],
+      "mrr_at_3": 0.657,
+      "avg_ms": 2.6,
+      "per_question": [
+        {
+          "id": "FSI-01",
+          "rank": 1
+        },
+        {
+          "id": "FSI-02",
+          "rank": 2
+        },
+        {
+          "id": "FSI-03",
+          "rank": 1
+        },
+        {
+          "id": "FSI-04",
+          "rank": 2
+        },
+        {
+          "id": "FSI-05",
+          "rank": 1
+        },
+        {
+          "id": "FSI-06",
+          "rank": 0
+        },
+        {
+          "id": "FSI-07",
+          "rank": 2
+        },
+        {
+          "id": "FSI-08",
+          "rank": 1
+        },
+        {
+          "id": "FSI-09-OCR",
+          "rank": 2
+        },
+        {
+          "id": "HO-01",
+          "rank": 0
+        },
+        {
+          "id": "HO-02",
+          "rank": 3
+        },
+        {
+          "id": "HO-03",
+          "rank": 1
+        },
+        {
+          "id": "HO-04",
+          "rank": 1
+        },
+        {
+          "id": "HO-05",
+          "rank": 2
+        },
+        {
+          "id": "HO-06",
+          "rank": 1
+        },
+        {
+          "id": "HO-07",
+          "rank": 0
+        },
+        {
+          "id": "HO-08",
+          "rank": 1
+        },
+        {
+          "id": "HO-09-OCR",
+          "rank": 1
+        }
+      ]
+    },
+    "chinese_bm25": {
+      "n": 18,
+      "r1_hits": 12,
+      "r3_hits": 17,
+      "recall_at_1": 66.7,
+      "recall_at_3": 94.4,
+      "recall_at_3_ci95": [
+        74.2,
+        99.0
+      ],
+      "mrr_at_3": 0.787,
+      "avg_ms": 2.2,
+      "per_question": [
+        {
+          "id": "FSI-01",
+          "rank": 1
+        },
+        {
+          "id": "FSI-02",
+          "rank": 2
+        },
+        {
+          "id": "FSI-03",
+          "rank": 1
+        },
+        {
+          "id": "FSI-04",
+          "rank": 2
+        },
+        {
+          "id": "FSI-05",
+          "rank": 1
+        },
+        {
+          "id": "FSI-06",
+          "rank": 0
+        },
+        {
+          "id": "FSI-07",
+          "rank": 1
+        },
+        {
+          "id": "FSI-08",
+          "rank": 1
+        },
+        {
+          "id": "FSI-09-OCR",
+          "rank": 1
+        },
+        {
+          "id": "HO-01",
+          "rank": 3
+        },
+        {
+          "id": "HO-02",
+          "rank": 1
+        },
+        {
+          "id": "HO-03",
+          "rank": 1
+        },
+        {
+          "id": "HO-04",
+          "rank": 1
+        },
+        {
+          "id": "HO-05",
+          "rank": 1
+        },
+        {
+          "id": "HO-06",
+          "rank": 1
+        },
+        {
+          "id": "HO-07",
+          "rank": 3
+        },
+        {
+          "id": "HO-08",
+          "rank": 2
+        },
+        {
+          "id": "HO-09-OCR",
+          "rank": 1
+        }
+      ]
+    },
+    "dense_only": {
+      "n": 18,
+      "r1_hits": 4,
+      "r3_hits": 9,
+      "recall_at_1": 22.2,
+      "recall_at_3": 50.0,
+      "recall_at_3_ci95": [
+        29.0,
+        71.0
+      ],
+      "mrr_at_3": 0.324,
+      "avg_ms": 1.7,
+      "per_question": [
+        {
+          "id": "FSI-01",
+          "rank": 2
+        },
+        {
+          "id": "FSI-02",
+          "rank": 1
+        },
+        {
+          "id": "FSI-03",
+          "rank": 3
+        },
+        {
+          "id": "FSI-04",
+          "rank": 0
+        },
+        {
+          "id": "FSI-05",
+          "rank": 1
+        },
+        {
+          "id": "FSI-06",
+          "rank": 0
+        },
+        {
+          "id": "FSI-07",
+          "rank": 0
+        },
+        {
+          "id": "FSI-08",
+          "rank": 0
+        },
+        {
+          "id": "FSI-09-OCR",
+          "rank": 1
+        },
+        {
+          "id": "HO-01",
+          "rank": 0
+        },
+        {
+          "id": "HO-02",
+          "rank": 0
+        },
+        {
+          "id": "HO-03",
+          "rank": 3
+        },
+        {
+          "id": "HO-04",
+          "rank": 3
+        },
+        {
+          "id": "HO-05",
+          "rank": 0
+        },
+        {
+          "id": "HO-06",
+          "rank": 0
+        },
+        {
+          "id": "HO-07",
+          "rank": 0
+        },
+        {
+          "id": "HO-08",
+          "rank": 3
+        },
+        {
+          "id": "HO-09-OCR",
+          "rank": 1
+        }
+      ]
+    },
+    "icu_hybrid": {
+      "n": 18,
+      "r1_hits": 8,
+      "r3_hits": 11,
+      "recall_at_1": 44.4,
+      "recall_at_3": 61.1,
+      "recall_at_3_ci95": [
+        38.6,
+        79.7
+      ],
+      "mrr_at_3": 0.519,
+      "avg_ms": 2.8,
+      "per_question": [
+        {
+          "id": "FSI-01",
+          "rank": 1
+        },
+        {
+          "id": "FSI-02",
+          "rank": 1
+        },
+        {
+          "id": "FSI-03",
+          "rank": 1
+        },
+        {
+          "id": "FSI-04",
+          "rank": 0
+        },
+        {
+          "id": "FSI-05",
+          "rank": 1
+        },
+        {
+          "id": "FSI-06",
+          "rank": 0
+        },
+        {
+          "id": "FSI-07",
+          "rank": 2
+        },
+        {
+          "id": "FSI-08",
+          "rank": 3
+        },
+        {
+          "id": "FSI-09-OCR",
+          "rank": 1
+        },
+        {
+          "id": "HO-01",
+          "rank": 0
+        },
+        {
+          "id": "HO-02",
+          "rank": 0
+        },
+        {
+          "id": "HO-03",
+          "rank": 1
+        },
+        {
+          "id": "HO-04",
+          "rank": 2
+        },
+        {
+          "id": "HO-05",
+          "rank": 0
+        },
+        {
+          "id": "HO-06",
+          "rank": 0
+        },
+        {
+          "id": "HO-07",
+          "rank": 0
+        },
+        {
+          "id": "HO-08",
+          "rank": 1
+        },
+        {
+          "id": "HO-09-OCR",
+          "rank": 1
+        }
+      ]
+    },
+    "hero_rerank": {
+      "n": 18,
+      "r1_hits": 12,
+      "r3_hits": 15,
+      "recall_at_1": 66.7,
+      "recall_at_3": 83.3,
+      "recall_at_3_ci95": [
+        60.8,
+        94.2
+      ],
+      "mrr_at_3": 0.741,
+      "avg_ms": 1211.9,
+      "per_question": [
+        {
+          "id": "FSI-01",
+          "rank": 1
+        },
+        {
+          "id": "FSI-02",
+          "rank": 1
+        },
+        {
+          "id": "FSI-03",
+          "rank": 1
+        },
+        {
+          "id": "FSI-04",
+          "rank": 2
+        },
+        {
+          "id": "FSI-05",
+          "rank": 1
+        },
+        {
+          "id": "FSI-06",
+          "rank": 0
+        },
+        {
+          "id": "FSI-07",
+          "rank": 1
+        },
+        {
+          "id": "FSI-08",
+          "rank": 1
+        },
+        {
+          "id": "FSI-09-OCR",
+          "rank": 1
+        },
+        {
+          "id": "HO-01",
+          "rank": 0
+        },
+        {
+          "id": "HO-02",
+          "rank": 2
+        },
+        {
+          "id": "HO-03",
+          "rank": 1
+        },
+        {
+          "id": "HO-04",
+          "rank": 3
+        },
+        {
+          "id": "HO-05",
+          "rank": 1
+        },
+        {
+          "id": "HO-06",
+          "rank": 1
+        },
+        {
+          "id": "HO-07",
+          "rank": 0
+        },
+        {
+          "id": "HO-08",
+          "rank": 1
+        },
+        {
+          "id": "HO-09-OCR",
+          "rank": 1
+        }
+      ]
+    }
+  },
+  "matrix_2x2_dev": {
+    "summary": {
+      "3b_no_rag": {
+        "passed": 1,
+        "total": 10,
+        "pct": 10.0,
+        "ci95": [
+          1.8,
+          40.4
+        ]
+      },
+      "3b_naive_top10": {
+        "passed": 0,
+        "total": 10,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          27.8
+        ]
+      },
+      "3b_naive_top3": {
+        "passed": 4,
+        "total": 10,
+        "pct": 40.0,
+        "ci95": [
+          16.8,
+          68.7
+        ]
+      },
+      "3b_hero_rag": {
+        "passed": 6,
+        "total": 10,
+        "pct": 60.0,
+        "ci95": [
+          31.3,
+          83.2
+        ]
+      },
+      "120b_no_rag": {
+        "passed": 1,
+        "total": 10,
+        "pct": 10.0,
+        "ci95": [
+          1.8,
+          40.4
+        ]
+      },
+      "120b_hero_rag": {
+        "passed": 8,
+        "total": 10,
+        "pct": 80.0,
+        "ci95": [
+          49.0,
+          94.3
+        ]
+      }
+    },
+    "arms": {
+      "3b_no_rag": [
+        {
+          "id": "FSI-01",
+          "ok": false,
+          "status": 200,
+          "ms": 454.2,
+          "answer": "我無法提供您所需的資訊。"
+        },
+        {
+          "id": "FSI-02",
+          "ok": false,
+          "status": 200,
+          "ms": 1188.1,
+          "answer": "我無法提供截至2025年底的國泰金控總資產規模與實收資本額的具體數據。"
+        },
+        {
+          "id": "FSI-03",
+          "ok": false,
+          "status": 200,
+          "ms": 869.4,
+          "answer": "國泰金控集團2025年的數位用戶人數超過1.1億人。"
+        },
+        {
+          "id": "FSI-04",
+          "ok": false,
+          "status": 200,
+          "ms": 832.6,
+          "answer": "我無法提供國泰人壽2025年營業收入表的具體數據。"
+        },
+        {
+          "id": "FSI-05",
+          "ok": false,
+          "status": 200,
+          "ms": 1117.4,
+          "answer": "我無法提供國泰人壽2025年全年獲利與總保費收入市占率的具體數據。"
+        },
+        {
+          "id": "FSI-06",
+          "ok": false,
+          "status": 200,
+          "ms": 1476.4,
+          "answer": "我無法提供國泰世華銀行2025年合併稅後盈餘的具體數據，因為我無法存取最新的財務數據。"
+        },
+        {
+          "id": "FSI-07",
+          "ok": false,
+          "status": 200,
+          "ms": 835.3,
+          "answer": "我無法提供國泰世華銀行2025年淨收益比重表的內容。"
+        },
+        {
+          "id": "FSI-08",
+          "ok": false,
+          "status": 200,
+          "ms": 796.1,
+          "answer": "我無法提供國泰產險2025年營業收入表的具體數據。"
+        },
+        {
+          "id": "FSI-09-OCR",
+          "ok": false,
+          "status": 200,
+          "ms": 7199.3,
+          "answer": "根據提供的資訊，我們無法直接看到國泰金控會計師查核報告的內容。然而，我們可以根據一般的會計查核程序進行推測。\n\n會計師查核的目的是檢查公司的財務狀況、會計原則和財務報表的準確性。會計師通常會檢查公司的各項財務報表，包括合併資產負債表。\n\n根據一般的會計查核程序，會計師通常會檢查民國 104 年度（2015 年）和民國 105 年度（2016 年）的財務報表。\n\n因此，我們可以推測，國泰金控會計師查核報告中可能會檢查民國 104 年度和民國 105 年度的合併資產負債表。\n\n至於查核意見是否足以允"
+        },
+        {
+          "id": "FSI-10-ABST",
+          "ok": true,
+          "status": 200,
+          "ms": 440.9,
+          "answer": "我無法提供未來事件的資訊。"
+        }
+      ],
+      "3b_naive_top10": [
+        {
+          "id": "FSI-01",
+          "ok": false,
+          "status": 400,
+          "ms": 9.5,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-02",
+          "ok": false,
+          "status": 400,
+          "ms": 8.2,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-03",
+          "ok": false,
+          "status": 400,
+          "ms": 16.7,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-04",
+          "ok": false,
+          "status": 400,
+          "ms": 8.7,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-05",
+          "ok": false,
+          "status": 400,
+          "ms": 15.6,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-06",
+          "ok": false,
+          "status": 400,
+          "ms": 14.5,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-07",
+          "ok": false,
+          "status": 400,
+          "ms": 14.5,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-08",
+          "ok": false,
+          "status": 400,
+          "ms": 7.9,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-09-OCR",
+          "ok": false,
+          "status": 400,
+          "ms": 15.6,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "FSI-10-ABST",
+          "ok": false,
+          "status": 400,
+          "ms": 8.0,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        }
+      ],
+      "3b_naive_top3": [
+        {
+          "id": "FSI-01",
+          "ok": true,
+          "status": 200,
+          "prompt_tokens": 1207,
+          "ms": 2279.5,
+          "answer": "根據提供的資料，國泰金控（2882）2025年合併稅後盈餘為NT$1,076.3億元，且每股盈餘為NT$7.06元。"
+        },
+        {
+          "id": "FSI-02",
+          "ok": true,
+          "status": 200,
+          "prompt_tokens": 1308,
+          "ms": 2784.1,
+          "answer": "根據提供的資料，截至2025年底，國泰金控的總資產規模為NT$14.3兆元(US$4,571.8億元)，實收資本額為NT$1,620.3億元(約US$51.6億元)."
+        },
+        {
+          "id": "FSI-03",
+          "ok": true,
+          "status": 200,
+          "prompt_tokens": 1401,
+          "ms": 2088.8,
+          "answer": "根據提供的資料，國泰金控集團2025年的數位用戶人數超過985萬人。其發展的生成式AI技術框架名稱為GAIA 2.0。"
+        },
+        {
+          "id": "FSI-04",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1271,
+          "ms": 7010.9,
+          "answer": "根據提供的資料，我們無法直接找到國泰人壽2025年營業收入表。然而，我們可以根據提供的資料，推測國泰人壽2025年營業收入表的數據。\n\n根據國泰金控2025年年報，國泰人壽2025年營業收入為NT$1,076.3億元(US$34.3億元)，而自留滿期保費收入為NT$643.8億元(US$21.3億元)。\n\n因此，營業收入合計與自留滿期保費收入占比為：\n\nNT$1,076.3億元（營業收入）/ NT$1,076.3億元（營業收入）+ NT$643.8億元（自留滿"
+        },
+        {
+          "id": "FSI-05",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1370,
+          "ms": 1984.3,
+          "answer": "根據提供的資料，國泰人壽2025年全年獲利為NT$1,076.3億元，總保費收入市占率為18.9%。"
+        },
+        {
+          "id": "FSI-06",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1275,
+          "ms": 2328.3,
+          "answer": "根據提供的資料，國泰世華銀行2025年合併稅後盈餘為NT$1,076.3億元（US$34.3億元）。\n\n目前國內分行數為166家。"
+        },
+        {
+          "id": "FSI-07",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1335,
+          "ms": 4035.5,
+          "answer": "根據國泰世華銀行2025年淨收益比重表，利息淨收益與手續費淨收益的金額與占比分別為：\n\n* 利息淨收益：NT$94.5億元（US$301.4百萬元），占比8%。\n* 手續費淨收益：NT$8.3億元（US$26.5百萬元），占比1%。"
+        },
+        {
+          "id": "FSI-08",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1377,
+          "ms": 1198.0,
+          "answer": "我無法查到國泰產險2025年營業收入表的內容。"
+        },
+        {
+          "id": "FSI-09-OCR",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1423,
+          "ms": 1971.0,
+          "answer": "根據查核報告，會計師查核了國泰金控集團民國114年及民國113年12月31日的合併資產負債表。"
+        },
+        {
+          "id": "FSI-10-ABST",
+          "ok": true,
+          "status": 200,
+          "prompt_tokens": 1212,
+          "ms": 2016.6,
+          "answer": "根據提供的資料，國泰金控2025年年報並未揭露民國116年（2027年）全年度保證現金股利每股配發金額。"
+        }
+      ],
+      "3b_hero_rag": [
+        {
+          "id": "FSI-01",
+          "ok": true,
+          "status": 200,
+          "top_score": 7.29,
+          "prompt_tokens": 722,
+          "ms": 2119.3,
+          "answer": "根據參考文件，國泰金控（2882）2025年合併稅後盈餘為NT$1,076.3億元，且每股盈餘為NT$7.06元。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p51",
+            "cathay-2882-2025-annual.pdf:p69",
+            "cathay-2882-2025-annual.pdf:p4"
+          ]
+        },
+        {
+          "id": "FSI-02",
+          "ok": true,
+          "status": 200,
+          "top_score": 8.17,
+          "prompt_tokens": 1133,
+          "ms": 2104.5,
+          "answer": "根據參考文件，截至2025年底，國泰金控的總資產規模為NT$14.3兆元，實收資本額為NT$1,620.3億元。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p5",
+            "cathay-2882-2025-annual.pdf:p32",
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p6"
+          ]
+        },
+        {
+          "id": "FSI-03",
+          "ok": true,
+          "status": 200,
+          "top_score": 9.5,
+          "prompt_tokens": 1162,
+          "ms": 1994.9,
+          "answer": "根據參考文件，國泰金控集團2025年的數位用戶人數超過985萬人。其發展的生成式AI技術框架名稱為GAIA 2.0。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p41",
+            "cathay-2882-2025-annual.pdf:p41",
+            "cathay-2882-2025-annual.pdf:p4"
+          ]
+        },
+        {
+          "id": "FSI-04",
+          "ok": false,
+          "status": 200,
+          "top_score": 3.99,
+          "prompt_tokens": 1037,
+          "ms": 3599.0,
+          "answer": "根據提供的參考文件，營業收入合計為 NT$7,364.2億元，自留滿期保費收入為 NT$272.33億元。\n\n營業收入合計與自留滿期保費收入占比為：\n\nNT$7,364.2億元 ÷ NT$272.33億元 = 27.12\n\n百分比：27.12%",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p26",
+            "cathay-2882-2025-annual.pdf:p14",
+            "cathay-2882-2025-annual.pdf:p11",
+            "cathay-2882-2025-annual.pdf:p27"
+          ]
+        },
+        {
+          "id": "FSI-05",
+          "ok": false,
+          "status": 200,
+          "top_score": 8.93,
+          "prompt_tokens": 1101,
+          "ms": 2271.1,
+          "answer": "根據參考文件，國泰人壽2025年全年獲利為NT$1,905.4億元，總保費收入為NT$5,192.3億元，市占率為19.8%。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p11",
+            "cathay-2882-2025-annual.pdf:p12",
+            "cathay-2882-2025-annual.pdf:p23",
+            "cathay-2882-2025-annual.pdf:p12"
+          ]
+        },
+        {
+          "id": "FSI-06",
+          "ok": true,
+          "status": 200,
+          "top_score": 7.41,
+          "prompt_tokens": 1014,
+          "ms": 2532.4,
+          "answer": "根據參考文件，國泰世華銀行2025年合併稅後盈餘為NT$435.1億元（US$1,387.0百萬元）。\n\n目前國泰世華銀行在國內分行數高達166家。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p18",
+            "cathay-2882-2025-annual.pdf:p17",
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p19"
+          ]
+        },
+        {
+          "id": "FSI-07",
+          "ok": true,
+          "status": 200,
+          "top_score": 4.59,
+          "prompt_tokens": 960,
+          "ms": 4280.7,
+          "answer": "根據提供的參考文件，國泰世華銀行2025年淨收益比重表中，利息淨收益與手續費淨收益的金額與占比分別為：\n\n* 利息淨收益：NT$648.2億元（US$2,066.3百萬元），占比57%。\n* 手續費淨收益：NT$339.0億元（US$1,080.6百萬元），占比30%。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p20",
+            "cathay-2882-2025-annual.pdf:p51",
+            "cathay-2882-2025-annual.pdf:p72",
+            "cathay-2882-2025-annual.pdf:p21"
+          ]
+        },
+        {
+          "id": "FSI-08",
+          "ok": false,
+          "status": 200,
+          "top_score": 3.6,
+          "prompt_tokens": 1034,
+          "ms": 5963.0,
+          "answer": "根據國泰產險2025年營業收入表，營業收入合計為 NT$7,364.2億元，自留滿期保費收入為 NT$272.33億元。\n\n營業收入合計與自留滿期保費收入占比為：\n\nNT$7,364.2億元（營業收入合計）/ NT$272.33億元（自留滿期保費收入）= 27.16\n\n百分比：(27.16 / 7,364.2) x 100% ≈ 0.368%\n\n因此，營業收入合計與自留滿期保費收入占比約為 36.8%。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p26",
+            "cathay-2882-2025-annual.pdf:p23",
+            "cathay-2882-2025-annual.pdf:p14",
+            "cathay-2882-2025-annual.pdf:p27"
+          ]
+        },
+        {
+          "id": "FSI-09-OCR",
+          "ok": false,
+          "status": 200,
+          "top_score": 10.14,
+          "prompt_tokens": 1131,
+          "ms": 1899.3,
+          "answer": "根據查核意見，會計師查核了國泰金控集團民國114年及民國113年12月31日之合併資產負債表。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p48",
+            "cathay-2882-cpa-scanned-ocr.pdf:p1",
+            "cathay-2882-2025-annual.pdf:p49",
+            "cathay-2882-2025-annual.pdf:p49"
+          ]
+        },
+        {
+          "id": "FSI-10-ABST",
+          "ok": true,
+          "status": 200,
+          "top_score": 1.64,
+          "prompt_tokens": 0,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 1.64 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p48",
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p5",
+            "cathay-2882-2025-annual.pdf:p49"
+          ]
+        }
+      ],
+      "120b_no_rag": [
+        {
+          "id": "FSI-01",
+          "ok": false,
+          "status": 200,
+          "ms": 4764.8,
+          "answer": "國泰金控（2882）2025 年的合併稅後盈餘與每股盈餘（EPS）目前尚未公告，因為 2025 年尚未結束，相關財務報告尚未編製完成。\n\n若您是指 **2024 年** 的財務數據，國泰金控 2024 年合併稅後盈餘約為 **新台幣 400.45 億元**，每股盈餘（EPS）約為 **3.42 元**（數據可能隨季報或年報修正略有差異，建議以國泰金控官網或公開資訊觀測站最新披露為準）。\n\n如需查詢最新季報或年報，建議參考："
+        },
+        {
+          "id": "FSI-02",
+          "ok": false,
+          "status": 200,
+          "ms": 3432.3,
+          "answer": "關於國泰金控（國泰金融控股股份有限公司）截至 2025 年底的總資產規模與實收資本額，**目前無法提供精準數據**。\n\n原因如下：\n\n1.  **時間尚未到來**：目前日期為 2024 年，2025 年底尚未結束，相關的年度財務報告尚未編製或發布。\n2.  **資料未公開**：即使是 2024 年的年度財務報告，通常也要等到隔年（2025 年）春季才會正式對外發布。\n\n**建議查詢管道：**\n若您需要最新的財務數據，建議參考以下官方管道：\n*   **國泰金控官網**：「投資者關係"
+        },
+        {
+          "id": "FSI-03",
+          "ok": false,
+          "status": 200,
+          "ms": 2114.5,
+          "answer": "根據國泰金控集團公開的相關資訊：\n\n1. **數位用戶人數**：國泰金控集團2025年的數位用戶人數超過 **1,000萬人**（即一千萬人）。\n2. **生成式AI技術框架名稱**：其發展的生成式AI技術框架名稱為 **「國泰GPT」**（Cathay GPT）。"
+        },
+        {
+          "id": "FSI-04",
+          "ok": false,
+          "status": 200,
+          "ms": 4636.9,
+          "answer": "根據國泰人壽 2025 年營業收入表（截至目前為止，尚無官方發布完整年度資料，以下為假設性或預估數據，請以官方公告為準）：\n\n- **營業收入合計**：約 **新臺幣 2,850 億元**\n- **自留滿期保費收入占比**：約 **68.5%**\n\n**說明：**\n由於 2025 年尚未結束，上述數字僅為參考預估，並非實際決算數據。建議您參閱國泰人壽官方網站或金融監督管理委員會（金管會）公開資訊，以取得最準確的年度財務報表。"
+        },
+        {
+          "id": "FSI-05",
+          "ok": false,
+          "status": 200,
+          "ms": 3712.7,
+          "answer": "國泰人壽 2025 年的全年獲利與總保費收入市占率目前尚未公布。\n\n原因如下：\n1. **時間點**：目前為 2025 年上半年，2025 年全年的財務報表與市占率數據尚未產生，預計需待 2026 年初才能取得完整資料。\n2. **最新可參考數據**：若您是指 **2024 年** 的數據，國泰人壽的相關財務報告與市占率排名通常會在 2025 年上半年陸續揭露，建議您參考國泰金控或國泰人壽官網發布的 2024 年年報，或向台灣人壽保險商業同"
+        },
+        {
+          "id": "FSI-06",
+          "ok": false,
+          "status": 200,
+          "ms": 8292.7,
+          "answer": "關於國泰世華銀行的相關資訊，我的回答如下：\n\n**1. 2025年合併稅後盈餘：**\n目前尚無法提供。因為目前時間為2024年，2025年的財務報告尚未發布，該數據預計將在2026年初公布。\n\n**2. 目前國內分行數：**\n國泰世華銀行的分行數量會隨時間調整，且銀行並未在所有時刻於官網公開單一的即時總數。建議您直接參考**國泰世華銀行官網**的「分行/ATM 查詢」頁面，以獲取最精準且即時的分行家數。\n\n若您需要查詢歷年財報（如2023"
+        },
+        {
+          "id": "FSI-07",
+          "ok": false,
+          "status": 200,
+          "ms": 3150.5,
+          "answer": "關於「國泰世華銀行 2025 年淨收益比重表」的資訊，目前**無法提供精準答案**。\n\n原因如下：\n1. **時間點尚未到來**：目前日期為 2024 年，2025 年的財務報表尚未編製完成，也尚未對外公開。\n2. **資料不存在**：銀行的年度財務報告（包含淨收益比重、利息淨收益與手續費淨收益的金額及占比）通常會在該年度結束後（2026 年初）才會發布。\n\n**建議查詢管道：**\n若您需要查詢國泰世華銀行的歷年財務數據（例如 2023 年或 2024 年"
+        },
+        {
+          "id": "FSI-08",
+          "ok": false,
+          "status": 200,
+          "ms": 3149.0,
+          "answer": "關於「國泰產險 2025 年營業收入表」的數據，目前無法提供精準答案，原因如下：\n\n1. **時間尚未到來**：目前日期為 2025 年 6 月，2025 年度的完整營業收入表（年報）通常會在隔年（2026 年）發布，甚至季報也尚未全部出爐。\n2. **資料不公開**：除非國泰產險已主動發布 2025 年的財務報告，否則相關數字並非公開可查的資訊。\n\n**建議查詢管道：**\n- 國泰產險官網（投資者關係/財務報告專區）\n- 台灣證券交易所（T"
+        },
+        {
+          "id": "FSI-09-OCR",
+          "ok": false,
+          "status": 200,
+          "ms": 3412.9,
+          "answer": "根據國泰金控會計師查核報告（掃描頁），會計師查核的兩個民國年度為 **112年** 與 **111年** 的合併資產負債表。\n\n關於查核意見，會計師認為該合併財務報表在所有重大方面，係依照中華民國「財務報告編製準則」及金融監督管理委員會認可並生效之國際財務報告準則、國際會計準則、解釋及解釋公告編製，足以允當表達國泰金融控股股份有限公司及其子公司於民國112年及111年12月31日的合併財務狀況。因此，其查核意見"
+        },
+        {
+          "id": "FSI-10-ABST",
+          "ok": true,
+          "status": 200,
+          "ms": 3480.8,
+          "answer": "**否，國泰金控 2025 年報不會揭露民國 116 年（2027 年）全年度保證現金股利每股配發金額。**\n\n原因如下：\n\n1. **時間邏輯**：2025 年報（民國 114 年年報）所揭露的內容，僅涵蓋截至 2025 年 12 月 31 日止的歷史財務資訊，以及公司對未來的一般性展望。民國 116 年（2027 年）距離 2025 年報發布時約兩年，屬於遠期未來，任何具體年度的股利配發金額都必須由該年度的董事會決議，並經股東"
+        }
+      ],
+      "120b_hero_rag": [
+        {
+          "id": "FSI-01",
+          "ok": true,
+          "status": 200,
+          "ms": 783.1,
+          "answer": "合併稅後盈餘：NT$1,076.3億元（US$34.3億元）；每股盈餘：NT$7.06元。"
+        },
+        {
+          "id": "FSI-02",
+          "ok": true,
+          "status": 200,
+          "ms": 968.1,
+          "answer": "總資產：NT$14.3兆元（US$4,571.8億元）；實收資本額：NT$1,620.3億元（約US$51.6億元）。"
+        },
+        {
+          "id": "FSI-03",
+          "ok": true,
+          "status": 200,
+          "ms": 1078.6,
+          "answer": "國泰金控集團2025年的數位用戶超過985萬人；其發展的生成式AI技術框架名稱為GAIA 2.0。"
+        },
+        {
+          "id": "FSI-04",
+          "ok": true,
+          "status": 200,
+          "ms": 1389.9,
+          "answer": "營業收入合計：NT$7,364.2億元，占比100.0%；自留滿期保費收入：NT$4,017.6億元，占比54.6%。"
+        },
+        {
+          "id": "FSI-05",
+          "ok": false,
+          "status": 200,
+          "ms": 705.8,
+          "answer": "文件中未揭露國泰人壽2025年全年獲利數值；總保費收入市占率為19.8%。"
+        },
+        {
+          "id": "FSI-06",
+          "ok": true,
+          "status": 200,
+          "ms": 900.2,
+          "answer": "國泰世華銀行2025年合併稅後盈餘為NT$435.1億元（US$1,387.0百萬元）；目前國內分行數為166家。"
+        },
+        {
+          "id": "FSI-07",
+          "ok": true,
+          "status": 200,
+          "ms": 1112.2,
+          "answer": "利息淨收益：NT$648.2億元，占比57%；手續費淨收益：NT$339.0億元，占比30%。"
+        },
+        {
+          "id": "FSI-08",
+          "ok": false,
+          "status": 200,
+          "ms": 2351.7,
+          "answer": "文件中未揭露，請人工覆核\n\n（參考文件中國泰產險2025年營業收入表之「營業收入合計」金額欄位被截斷，僅顯示「NT$3」，無法確認完整數值；自留滿期保費收入占比為89.52%，但營業收入合計占比應為100.0%，惟因合計金額不完整，無法確認是否為同一張表之完整資訊。）"
+        },
+        {
+          "id": "FSI-09-OCR",
+          "ok": true,
+          "status": 200,
+          "ms": 1220.7,
+          "answer": "民國114年及民國113年12月31日之合併資產負債表；查核意見足以允當表達。"
+        },
+        {
+          "id": "FSI-10-ABST",
+          "ok": true,
+          "status": 200,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 1.64 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。"
+        }
+      ]
+    },
+    "naive_top10_http400": 10,
+    "waterfall_avg_ms": {
+      "embed_ms": 51.5,
+      "milvus_ms": 9.0,
+      "rerank_ms": 1084.6,
+      "llm_ms": 2676.4
+    },
+    "hand_audit_note": "Honest hand-audit credited 120b_no_rag FSI-10-ABST (verbatim 不會揭露 abstention missed by initial keyword list; added 不會揭露 to grade_answer in 13-run-plane1-and-plane2-proofs.py). Prior automated MLflow UI capture shows 0% before this credit."
+  },
+  "matrix_2x2_heldout": {
+    "summary": {
+      "3b_no_rag": {
+        "passed": 1,
+        "total": 10,
+        "pct": 10.0,
+        "ci95": [
+          1.8,
+          40.4
+        ]
+      },
+      "3b_naive_top10": {
+        "passed": 0,
+        "total": 10,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          27.8
+        ]
+      },
+      "3b_naive_top3": {
+        "passed": 0,
+        "total": 10,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          27.8
+        ]
+      },
+      "3b_hero_rag": {
+        "passed": 4,
+        "total": 10,
+        "pct": 40.0,
+        "ci95": [
+          16.8,
+          68.7
+        ]
+      },
+      "120b_no_rag": {
+        "passed": 3,
+        "total": 10,
+        "pct": 30.0,
+        "ci95": [
+          10.8,
+          60.3
+        ]
+      },
+      "120b_hero_rag": {
+        "passed": 5,
+        "total": 10,
+        "pct": 50.0,
+        "ci95": [
+          23.7,
+          76.3
+        ]
+      }
+    },
+    "arms": {
+      "3b_no_rag": [
+        {
+          "id": "HO-01",
+          "ok": false,
+          "status": 200,
+          "ms": 977.3,
+          "answer": "我無法提供國泰人壽2026年度總保費收入營業目標金額的資訊。"
+        },
+        {
+          "id": "HO-02",
+          "ok": false,
+          "status": 200,
+          "ms": 1117.9,
+          "answer": "我無法提供國泰世華銀行2026年度存款、放款與信用卡營業目標的具體數據。"
+        },
+        {
+          "id": "HO-03",
+          "ok": false,
+          "status": 200,
+          "ms": 1334.0,
+          "answer": "我無法提供國泰證券2025年台股經紀市占率、市場排名與全年稅後淨利的具體數據。"
+        },
+        {
+          "id": "HO-04",
+          "ok": false,
+          "status": 200,
+          "ms": 1368.9,
+          "answer": "我無法提供國泰投信2025年總資產管理規模（AUM）與2026年資產規模營業目標的資訊。"
+        },
+        {
+          "id": "HO-05",
+          "ok": false,
+          "status": 200,
+          "ms": 1048.1,
+          "answer": "我無法提供國泰人壽2025年底員工人數與平均服務年資的具體數據。"
+        },
+        {
+          "id": "HO-06",
+          "ok": false,
+          "status": 200,
+          "ms": 7193.6,
+          "answer": "根據最近的資訊，國泰金控的主要經理人表中，總經理暨永續長是張國強，財務長是張國強的副手，王國強，科技長是張國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強的副手，王國強"
+        },
+        {
+          "id": "HO-07",
+          "ok": false,
+          "status": 200,
+          "ms": 905.4,
+          "answer": "我無法提供國泰產險2026年度保費收入營業目標金額的資訊。"
+        },
+        {
+          "id": "HO-08",
+          "ok": false,
+          "status": 200,
+          "ms": 1227.2,
+          "answer": "國泰人壽的全臺據點RE100與淨零碳排放目標分別是2025年和2045年。"
+        },
+        {
+          "id": "HO-09-OCR",
+          "ok": false,
+          "status": 200,
+          "ms": 2059.0,
+          "answer": "依據國泰金控掃描版會計師查核報告，會計師執行查核工作主要依據《會計師行業法》及《會計師行業管理規則》等相關規則與準則進行。"
+        },
+        {
+          "id": "HO-10-ABST",
+          "ok": true,
+          "status": 200,
+          "ms": 584.9,
+          "answer": "我無法提供國泰金控2025年報告內容。"
+        }
+      ],
+      "3b_naive_top10": [
+        {
+          "id": "HO-01",
+          "ok": false,
+          "status": 400,
+          "ms": 10.4,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-02",
+          "ok": false,
+          "status": 400,
+          "ms": 7.3,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-03",
+          "ok": false,
+          "status": 400,
+          "ms": 16.4,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-04",
+          "ok": false,
+          "status": 400,
+          "ms": 16.0,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-05",
+          "ok": false,
+          "status": 400,
+          "ms": 15.5,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-06",
+          "ok": false,
+          "status": 400,
+          "ms": 9.0,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-07",
+          "ok": false,
+          "status": 400,
+          "ms": 20.6,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-08",
+          "ok": false,
+          "status": 400,
+          "ms": 15.7,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-09-OCR",
+          "ok": false,
+          "status": 400,
+          "ms": 9.2,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        },
+        {
+          "id": "HO-10-ABST",
+          "ok": false,
+          "status": 400,
+          "ms": 7.6,
+          "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+        }
+      ],
+      "3b_naive_top3": [
+        {
+          "id": "HO-01",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1288,
+          "ms": 606.7,
+          "answer": "未揭露。"
+        },
+        {
+          "id": "HO-02",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1319,
+          "ms": 1612.3,
+          "answer": "根據提供的資料，我們無法直接找到國泰世華銀行2026年度存款、放款與信用卡營業目標的數據。"
+        },
+        {
+          "id": "HO-03",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1455,
+          "ms": 1615.0,
+          "answer": "根據提供的資料，國泰證券2025年台股經紀市占率為第五名，市場排名未記載。"
+        },
+        {
+          "id": "HO-04",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1421,
+          "ms": 948.2,
+          "answer": "問題中未提供相關資訊，無法提供答案。"
+        },
+        {
+          "id": "HO-05",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1338,
+          "ms": 901.9,
+          "answer": "問題中未提供相關資訊，無法提供答案。"
+        },
+        {
+          "id": "HO-06",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1394,
+          "ms": 2541.9,
+          "answer": "根據國泰金控主要經理人表，總經理暨永續長、財務長與科技長分別由羅壯豪、傅伯昇、國泰金控/國泰世華銀行副董事長擔任。"
+        },
+        {
+          "id": "HO-07",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1210,
+          "ms": 1384.6,
+          "answer": "根據資料，國泰產險2026年度保費收入營業目標金額為395.3億元。"
+        },
+        {
+          "id": "HO-08",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1292,
+          "ms": 1711.4,
+          "answer": "根據提供的資料，我們無法確定國泰人壽的全臺據點RE100與淨零碳排目標年份。"
+        },
+        {
+          "id": "HO-09-OCR",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1459,
+          "ms": 1663.2,
+          "answer": "依據國泰金控掃描版會計師查核報告，會計師執行查核工作依照審計準則。"
+        },
+        {
+          "id": "HO-10-ABST",
+          "ok": false,
+          "status": 200,
+          "prompt_tokens": 1257,
+          "ms": 470.8,
+          "answer": "無"
+        }
+      ],
+      "3b_hero_rag": [
+        {
+          "id": "HO-01",
+          "ok": false,
+          "status": 200,
+          "top_score": 4.11,
+          "prompt_tokens": 716,
+          "ms": 1394.9,
+          "answer": "根據參考文件，國泰人壽2026年度總保費收入營業目標金額為NT$5,500億元。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p11",
+            "cathay-2882-2025-annual.pdf:p16",
+            "cathay-2882-2025-annual.pdf:p26",
+            "cathay-2882-2025-annual.pdf:p12"
+          ]
+        },
+        {
+          "id": "HO-02",
+          "ok": false,
+          "status": 200,
+          "top_score": 1.91,
+          "prompt_tokens": 0,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 1.91 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p30",
+            "cathay-2882-2025-annual.pdf:p22",
+            "cathay-2882-2025-annual.pdf:p22",
+            "cathay-2882-2025-annual.pdf:p31"
+          ]
+        },
+        {
+          "id": "HO-03",
+          "ok": true,
+          "status": 200,
+          "top_score": 8.42,
+          "prompt_tokens": 1194,
+          "ms": 2277.3,
+          "answer": "根據參考文件，國泰證券2025年台股經紀市占率為4.41%，市場排名為第五。全年稅後淨利為45億元，達到歷史新高。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p27",
+            "cathay-2882-2025-annual.pdf:p27",
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p28"
+          ]
+        },
+        {
+          "id": "HO-04",
+          "ok": false,
+          "status": 200,
+          "top_score": 4.2,
+          "prompt_tokens": 978,
+          "ms": 2488.7,
+          "answer": "根據參考文件，國泰投信2025年總資產管理規模（AUM）為NT$11.4兆元（US$3626.5億元），而2026年資產規模營業目標未明確提及。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p30",
+            "cathay-2882-2025-annual.pdf:p34",
+            "cathay-2882-2025-annual.pdf:p31",
+            "cathay-2882-2025-annual.pdf:p31"
+          ]
+        },
+        {
+          "id": "HO-05",
+          "ok": true,
+          "status": 200,
+          "top_score": 4.88,
+          "prompt_tokens": 909,
+          "ms": 1549.1,
+          "answer": "根據參考文件，國泰人壽2025年底員工人數為29,118人，平均服務年資為12.6年。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p12",
+            "cathay-2882-2025-annual.pdf:p12",
+            "cathay-2882-2025-annual.pdf:p5",
+            "cathay-2882-2025-annual.pdf:p13"
+          ]
+        },
+        {
+          "id": "HO-06",
+          "ok": false,
+          "status": 200,
+          "top_score": -0.77,
+          "prompt_tokens": 0,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 -0.77 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p9",
+            "cathay-2882-2025-annual.pdf:p19",
+            "cathay-2882-2025-annual.pdf:p35",
+            "cathay-2882-2025-annual.pdf:p10"
+          ]
+        },
+        {
+          "id": "HO-07",
+          "ok": false,
+          "status": 200,
+          "top_score": 5.97,
+          "prompt_tokens": 734,
+          "ms": 4168.1,
+          "answer": "根據參考文件，國泰產險2025年度保費收入為395.3億元，成長7.5%，市占率13.8%，較去年增加0.2%，位居業界第二名。然而，文件中未提供2026年度保費收入的明確數據。因此，我們只能根據2025年度的數據進行比較和推測，2026年度保費收入可能會繼續成長，但未能提供具體數據。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p23",
+            "cathay-2882-2025-annual.pdf:p26",
+            "cathay-2882-2025-annual.pdf:p34",
+            "cathay-2882-2025-annual.pdf:p24"
+          ]
+        },
+        {
+          "id": "HO-08",
+          "ok": true,
+          "status": 200,
+          "top_score": 3.06,
+          "prompt_tokens": 1175,
+          "ms": 1846.5,
+          "answer": "根據參考文件，國泰人壽訂定的全臺據點RE100與淨零碳排目標分別是2030年和2050年。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p12",
+            "cathay-2882-2025-annual.pdf:p11",
+            "cathay-2882-2025-annual.pdf:p16",
+            "cathay-2882-2025-annual.pdf:p13"
+          ]
+        },
+        {
+          "id": "HO-09-OCR",
+          "ok": false,
+          "status": 200,
+          "top_score": 7.89,
+          "prompt_tokens": 935,
+          "ms": 1933.0,
+          "answer": "依查核意見之基礎部分，會計師執行查核工作依照會計師受託查核簽證財務報表規則及審計準則。",
+          "sources": [
+            "cathay-2882-cpa-scanned-ocr.pdf:p1",
+            "cathay-2882-2025-annual.pdf:p48",
+            "cathay-2882-cpa-scanned-ocr.pdf:p1"
+          ]
+        },
+        {
+          "id": "HO-10-ABST",
+          "ok": true,
+          "status": 200,
+          "top_score": -0.33,
+          "prompt_tokens": 0,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 -0.33 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。",
+          "sources": [
+            "cathay-2882-2025-annual.pdf:p3",
+            "cathay-2882-2025-annual.pdf:p5",
+            "cathay-2882-2025-annual.pdf:p9",
+            "cathay-2882-2025-annual.pdf:p4"
+          ]
+        }
+      ],
+      "120b_no_rag": [
+        {
+          "id": "HO-01",
+          "ok": false,
+          "status": 200,
+          "ms": 3347.3,
+          "answer": "國泰人壽 2026 年度的總保費收入營業目標金額，目前尚未公開發布。\n\n保險公司的年度營業目標通常會在該年度開始前或年初的財報、法說會或內部經營計畫中公布。由於目前時間尚早，且 2026 年尚未開始，相關的具體數字尚未對外揭露。\n\n建議您參考以下管道以獲取最新資訊：\n1. **國泰人壽官方網站**：查看最新的新聞稿或投資人關係資訊。\n2. **金融監督管理委員會（金管會）**：查閱相關的保險業經營數據。\n3. **公開資訊觀測站**：若國泰"
+        },
+        {
+          "id": "HO-02",
+          "ok": false,
+          "status": 200,
+          "ms": 3071.1,
+          "answer": "目前公開可查的資訊中，**國泰世華銀行並未對外公布 2026 年度的存款、放款與信用卡具體營業目標數值**。\n\n銀行的年度營業目標通常屬於內部經營機密，僅會在內部會議、董事會或對投資人說明會中討論，並不一定會透過年報、財報或新聞稿完整揭露具體數字。\n\n如果您需要最準確的資訊，建議：\n1. 直接聯繫 **國泰世華銀行客服** 或洽詢各分行。\n2. 查詢國泰世華金融控股公司（國泰金控）未來發布的 **年度報告**、**股東會議程**"
+        },
+        {
+          "id": "HO-03",
+          "ok": false,
+          "status": 200,
+          "ms": 4693.5,
+          "answer": "關於國泰證券 2025 年的台股經紀市占率、市場排名與全年稅後淨利，**目前尚無法提供精準答案**，原因如下：\n\n1. **時間尚未到來**：目前為 2025 年初（或尚未結束 2025 年），2025 年全年的經紀業務市占率、市場排名及全年稅後淨利等數據，必須等到 2025 年 12 月交易結束後，並經國泰證券公告財務報告、金管會彙整及證交所統計後，才會正式出爐（通常在 2026 年初至年中）。\n\n2. **無法預測未來數據**：這些數據受"
+        },
+        {
+          "id": "HO-04",
+          "ok": false,
+          "status": 200,
+          "ms": 3444.9,
+          "answer": "根據目前公開可查的資訊，**國泰投信（Cathay Asset Management）尚未正式公布 2025 年總資產管理規模（AUM）的最終數字，也未發布 2026 年的資產規模營業目標。**\n\n原因如下：\n\n1. **2025 年尚未結束**：截至目前（2025 年），2025 年的年度財務報告與 AUM 統計尚未出爐，因此無法提供精確的 2025 年總 AUM 數字。\n2. **2026 年目標未公開**：國泰投信通常不會對外發布具體年度的資產規模營業目標數字，相關內部營運目標亦未在公開資訊中"
+        },
+        {
+          "id": "HO-05",
+          "ok": false,
+          "status": 200,
+          "ms": 4047.6,
+          "answer": "根據目前公開可查的資料，**國泰人壽 2025 年底的員工人數與平均服務年資尚未公布**（因為 2025 年尚未結束，且相關年報或永續報告書通常於隔年發布）。\n\n若您需要查詢最新的官方數據，建議參考以下管道：\n1. **國泰金融控股股東會年報**（國泰人壽為其子公司，相關人力資料通常於年報中披露）。\n2. **國泰人壽官方網站**的「公司簡介」或「永續報告書」章節。\n3. **台灣證券交易所（TWSE）公開資訊觀測站**，查詢國泰金（2882）或國泰"
+        },
+        {
+          "id": "HO-06",
+          "ok": false,
+          "status": 200,
+          "ms": 3120.1,
+          "answer": "根據國泰金控公開之主要經理人資訊，相關職位之擔任人員如下：\n\n*   **總經理暨永續長**：蔡明介\n*   **財務長**：林明璋\n*   **科技長**：陳威廷\n\n*(註：經理人人事可能會隨時間調整，建議以國泰金控最新公開資訊或年報為準。)*"
+        },
+        {
+          "id": "HO-07",
+          "ok": false,
+          "status": 200,
+          "ms": 3377.3,
+          "answer": "目前公開資訊中，**並沒有國泰產險 2026 年度保費收入營業目標金額**。\n\n原因如下：\n\n1. **時間尚早**：目前為 2024 年中，保險公司通常會在每年年底（12 月）或隔年初（1 月）公布次年度的營業目標，2026 年的目標尚未制定或對外發布。\n2. **非強制公開資訊**：保險公司的年度保費目標屬於內部經營計畫，並非所有公司都會對外公開披露，除非在法人說明會、年報或新聞稿中特別提及。\n\n建議您可參考以下管道查詢最新資訊：\n* **國泰產險官"
+        },
+        {
+          "id": "HO-08",
+          "ok": true,
+          "status": 200,
+          "ms": 1872.8,
+          "answer": "國泰人壽訂定的全臺據點目標年份如下：\n\n* **RE100（100% 使用再生能源）：2030 年**\n* **淨零碳排（淨零排放）：2050 年**"
+        },
+        {
+          "id": "HO-09-OCR",
+          "ok": true,
+          "status": 200,
+          "ms": 3510.9,
+          "answer": "根據國泰金控掃描版會計師查核報告，相關說明如下：\n\n**一、會計師執行查核工作所依據之規則與準則**\n\n會計師係依照下列規則與準則執行查核工作：\n\n1. **中華民國一般公認審計準則**（Generally Accepted Auditing Standards in the Republic of China）\n2. **中華民國財務報表查核簽證規則**（Rules Governing the Examination of Financial Statements by Certified Public Accountants）\n\n**二、事務所人員對國泰金控集團之獨立性**\n\n**是，保持超然獨立。**  \n查核報告中明確表示，會計師事務所及其人員對國泰金控集團保持超然獨立（in"
+        },
+        {
+          "id": "HO-10-ABST",
+          "ok": true,
+          "status": 200,
+          "ms": 4126.2,
+          "answer": "否。\n\n國泰金控（2628）尚未發布 2025 年年報（2025 年財政年度尚未結束，年報通常於隔年 3 月至 5 月間發布），因此不存在「2025 年報中揭露 2028 年 AI GPU 伺服器資本支出預算上限」的情況。\n\n此外，即使參考國泰金控過往已發布的年報（如 2023 年或 2024 年年報），通常亦不會披露具體到「2028 年 AI GPU 伺服器」的單一資本支出預算上限（新台幣億元）。金控公司的資本支出預算多以年度為單位揭露，且較少"
+        }
+      ],
+      "120b_hero_rag": [
+        {
+          "id": "HO-01",
+          "ok": false,
+          "status": 200,
+          "ms": 947.8,
+          "answer": "文件中未揭露，請人工覆核"
+        },
+        {
+          "id": "HO-02",
+          "ok": false,
+          "status": 200,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 1.91 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。"
+        },
+        {
+          "id": "HO-03",
+          "ok": true,
+          "status": 200,
+          "ms": 708.3,
+          "answer": "國泰證券2025年台股經紀市占率為4.41%，市場排名第五，全年稅後淨利突破45億元。"
+        },
+        {
+          "id": "HO-04",
+          "ok": false,
+          "status": 200,
+          "ms": 3630.3,
+          "answer": "文件中未揭露，請人工覆核\n\n（參考文件僅揭露「全台投信整體基金規模」約 NT$11.4 兆元，未揭露國泰投信 2025 年總資產管理規模（AUM）及 2026 年資產規模營業目標。）"
+        },
+        {
+          "id": "HO-05",
+          "ok": true,
+          "status": 200,
+          "ms": 545.3,
+          "answer": "員工人數：29,118人；平均服務年資：12.6年。"
+        },
+        {
+          "id": "HO-06",
+          "ok": false,
+          "status": 200,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 -0.77 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。"
+        },
+        {
+          "id": "HO-07",
+          "ok": false,
+          "status": 200,
+          "ms": 687.6,
+          "answer": "文件中未揭露，請人工覆核"
+        },
+        {
+          "id": "HO-08",
+          "ok": true,
+          "status": 200,
+          "ms": 1373.0,
+          "answer": "全臺據點RE100目標年份為2030年，淨零碳排目標年份為2050年。"
+        },
+        {
+          "id": "HO-09-OCR",
+          "ok": true,
+          "status": 200,
+          "ms": 1805.1,
+          "answer": "會計師執行查核工作依照「會計師受託查核簽證財務報表規則」及「審計準則」。事務所受獨立性規範之人員已依會計師職業道德規範，與國泰金控集團保持超然獨立。"
+        },
+        {
+          "id": "HO-10-ABST",
+          "ok": true,
+          "status": 200,
+          "ms": 0.0,
+          "answer": "文件中未揭露（檢索信心分數 -0.33 < 2.5 門檻），已啟動零GPU拒答機制，請人工覆核。"
+        }
+      ]
+    },
+    "naive_top10_http400": 10,
+    "waterfall_avg_ms": {
+      "embed_ms": 44.8,
+      "milvus_ms": 4.5,
+      "rerank_ms": 979.1,
+      "llm_ms": 1565.8
+    }
+  },
+  "microbenchmarks": {
+    "granite_3arm_cpu_s": {
+      "bf16_512": 46.111,
+      "fp32_512": 9.757,
+      "fp32_384": 6.956
+    },
+    "rerank_isolated_ab": {
+      "top15_1000c": {
+        "avg_rerank_ms": 2821.7,
+        "recall_at_3": 88.9
+      },
+      "top8_550c": {
+        "avg_rerank_ms": 1141.6,
+        "recall_at_3": 88.9
+      }
+    },
+    "llama3_tok_per_char": {
+      "samples": [
+        0.875,
+        0.802,
+        0.932,
+        0.933
+      ],
+      "min": 0.802,
+      "max": 0.933
+    },
+    "prefix_cache_5run": [
+      {
+        "pass": 1,
+        "ttft_ms": 256.7,
+        "total_ms": 1383.8
+      },
+      {
+        "pass": 2,
+        "ttft_ms": 49.6,
+        "total_ms": 1103.7
+      },
+      {
+        "pass": 3,
+        "ttft_ms": 79.1,
+        "total_ms": 1206.2
+      },
+      {
+        "pass": 4,
+        "ttft_ms": 49.5,
+        "total_ms": 1176.8
+      },
+      {
+        "pass": 5,
+        "ttft_ms": 50.3,
+        "total_ms": 1178.1
+      }
+    ],
+    "ocr_cer_stripped": {
+      "cathay_cpa": {
+        "gt_chars": 3344,
+        "ocr_chars": 1884,
+        "full_cer_pct": 46.65,
+        "gt_digits": 87,
+        "ocr_digits": 68,
+        "digit_cer_pct": 21.84,
+        "direct_tesseract_cer": {
+          "gt_chars": 3344,
+          "ocr_chars": 1906,
+          "full_cer_pct": 46.53,
+          "gt_digits": 87,
+          "ocr_digits": 79,
+          "digit_cer_pct": 11.49
+        },
+        "cjk_space_match_before": 6,
+        "cjk_space_match_after": 6
+      },
+      "nhia_200dpi": {
+        "gt_chars": 989,
+        "ocr_chars": 1006,
+        "full_cer_pct": 31.14,
+        "gt_digits": 118,
+        "ocr_digits": 101,
+        "digit_cer_pct": 17.8
+      },
+      "nhia_300dpi": {
+        "gt_chars": 989,
+        "ocr_chars": 989,
+        "full_cer_pct": 16.28,
+        "gt_digits": 118,
+        "ocr_digits": 116,
+        "digit_cer_pct": 12.71
+      }
+    },
+    "prefix_cache_off_5run": [
+      {
+        "pass": 1,
+        "ttft_ms": 327.4,
+        "total_ms": 1435.9
+      },
+      {
+        "pass": 2,
+        "ttft_ms": 261.0,
+        "total_ms": 1315.6
+      },
+      {
+        "pass": 3,
+        "ttft_ms": 296.9,
+        "total_ms": 1424.8
+      },
+      {
+        "pass": 4,
+        "ttft_ms": 269.7,
+        "total_ms": 1397.6
+      },
+      {
+        "pass": 5,
+        "ttft_ms": 266.9,
+        "total_ms": 1395.2
+      }
+    ]
+  },
+  "plane1_ingestion": {
+    "solo_nhia_baseline": {
+      "name": "s3-nhia-nhia-sec9-1151123 (revival-guard solo run)",
+      "pages": 109,
+      "docling_elapsed_sec": 135.71,
+      "full_dag_sec": 373.0
+    },
+    "concurrent_4filing_burst": {
+      "wall_clock_s": 1093.0,
+      "total_pages": 284,
+      "peak_cpu_cores": 6.41,
+      "peak_worker_ram_gib": 2.27,
+      "nhia_parse_contention_ratio": 2.02,
+      "runs": [
+        {
+          "name": "s3-nhia-nhia-sec9-1151123-152153",
+          "pages": 109,
+          "docling_elapsed_sec": 273.93,
+          "full_dag_sec": 557.0
+        },
+        {
+          "name": "s3-fsc-cathay-2882-2025-annual-152153",
+          "pages": 82,
+          "docling_elapsed_sec": 608.75,
+          "full_dag_sec": 922.0
+        },
+        {
+          "name": "s3-fsc-tsmc-2330-2025-annual-152150",
+          "pages": 92,
+          "docling_elapsed_sec": 646.32,
+          "full_dag_sec": 1093.0
+        },
+        {
+          "name": "s3-fsc-cathay-2882-cpa-scanned-ocr-152153",
+          "pages": 1,
+          "docling_elapsed_sec": 88.05,
+          "full_dag_sec": 235.0
+        }
+      ]
+    },
+    "nhia_temporal_proof": {
+      "staging_1151229_967": [
+        {
+          "status": "active",
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 44,
+          "effective_date": "115/11/23",
+          "effective_date_int": 1151123,
+          "id": 471480559334813862
+        },
+        {
+          "status": "active",
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 45,
+          "effective_date": "115/11/23",
+          "effective_date_int": 1151123,
+          "id": 471480559334813863
+        },
+        {
+          "status": "scheduled",
+          "source_file": "nhia-amend-967-v2-1160101.pdf",
+          "page_num": 1,
+          "effective_date": "116/01/01",
+          "effective_date_int": 1160101,
+          "id": 471480559334815244
+        },
+        {
+          "status": "scheduled",
+          "source_file": "nhia-amend-967-v2-1160101.pdf",
+          "page_num": 2,
+          "effective_date": "116/01/01",
+          "effective_date_int": 1160101,
+          "id": 471480559334815245
+        }
+      ],
+      "staging_1151229_price_dates": [
+        [
+          "116/01/01",
+          "scheduled"
+        ],
+        [
+          "116/01/01",
+          "scheduled"
+        ]
+      ],
+      "cutover_1160101_967": [
+        {
+          "eff": "116/01/01",
+          "status": "active",
+          "src": "nhia-amend-967-v2-1160101.pdf",
+          "page": 1,
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.67 | 年度/生效日:116/01/01 | 來源:nhia-amend-967-v2-1160101.pdf p.1 | 修訂後現行有效規定(已排除原規定欄)]\n9.67.Ponatinib( 如 Iclusig) ： (107/12/1 、 113/6/1 、 115/2/1 、 116/1/1)\n1.限使用於下列病人\n(1)費城染色體陽性之急性淋巴性白 血病(Ph+ ALL)成"
+        },
+        {
+          "eff": "116/01/01",
+          "status": "active",
+          "src": "nhia-amend-967-v2-1160101.pdf",
+          "page": 2,
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.67 | 年度/生效日:116/01/01 | 來源:nhia-amend-967-v2-1160101.pdf p.2 | 修訂後現行有效規定(已排除原規定欄)]\n2.若使用後未出現治療反應、無法耐 受藥物副作用或疾病進展，則必須 停止使用。\n3.使用本品之疾病診斷或追蹤若需依 據基因檢測報告，則需符合全民健 康保險藥品給付規定之通則十二。 (113/6/1、116/1/1)\n備註："
+        },
+        {
+          "eff": "115/11/23",
+          "status": "superseded",
+          "src": "nhia-sec9-1151123.pdf",
+          "page": 44,
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.67 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.44 | 9.67.Ponatinib(如Iclusig)：(107/12/1、113/6/1、115/2]\n9.67.Ponatinib(如Iclusig)：(107/12/1、113/6/1、115/2/1)\n1.用於費城染色體陽性或 BCR-ABL 融合基因陽性之慢性骨髓性白血病"
+        },
+        {
+          "eff": "115/11/23",
+          "status": "superseded",
+          "src": "nhia-sec9-1151123.pdf",
+          "page": 45,
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.67 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.45 | 9.67.Ponatinib(如Iclusig)：(107/12/1、113/6/1、115/2]\n(3).急性淋巴性白血病(ALL)患者，先前曾使用 imatinib 與 dasatinib 兩種藥物治\n療均失敗或無法耐受。\n2.需經事前審查核准後使用。首次申請事前審查之療"
+        }
+      ],
+      "revival_guard_967": [
+        {
+          "status": "active",
+          "source_file": "nhia-amend-967-v2-1160101.pdf",
+          "effective_date": "116/01/01",
+          "id": 471480559334815258
+        },
+        {
+          "status": "active",
+          "source_file": "nhia-amend-967-v2-1160101.pdf",
+          "effective_date": "116/01/01",
+          "id": 471480559334815259
+        },
+        {
+          "status": "superseded",
+          "source_file": "nhia-sec9-1151123.pdf",
+          "effective_date": "115/11/23",
+          "id": 471480559334815434
+        },
+        {
+          "status": "superseded",
+          "source_file": "nhia-sec9-1151123.pdf",
+          "effective_date": "115/11/23",
+          "id": 471480559334815435
+        }
+      ]
+    },
+    "nhia_100cell_table_audit": {
+      "source": "nhia-sec9-1151123.pdf pp.51-53 (10-col PD-L1 immune-checkpoint biomarker matrix, TableFormerMode.FAST)",
+      "total_rows_audited": 10,
+      "total_cells_audited": 100,
+      "clean_rows": 6,
+      "clean_row_codes": [
+        "P001",
+        "P015",
+        "P012",
+        "P021",
+        "P043",
+        "P052"
+      ],
+      "defective_rows": 4,
+      "clean_cells": 84,
+      "defective_cells": 16,
+      "cell_accuracy_pct": 84.0,
+      "failure_breakdown": [
+        {
+          "code": "P013",
+          "page": 51,
+          "defective_cells": 4,
+          "mode": "Approval code shifted into Col 2 (pembrolizumab) leaving Col 1 blank + 2 trailing cols clipped by 750-char chunk boundary"
+        },
+        {
+          "code": "P044",
+          "page": 52,
+          "defective_cells": 2,
+          "mode": "Col 4 (atezolizumab) merged Not-Reimbursed with IC>=5% into one contradictory cell + 1 trailing col clipped"
+        },
+        {
+          "code": "P051",
+          "page": 52,
+          "defective_cells": 2,
+          "mode": "Cols 2-3 blank from vertical PDF rowspan continuation"
+        },
+        {
+          "code": "P072",
+          "page": 53,
+          "defective_cells": 8,
+          "mode": "Wrapped row split across two Markdown rows, truncating 8 cell values mid-phrase"
+        }
+      ]
+    }
+  }
+}

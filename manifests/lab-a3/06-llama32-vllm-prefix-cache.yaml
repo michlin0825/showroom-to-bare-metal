@@ -64,6 +64,8 @@ metadata:
 spec:
   predictor:
     automountServiceAccountToken: false
+    deploymentStrategy:
+      type: Recreate
     minReplicas: 1
     maxReplicas: 1
     model:
@@ -71,7 +73,7 @@ spec:
         name: vLLM
       name: ""
       runtime: llama-32-3b-instruct
-      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:86547525f5ec2f1641215b7ee4bb1a591952ff7098b75461dfaae0477c46fbc4
       args:
         - --dtype=half
         - --max-model-len=2048
@@ -87,18 +89,3 @@ spec:
           cpu: "4"
           memory: 8Gi
           nvidia.com/gpu: "1"
----
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
-  name: llama-32-3b-vllm
-  namespace: sr-a3-rag-zhtw
-spec:
-  to:
-    kind: Service
-    name: llama-32-3b-instruct-predictor
-  port:
-    targetPort: 8080
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Redirect

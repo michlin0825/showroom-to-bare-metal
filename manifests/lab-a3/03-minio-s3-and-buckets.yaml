@@ -1,7 +1,8 @@
 # Lab A3 — MinIO S3 Object Store + Native Webhook Eventing to KFP v2 Trigger
 # Adapted from upstream lb1768-intelligent-apps-rag-automation/platform/minio/
 # Uses quay.io/rhpds/minio:RELEASE.2025-09-07T16-13-09Z (restricted-v2 SCC safe, includes mc)
-# NOTE: Throwaway lab-internal MinIO credentials only (never use in production).
+# NOTE: Lab-only ClusterIP object store (no external Routes; throwaway lab credentials only).
+# MinIO Community Edition is archived upstream; production uses Red Hat ODF (Ceph RGW) or enterprise S3.
 ---
 apiVersion: v1
 kind: Namespace
@@ -122,46 +123,16 @@ spec:
       port: 9090
       targetPort: 9090
 ---
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
-  name: minio-console
-  namespace: minio
-spec:
-  to:
-    kind: Service
-    name: minio
-  port:
-    targetPort: console
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Redirect
----
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
-  name: minio-api
-  namespace: minio
-spec:
-  to:
-    kind: Service
-    name: minio
-  port:
-    targetPort: api
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Redirect
----
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: minio-init-buckets
   namespace: minio
 spec:
-  backoffLimit: 6
+  backoffLimit: 1
   template:
     spec:
-      restartPolicy: OnFailure
+      restartPolicy: Never
       containers:
         - name: init
           image: quay.io/rhpds/minio:RELEASE.2025-09-07T16-13-09Z

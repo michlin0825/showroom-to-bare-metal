@@ -1,6 +1,6 @@
 # Lab A3 — Lightweight In-Cluster RAG Runner / Benchmark Pod (25m CPU, restricted-v2 SCC)
-# Uses our pre-built 100% Non-PRC rag-worker:latest image inside sr-a3-rag-zhtw
-# Bound to kfp-s3-webhook SA (already authorized for DSPA KFP v2 + MLflow)
+# Uses our pre-built 100% Non-PRC rag-worker:ubi9 image inside sr-a3-rag-zhtw
+# Bound to kfp-s3-webhook SA (surgical DSPA KFP v2 + mlflow.kubeflow.org RBAC only)
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -22,7 +22,7 @@ spec:
       serviceAccountName: kfp-s3-webhook
       containers:
         - name: runner
-          image: image-registry.openshift-image-registry.svc:5000/sr-a3-rag-zhtw/rag-worker:latest
+          image: image-registry.openshift-image-registry.svc:5000/sr-a3-rag-zhtw/rag-worker:ubi9
           command: ["sleep", "infinity"]
           env:
             - name: S3_ENDPOINT

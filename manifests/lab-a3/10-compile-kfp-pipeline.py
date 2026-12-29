@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
-"""Lab A3 \u2014 Sovereign zh-TW Multi-Industry RAG KFP v2 Pipeline Compiler & Uploader.
+"""Lab A3 \u2014 Sovereign zh-TW Enterprise RAG KFP v2 Pipeline Compiler & Uploader.
 Compiles a 4-step parameterized KFP v2 DAG (`sovereign-zhtw-rag-ingest`) using our
-100% Non-PRC rag-worker:latest image and uploads it directly to RHOAI 3.5.6 DSPA:
-  1. download_and_triage       : Fetch S3 PDF, SHA-256 doc_hash, page-level scan triage
-  2. docling_parse_normalize   : Docling TableFormer + Tesseract chi_tra + FSC/NHIA profile
-  3. embed_milvus_delta_upsert : IBM Granite 278M Embed + Milvus 2.5 ICU BM25 + soft-supersede
+UBI 9 Non-PRC-weight `rag-worker:ubi9` image and uploads it to RHOAI 3.5.6 DSPA:
+  1. download_and_triage       : Fetch S3 PDF, SHA-256 doc_hash, dynamic ticker/year, per-page scan triage
+  2. docling_parse_normalize   : True per-page OCR (Tesseract chi_tra+eng), CJK OCR space strip,
+                                 TableFormer + repeated headers, dynamic NHIA column divider,
+                                 full sub-clause regex anchored at line start, real page numbers & dates
+  3. embed_milvus_delta_upsert : Revival guard (effective_date_int), crash-safe embed+insert BEFORE
+                                 retire, multi-clause supersede + zero-retire guard
   4. verify_milvus_log_mlflow  : Assert landed chunks in Milvus + log metrics to MLflow 3.14
+
+Note: All string literals inside `@dsl.component` functions use pure 7-bit ASCII
+Unicode escapes (`\\uXXXX`) so RHOAI's embedded `mariadb-dspa` (`latin1`) accepts
+`PipelineRuntimeManifest` cleanly while Milvus 2.5 stores native UTF-8 zh-TW.
 """
-import json
 import os
-import ssl
-import urllib.request
 from kfp import compiler, dsl
-from kfp.dsl import Input, Output, Dataset, Metrics
+from kfp.dsl import Dataset, Input, Metrics, Output
 
 WORKER_IMG = (
     "image-registry.openshift-image-registry.svc:5000/"
-    "sr-a3-rag-zhtw/rag-worker:latest"
+    "sr-a3-rag-zhtw/rag-worker:ubi9"
 )
 
 
@@ -28,7 +32,7 @@ def download_and_triage(
     pdf_artifact: Output[Dataset],
     triage_json: Output[Dataset],
 ):
-    import hashlib, json, os, boto3, pypdf
+    import hashlib, json, os, re, boto3, pypdf
 
     s3 = boto3.client(
         "s3",
@@ -52,15 +56,48 @@ def download_and_triage(
             scan_pages.append(idx)
 
     fname = os.path.basename(s3_key)
-    company_code = "2330" if "2330" in fname or "tsmc" in fname.lower() else (
-        "2882" if "2882" in fname or "cathay" in fname.lower() else "NHIA" if domain_profile == "nhia" else "MOJ"
-    )
+    key_norm = s3_key.replace("\\", "/")
+
+    # Dynamic issuer ticker & fiscal year extraction (Bug #04-2 fix: works for any TWSE/TPEx ticker)
+    if domain_profile == "nhia":
+        company_code = "NHIA"
+    elif domain_profile == "fsc":
+        tokens = re.findall(r"(?<![0-9])([0-9]{4})(?![0-9])", key_norm)
+        tickers = [t for t in tokens if not (1900 <= int(t) <= 2099)]
+        if not tickers:
+            raise ValueError(
+                f"Cannot extract 4-digit FSC ticker from s3_key='{s3_key}'. "
+                "Include the 4-digit stock code in the filename/path (e.g., fsc/honhai-2317-2025.pdf)."
+            )
+        company_code = tickers[0]
+    else:
+        raise ValueError(f"Unsupported domain_profile='{domain_profile}' (expected 'fsc' or 'nhia').")
+
+    # Extract fiscal year dynamically (Western 20xx -> ROC, or explicit 3-digit ROC 1xx)
+    m_west = re.search(r"(?<![0-9])(20[12][0-9])(?![0-9])", key_norm)
+    m_roc7 = re.search(r"(?<![0-9])(1[0-2][0-9])([01][0-9])([0-3][0-9])(?![0-9])", key_norm)
+    m_roc3 = re.search(r"(?:roc|fy|[-_])(1[0-2][0-9])(?![0-9])", key_norm, re.I)
+    if m_roc7:
+        fiscal_year = m_roc7.group(1)
+        path_eff_date = f"{m_roc7.group(1)}/{m_roc7.group(2)}/{m_roc7.group(3)}"
+    elif m_west:
+        fiscal_year = str(int(m_west.group(1)) - 1911)
+        path_eff_date = f"{fiscal_year}/12/31" if domain_profile == "fsc" else ""
+    elif m_roc3:
+        fiscal_year = m_roc3.group(1)
+        path_eff_date = f"{fiscal_year}/12/31" if domain_profile == "fsc" else ""
+    else:
+        fiscal_year = ""
+        path_eff_date = ""
+
     meta = {
         "s3_bucket": s3_bucket,
         "s3_key": s3_key,
         "source_file": fname,
         "domain_profile": domain_profile,
         "company_code": company_code,
+        "fiscal_year": fiscal_year,
+        "path_eff_date": path_eff_date,
         "doc_hash": doc_hash,
         "n_pages": n_pages,
         "scan_pages": scan_pages,
@@ -69,7 +106,10 @@ def download_and_triage(
     }
     with open(triage_json.path, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
-    print(f"[TRIAGE] {fname} | pages={n_pages} | scan_pages={scan_pages} | pypdf_chars={pypdf_chars} | hash={doc_hash}")
+    print(
+        f"[TRIAGE] {fname} | domain={domain_profile} | code={company_code} | fy={fiscal_year} | "
+        f"pages={n_pages} | scan_pages={scan_pages} | pypdf_chars={pypdf_chars} | hash={doc_hash}"
+    )
 
 
 @dsl.component(base_image=WORKER_IMG)
@@ -79,7 +119,8 @@ def docling_parse_normalize(
     chunks_artifact: Output[Dataset],
     stats_json: Output[Dataset],
 ):
-    import json, os, re, time
+    import json, os, re, tempfile, time
+    import pypdf
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
         PdfPipelineOptions,
@@ -92,59 +133,219 @@ def docling_parse_normalize(
     domain = meta["domain_profile"]
     fname = meta["source_file"]
     company = meta["company_code"]
-    needs_ocr = meta["needs_ocr"]
+    scan_pages_list = [int(p) for p in meta.get("scan_pages", [])]
+    scan_pages_set = set(scan_pages_list)
+    n_pages = int(meta["n_pages"])
 
-    t0 = time.time()
-    os.environ["OMP_NUM_THREADS"] = "4"
-    scan_ratio = len(meta.get("scan_pages", [])) / max(meta["n_pages"], 1)
-    is_full_scan = scan_ratio >= 0.5
-    opts = PdfPipelineOptions(
-        artifacts_path=os.environ.get("DOCLING_ARTIFACTS_PATH", "/opt/app-root/docling_cache"),
-        do_ocr=is_full_scan,
-        do_table_structure=True,
-    )
-    opts.table_structure_options.mode = TableFormerMode.FAST if meta["n_pages"] > 20 else TableFormerMode.ACCURATE
-    if is_full_scan:
-        opts.ocr_options = TesseractCliOcrOptions(lang=["chi_tra", "eng"], force_full_page_ocr=True)
-
-    converter = DocumentConverter(
-        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=opts)}
-    )
-    result = converter.convert(pdf_artifact.path)
-    doc = result.document
-    elapsed = round(time.time() - t0, 2)
-    pages_per_sec = round(meta["n_pages"] / max(elapsed, 0.1), 3)
-
-    chunks = []
-    supersede_clauses = []
-    effective_date = "114/12/31" if domain == "fsc" else "115/11/23"
-    fiscal_year = "114" if domain == "fsc" else "115"
-
-    # Helper to split cleanly into contextual chunks (~420-650 chars for 2048-token budget)
-    # Compact Docling pretty-printed Markdown table whitespace (-64% bloat, 0% data loss!)
+    # Pure ASCII Unicode-escape helpers (safe for mariadb-dspa latin1!)
     def compact_md(s: str) -> str:
         s = re.sub(r"[ \t]{2,}", " ", s)
         s = re.sub(r"-{4,}", "---", s)
         return s.strip()
 
+    def strip_cjk_ocr_spaces(s: str) -> str:
+        # Bug #05-4 fix: collapse inter-CJK OCR spaces so Milvus ICU hits 6/6 keywords
+        return re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", s)
+
+    def parse_roc_date(text: str) -> str:
+        # Matches ROC dates in YYY/MM/DD, YYY.MM.DD, YYYMMDD, or YYY-year-MM-month-DD-day
+        m1 = re.search(
+            r"(?:\u81ea\s*)?(1[0-2][0-9])\s*[\u5e74\uf98e/\.]\s*([01]?[0-9])\s*[\u6708/\.]\s*([0-3]?[0-9])\s*\u65e5?",
+            text,
+        )
+        if m1:
+            return f"{m1.group(1)}/{int(m1.group(2)):02d}/{int(m1.group(3)):02d}"
+        m2 = re.search(r"(?<![0-9])(1[0-2][0-9])([01][0-9])([0-3][0-9])(?![0-9])", text)
+        if m2:
+            return f"{m2.group(1)}/{m2.group(2)}/{m2.group(3)}"
+        return ""
+
+    def roc_date_to_int(d: str) -> int:
+        m = re.match(r"^(\d{3})/(\d{2})/(\d{2})$", d or "")
+        return int(m.group(1) + m.group(2) + m.group(3)) if m else 0
+
+    # Bug #05-1 & #05-2 fix: unified full-depth sub-clause regex anchored at line start
+    # Excludes inline clinical lab measurements like "9.5 g/dL" or "9.2 mg"
+    CLAUSE_RE = re.compile(
+        r"^\s*(9\.\d+(?:\.\d+)*)(?:\.|\s|$)(?!\s*(?:g/dL|mg/dL|mg|mL|ml|cm|mm|%|kg|mcg))"
+    )
+
+    def make_converter(do_ocr: bool, page_count: int):
+        opts = PdfPipelineOptions(
+            artifacts_path=os.environ.get("DOCLING_ARTIFACTS_PATH", "/opt/app-root/docling_cache"),
+            do_ocr=do_ocr,
+            do_table_structure=True,
+        )
+        opts.table_structure_options.mode = TableFormerMode.FAST if page_count > 20 else TableFormerMode.ACCURATE
+        if do_ocr:
+            opts.ocr_options = TesseractCliOcrOptions(lang=["chi_tra", "eng"], force_full_page_ocr=True)
+        return DocumentConverter(
+            format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=opts)}
+        )
+
+    def convert_subset_pdf(src_pdf: str, page_indices_1based: list, do_ocr: bool):
+        reader = pypdf.PdfReader(src_pdf)
+        writer = pypdf.PdfWriter()
+        for pno in page_indices_1based:
+            writer.add_page(reader.pages[pno - 1])
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+            writer.write(tf)
+            sub_path = tf.name
+        try:
+            conv = make_converter(do_ocr=do_ocr, page_count=len(page_indices_1based))
+            return conv.convert(sub_path).document
+        finally:
+            if os.path.exists(sub_path):
+                os.unlink(sub_path)
+
+    t0 = time.time()
+    os.environ["OMP_NUM_THREADS"] = "4"
+
+    # Bug #04-1 fix: true per-page OCR! Never skip scanned pages inside mixed PDFs!
+    # Map every Docling conversion back to its exact original 1-based PDF page number.
+    doc_runs = []  # list of (doc_obj, page_map_dict, was_ocr_bool)
+    digital_pages = [p for p in range(1, n_pages + 1) if p not in scan_pages_set]
+    if not scan_pages_list:
+        d_all = make_converter(do_ocr=False, page_count=n_pages).convert(pdf_artifact.path).document
+        doc_runs.append((d_all, {i: i for i in range(1, n_pages + 1)}, False))
+    elif not digital_pages:
+        d_all = make_converter(do_ocr=True, page_count=n_pages).convert(pdf_artifact.path).document
+        doc_runs.append((d_all, {i: i for i in range(1, n_pages + 1)}, True))
+    else:
+        d_dig = convert_subset_pdf(pdf_artifact.path, digital_pages, do_ocr=False)
+        doc_runs.append((d_dig, {i + 1: p for i, p in enumerate(digital_pages)}, False))
+        d_ocr = convert_subset_pdf(pdf_artifact.path, scan_pages_list, do_ocr=True)
+        doc_runs.append((d_ocr, {i + 1: p for i, p in enumerate(scan_pages_list)}, True))
+
+    elapsed = round(time.time() - t0, 2)
+    pages_per_sec = round(n_pages / max(elapsed, 0.1), 3)
+
+    # Verify every OCR'd page actually produced text (fail fast on blank OCR failure!)
+    page_text_len = {p: 0 for p in range(1, n_pages + 1)}
+    all_md_parts = []
+    tables_total = 0
+    for d_obj, pmap, was_ocr in doc_runs:
+        md_part = d_obj.export_to_markdown()
+        if was_ocr:
+            md_part = strip_cjk_ocr_spaces(md_part)
+        all_md_parts.append(md_part)
+        tables_total += len(d_obj.tables)
+        for item, _lvl in d_obj.iterate_items():
+            txt = (getattr(item, "text", "") or "").strip()
+            prov = getattr(item, "prov", None)
+            if txt and prov:
+                orig_pg = pmap.get(int(prov[0].page_no), 1)
+                page_text_len[orig_pg] = page_text_len.get(orig_pg, 0) + len(txt)
+        for tbl in d_obj.tables:
+            if tbl.prov:
+                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1)
+                page_text_len[orig_pg] = page_text_len.get(orig_pg, 0) + len(tbl.export_to_markdown(doc=d_obj))
+
+    empty_ocr_pages = [p for p in scan_pages_list if page_text_len.get(p, 0) == 0]
+    if empty_ocr_pages:
+        raise RuntimeError(
+            f"OCR yielded 0 characters on scanned pages {empty_ocr_pages} of '{fname}'. "
+            "Failing closed instead of silently dropping scanned content."
+        )
+
+    full_md = "\n".join(all_md_parts)
+    md_ns = re.sub(r"\s+", "", full_md)
+    OLD_HDR = "\u539f\u7d66\u4ed8\u898f\u5b9a"
+    NEW_HDR = "\u4fee\u8a02\u5f8c\u7d66\u4ed8\u898f\u5b9a"
+    is_amendment = (NEW_HDR in md_ns and OLD_HDR in md_ns)
+    is_price_table = ("\u5065\u4fdd\u4ee3\u78bc" in md_ns and "\u539f\u652f\u4ed8\u50f9" in md_ns)
+
+    # Determine document-level effective date & fiscal year (Bug #05-6: reject undated NHIA rules)
+    m_eff_phrase = re.search(
+        r"\u81ea\s*(1[0-2][0-9])\s*[\u5e74\uf98e]\s*([01]?[0-9])\s*\u6708\s*([0-3]?[0-9])\s*\u65e5\s*\u751f\u6548",
+        full_md,
+    )
+    if m_eff_phrase:
+        effective_date = f"{m_eff_phrase.group(1)}/{int(m_eff_phrase.group(2)):02d}/{int(m_eff_phrase.group(3)):02d}"
+    else:
+        effective_date = meta.get("path_eff_date") or parse_roc_date(full_md)
+    if domain == "nhia" and not effective_date:
+        raise ValueError(
+            f"No ROC effective date found in NHIA document '{fname}'. "
+            "Rejecting undated regulatory document to prevent early/wrong activation."
+        )
+    if not effective_date:
+        effective_date = f"{meta.get('fiscal_year') or '114'}/12/31"
+    fiscal_year = meta.get("fiscal_year") or effective_date.split("/")[0]
+
+    chunks = []
+    supersede_clauses = []
+
     def add_chunks(text, page_num, section, clause_id, eff_date, kind="text"):
+        if kind == "ocr_text":
+            text = strip_cjk_ocr_spaces(text)
         text = compact_md(text)
-        if len(text) < 25:
+        # Preserve short financial KPI lines (>= 8 chars, never drop 21-char revenue rows!)
+        if len(text) < 8:
             return
+        eff_int = roc_date_to_int(eff_date)
+        fy = eff_date.split("/")[0] if "/" in eff_date else fiscal_year
         max_len = 750
         step = 680
         prefix = (
             f"[\u9818\u57df:{domain.upper()} | \u5c0d\u8c61:{company} | \u689d\u6b21:{clause_id} | "
             f"\u5e74\u5ea6/\u751f\u6548\u65e5:{eff_date} | \u4f86\u6e90:{fname} p.{page_num} | {section}]\n"
         )
+        # Preserve Markdown table column headers across EVERY split chunk!
+        if kind == "table" and len(text) > max_len:
+            tlines = [ln for ln in text.splitlines() if ln.strip()]
+            if len(tlines) >= 3 and tlines[0].startswith("|") and re.match(r"^\|[\s:\-|]+\|$", tlines[1]):
+                hdr_block = tlines[0] + "\n" + tlines[1]
+                body_lines = tlines[2:]
+                cur_lines = []
+                cur_len = len(hdr_block) + 1
+                for ln in body_lines:
+                    if cur_lines and cur_len + len(ln) + 1 > max_len:
+                        chunks.append({
+                            "text": prefix + hdr_block + "\n" + "\n".join(cur_lines),
+                            "domain": domain,
+                            "company_code": company,
+                            "clause_id": clause_id,
+                            "fiscal_year": fy,
+                            "effective_date": eff_date,
+                            "effective_date_int": eff_int,
+                            "doc_hash": meta["doc_hash"],
+                            "source_file": fname,
+                            "page_num": int(page_num),
+                            "chunk_kind": kind,
+                            "status": "active",
+                        })
+                        cur_lines = [ln]
+                        cur_len = len(hdr_block) + 1 + len(ln)
+                    else:
+                        cur_lines.append(ln)
+                        cur_len += len(ln) + 1
+                if cur_lines:
+                    chunks.append({
+                        "text": prefix + hdr_block + "\n" + "\n".join(cur_lines),
+                        "domain": domain,
+                        "company_code": company,
+                        "clause_id": clause_id,
+                        "fiscal_year": fy,
+                        "effective_date": eff_date,
+                        "effective_date_int": eff_int,
+                        "doc_hash": meta["doc_hash"],
+                        "source_file": fname,
+                        "page_num": int(page_num),
+                        "chunk_kind": kind,
+                        "status": "active",
+                    })
+                return
+
         if len(text) <= max_len:
             chunks.append({
                 "text": prefix + text,
                 "domain": domain,
                 "company_code": company,
                 "clause_id": clause_id,
-                "fiscal_year": fiscal_year,
+                "fiscal_year": fy,
                 "effective_date": eff_date,
+                "effective_date_int": eff_int,
                 "doc_hash": meta["doc_hash"],
                 "source_file": fname,
                 "page_num": int(page_num),
@@ -155,14 +356,15 @@ def docling_parse_normalize(
             start = 0
             while start < len(text):
                 part = text[start : start + max_len].strip()
-                if len(part) >= 25:
+                if len(part) >= 8:
                     chunks.append({
                         "text": prefix + part,
                         "domain": domain,
                         "company_code": company,
                         "clause_id": clause_id,
-                        "fiscal_year": fiscal_year,
+                        "fiscal_year": fy,
                         "effective_date": eff_date,
+                        "effective_date_int": eff_int,
                         "doc_hash": meta["doc_hash"],
                         "source_file": fname,
                         "page_num": int(page_num),
@@ -173,96 +375,164 @@ def docling_parse_normalize(
                     break
                 start += step
 
-    full_md = doc.export_to_markdown()
-    md_ns = re.sub(r"\s+", "", full_md)
-    is_amendment = ("\u4fee\u8a02\u5f8c\u7d66\u4ed8\u898f\u5b9a" in md_ns and "\u539f\u7d66\u4ed8\u898f\u5b9a" in md_ns)
-    is_price_table = ("\u5065\u4fdd\u4ee3\u78bc" in md_ns and "\u539f\u652f\u4ed8\u50f9" in md_ns)
-
-    m_eff = re.search(r"\u81ea\s*(\d{3})\s*[\u5e74\uf98e]\s*(\d{1,2})\s*\u6708\s*(\d{1,2})\s*\u65e5\u751f\u6548", full_md)
-    if m_eff:
-        effective_date = f"{m_eff.group(1)}/{int(m_eff.group(2)):02d}/{int(m_eff.group(3)):02d}"
-        fiscal_year = m_eff.group(1)
-
-    # 1. Domain Profile: NHIA 2-column Amendment (TableFormer OR spatial bbox x < 48% width!)
+    # 1. Domain Profile: NHIA 2-column Amendment
+    # Fixes #04-5 (multi-clause split), #05-1 (full 9.1.1 sub-clause), #05-2 (line-start anchor),
+    # #05-3 (dynamic divider from old-rule header + leak check), #05-5 (real block page_no)
     if domain == "nhia" and is_amendment:
-        active_col_lines = []
-        if doc.tables:
-            for tbl in doc.tables:
-                df = tbl.export_to_dataframe(doc=doc)
-                if df.shape[1] >= 2:
-                    col0 = "\n".join(str(v).strip() for v in df.iloc[:, 0].tolist() if str(v).strip())
-                    active_col_lines.append(col0)
-        if not active_col_lines:
-            # Borderless 2-col gazette fallback: use Docling spatial bbox.l < 48% of page width!
-            for item, _lvl in doc.iterate_items():
-                txt = (getattr(item, "text", "") or "").strip()
-                prov = getattr(item, "prov", None)
-                if not txt or not prov:
+        active_items = []  # list of (orig_pg, text)
+        for d_obj, pmap, was_ocr in doc_runs:
+            if d_obj.tables:
+                for tbl in d_obj.tables:
+                    orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
+                    df = tbl.export_to_dataframe(doc=d_obj)
+                    if df.shape[1] >= 2:
+                        for v in df.iloc[:, 0].tolist():
+                            sv = str(v).strip()
+                            if was_ocr:
+                                sv = strip_cjk_ocr_spaces(sv)
+                            if sv and OLD_HDR not in re.sub(r"\s+", "", sv):
+                                active_items.append((orig_pg, sv))
+            else:
+                # Dynamic per-page divider from OLD_HDR bbox.l (Bug #05-3 fix!)
+                page_div = {}
+                for item, _lvl in d_obj.iterate_items():
+                    txt = (getattr(item, "text", "") or "").strip()
+                    prov = getattr(item, "prov", None)
+                    if not txt or not prov:
+                        continue
+                    pno = int(prov[0].page_no)
+                    if OLD_HDR in re.sub(r"\s+", "", txt):
+                        page_div[pno] = float(prov[0].bbox.l) - 4.0
+                for item, _lvl in d_obj.iterate_items():
+                    txt = (getattr(item, "text", "") or "").strip()
+                    prov = getattr(item, "prov", None)
+                    if not txt or not prov:
+                        continue
+                    if was_ocr:
+                        txt = strip_cjk_ocr_spaces(txt)
+                    pno = int(prov[0].page_no)
+                    pg_w = d_obj.pages[pno].size.width if pno in d_obj.pages else 595.0
+                    div_x = page_div.get(pno, pg_w * 0.48)
+                    bbox_l = float(prov[0].bbox.l)
+                    bbox_r = float(getattr(prov[0].bbox, "r", bbox_l))
+                    # Reject right-column AND cross-column spanning blocks
+                    if bbox_l >= div_x or bbox_r > div_x + 12.0:
+                        continue
+                    if OLD_HDR in re.sub(r"\s+", "", txt):
+                        raise RuntimeError(
+                            f"Old-column header leaked past dynamic divider (x={div_x:.1f}) on p.{pno} of '{fname}'."
+                        )
+                    active_items.append((pmap.get(pno, 1), txt))
+
+        # Split active column by EVERY line-anchored clause header (multi-clause safe!)
+        clause_groups = {}  # (clause_id, page_no) -> [lines]
+        cur_cid = None
+        for pg_no, block_txt in active_items:
+            for ln in block_txt.splitlines():
+                ln_s = ln.strip()
+                if not ln_s:
                     continue
-                pg_no = prov[0].page_no
-                pg_w = doc.pages[pg_no].size.width if pg_no in doc.pages else 595.0
-                if prov[0].bbox.l < pg_w * 0.48:
-                    active_col_lines.append(txt)
-        active_text = "\n".join(active_col_lines)
-        m_cl = re.search(r"(9\.\d+)", active_text)
-        cid = m_cl.group(1) if m_cl else "9.0"
-        supersede_clauses.append(cid)
-        add_chunks(active_text, 1, "\u4fee\u8a02\u5f8c\u73fe\u884c\u6709\u6548\u898f\u5b9a(\u5df2\u6392\u9664\u539f\u898f\u5b9a\u6b04)", cid, effective_date, kind="nhia_amendment")
-        print(f"[NHIA-AMEND] Anchored clause_id={cid} effective={effective_date} (spatial/table col0 only)")
-
-    # 2. Domain Profile: NHIA Price Table (100% deterministic row-per-NHI-code!)
-    elif domain == "nhia" and is_price_table and doc.tables:
-        for t_idx, tbl in enumerate(doc.tables):
-            df = tbl.export_to_dataframe(doc=doc)
-            cols = [str(c).strip() for c in df.columns]
-            for _, row in df.iterrows():
-                vals = [f"{cols[i]}: {str(row.iloc[i]).strip()}" for i in range(len(cols)) if str(row.iloc[i]).strip()]
-                row_txt = " | ".join(vals)
-                m_code = re.search(r"([A-Z]{2}\d{8})", row_txt)
-                cid = m_code.group(1) if m_code else f"price-{t_idx}"
-                add_chunks(row_txt, 1, "\u5065\u4fdd\u85e5\u54c1\u652f\u4ed8\u50f9\u683c\u7570\u52d5\u660e\u7d30", cid, effective_date, kind="nhia_price_row")
-
-    # 3. General FSC / NHIA Chapter / Taiwan Law  TableFormer tables + hierarchical prose
-    else:
-        # 3a. Export every Docling TableFormer table cleanly with page & unit context
-        for t_idx, tbl in enumerate(doc.tables):
-            pg = tbl.prov[0].page_no if tbl.prov else 1
-            md_tbl = tbl.export_to_markdown(doc=doc)
-            sec = f"\u8868\u683c#{t_idx+1}(TableFormer)"
-            if domain == "fsc":
-                sec += " \u55ae\u4f4d:\u65b0\u53f0\u5e63\u4edf\u5143(\u82e5\u672a\u53e6\u8a3b)"
-            cid = f"{company}-T{t_idx+1}"
-            add_chunks(md_tbl, pg, sec, cid, effective_date, kind="table")
-
-        # 3b. Walk body text items preserving page numbers & hierarchical clause/section headers
-        cur_clause = "GENERAL"
-        cur_sec = "\u672c\u6587"
-        page_buf = {}
-        for item, _lvl in doc.iterate_items():
-            label = getattr(item, "label", "")
-            if str(label).lower().endswith("table"):
-                continue
-            txt = (getattr(item, "text", "") or "").strip()
-            if not txt:
-                continue
-            pg = item.prov[0].page_no if getattr(item, "prov", None) else 1
-            if domain == "nhia":
-                mc = re.match(r"^(9\.\d+(?:\.\d+)?)\.", txt)
+                mc = CLAUSE_RE.match(ln_s)
                 if mc:
-                    cur_clause = mc.group(1)
-                    cur_sec = txt[:48]
-            elif domain == "law":
-                ml = re.match(r"^(\u7b2c\s*\d+(?:-\d+)?\s*\u689d)", txt)
-                if ml:
-                    cur_clause = ml.group(1).replace(" ", "")
-                    cur_sec = cur_clause
-            elif "section_header" in str(label).lower() or "title" in str(label).lower():
-                cur_sec = txt[:48]
-            key = (pg, cur_clause, cur_sec)
-            page_buf.setdefault(key, []).append(txt)
+                    cur_cid = mc.group(1)
+                    if cur_cid not in supersede_clauses:
+                        supersede_clauses.append(cur_cid)
+                if cur_cid:
+                    clause_groups.setdefault((cur_cid, pg_no), []).append(ln_s)
+        if not supersede_clauses:
+            raise RuntimeError(
+                f"No valid line-start NHIA clause header matched in amendment '{fname}'."
+            )
+        for (cid, pg_no), glines in clause_groups.items():
+            joined = "\n".join(glines)
+            if OLD_HDR in re.sub(r"\s+", "", joined):
+                raise RuntimeError(f"Old-column text leaked into clause {cid} on p.{pg_no}.")
+            add_chunks(
+                joined,
+                pg_no,
+                "\u4fee\u8a02\u5f8c\u73fe\u884c\u6709\u6548\u898f\u5b9a(\u5df2\u6392\u9664\u539f\u898f\u5b9a\u6b04)",
+                cid,
+                effective_date,
+                kind="nhia_amendment",
+            )
+        print(f"[NHIA-AMEND] Clauses={supersede_clauses} effective={effective_date} chunks={len(chunks)}")
 
-        for (pg, cid, sec), lines in page_buf.items():
-            add_chunks("\n".join(lines), pg, sec, cid, effective_date, kind="ocr_text" if needs_ocr else "prose")
+    # 2. Domain Profile: NHIA Price Table (Bug #05-6: per-row effective date, reject undated rows!)
+    elif domain == "nhia" and is_price_table:
+        for d_obj, pmap, was_ocr in doc_runs:
+            for t_idx, tbl in enumerate(d_obj.tables):
+                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
+                df = tbl.export_to_dataframe(doc=d_obj)
+                cols = [str(c).strip() for c in df.columns]
+                for _, row in df.iterrows():
+                    vals = [f"{cols[i]}: {str(row.iloc[i]).strip()}" for i in range(len(cols)) if str(row.iloc[i]).strip()]
+                    row_txt = " | ".join(vals)
+                    if was_ocr:
+                        row_txt = strip_cjk_ocr_spaces(row_txt)
+                    m_code = re.search(r"([A-Z]{2}\d{8})", row_txt)
+                    if not m_code:
+                        continue
+                    cid = m_code.group(1)
+                    row_eff = parse_roc_date(row_txt) or effective_date
+                    if not row_eff:
+                        raise ValueError(f"NHIA price row {cid} in '{fname}' has no effective date.")
+                    add_chunks(
+                        row_txt,
+                        orig_pg,
+                        "\u5065\u4fdd\u85e5\u54c1\u652f\u4ed8\u50f9\u683c\u7570\u52d5\u660e\u7d30",
+                        cid,
+                        row_eff,
+                        kind="nhia_price_row",
+                    )
+
+    # 3. General FSC Annual Report / NHIA Baseline Chapter
+    else:
+        t_counter = 0
+        for d_obj, pmap, was_ocr in doc_runs:
+            for tbl in d_obj.tables:
+                t_counter += 1
+                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
+                md_tbl = tbl.export_to_markdown(doc=d_obj)
+                if was_ocr:
+                    md_tbl = strip_cjk_ocr_spaces(md_tbl)
+                sec = f"\u8868\u683c#{t_counter}(TableFormer)"
+                if domain == "fsc":
+                    sec += " \u55ae\u4f4d:\u65b0\u53f0\u5e63\u4edf\u5143(\u82e5\u672a\u53e6\u8a3b)"
+                cid = f"{company}-T{t_counter}"
+                add_chunks(md_tbl, orig_pg, sec, cid, effective_date, kind="table")
+
+            cur_clause = "GENERAL"
+            cur_sec = "\u672c\u6587"
+            page_buf = {}
+            for item, _lvl in d_obj.iterate_items():
+                label = getattr(item, "label", "")
+                if str(label).lower().endswith("table"):
+                    continue
+                txt = (getattr(item, "text", "") or "").strip()
+                if not txt:
+                    continue
+                if was_ocr:
+                    txt = strip_cjk_ocr_spaces(txt)
+                orig_pg = pmap.get(int(item.prov[0].page_no), 1) if getattr(item, "prov", None) else 1
+                if domain == "nhia":
+                    mc = CLAUSE_RE.match(txt)
+                    if mc:
+                        cur_clause = mc.group(1)
+                        cur_sec = txt[:48]
+                elif "section_header" in str(label).lower() or "title" in str(label).lower():
+                    cur_sec = txt[:48]
+                key = (orig_pg, cur_clause, cur_sec, was_ocr)
+                page_buf.setdefault(key, []).append(txt)
+
+            for (pg, cid, sec, item_was_ocr), lines in page_buf.items():
+                add_chunks(
+                    "\n".join(lines),
+                    pg,
+                    sec,
+                    cid,
+                    effective_date,
+                    kind="ocr_text" if item_was_ocr else "prose",
+                )
 
     with open(chunks_artifact.path, "w", encoding="utf-8") as f:
         json.dump(chunks, f, ensure_ascii=False)
@@ -271,17 +541,19 @@ def docling_parse_normalize(
         **meta,
         "docling_elapsed_sec": elapsed,
         "pages_per_sec": pages_per_sec,
-        "tables_extracted": len(doc.tables),
+        "tables_extracted": tables_total,
         "chunks_generated": len(chunks),
         "supersede_clauses": supersede_clauses,
+        "is_amendment": is_amendment,
         "effective_date": effective_date,
+        "effective_date_int": roc_date_to_int(effective_date),
         "docling_chars": len(full_md),
     }
     with open(stats_json.path, "w", encoding="utf-8") as f:
         json.dump(stats, f, ensure_ascii=False, indent=2)
     print(
         f"[DOCLING] {fname} | {elapsed}s ({pages_per_sec} p/s) | "
-        f"tables={len(doc.tables)} | chunks={len(chunks)} | docling_chars={len(full_md)}"
+        f"tables={tables_total} | chunks={len(chunks)} | eff={effective_date}"
     )
 
 
@@ -290,18 +562,21 @@ def embed_milvus_delta_upsert(
     chunks_artifact: Input[Dataset],
     stats_json: Input[Dataset],
     collection_name: str,
+    as_of_roc_int: int,
     upsert_summary: Output[Dataset],
 ):
-    import json, os, time
+    import datetime, json, os, time
     from pymilvus import DataType, Function, FunctionType, MilvusClient
     from sentence_transformers import SentenceTransformer
 
     chunks = json.load(open(chunks_artifact.path, encoding="utf-8"))
     stats = json.load(open(stats_json.path, encoding="utf-8"))
+    now = datetime.datetime.utcnow()
+    eff_today_roc = as_of_roc_int if as_of_roc_int > 0 else ((now.year - 1911) * 10000 + now.month * 100 + now.day)
     uri = os.environ.get("MILVUS_URI", "http://milvus.sr-a3-rag-zhtw.svc.cluster.local:19530")
     client = MilvusClient(uri=uri)
 
-    # Create Milvus 2.5 Native Hybrid Collection (Granite 768-dim Dense + Unicode ICU BM25 Sparse)
+    # Milvus 2.5 Native Hybrid Collection (Granite 768-dim Dense + Unicode ICU BM25 + INT64 effective_date_int)
     if not client.has_collection(collection_name):
         schema = client.create_schema(auto_id=True, enable_dynamic_field=False)
         schema.add_field("id", DataType.INT64, is_primary=True)
@@ -320,6 +595,7 @@ def embed_milvus_delta_upsert(
         schema.add_field("clause_id", DataType.VARCHAR, max_length=64)
         schema.add_field("fiscal_year", DataType.VARCHAR, max_length=16)
         schema.add_field("effective_date", DataType.VARCHAR, max_length=32)
+        schema.add_field("effective_date_int", DataType.INT64)
         schema.add_field("doc_hash", DataType.VARCHAR, max_length=32)
         schema.add_field("source_file", DataType.VARCHAR, max_length=128)
         schema.add_field("page_num", DataType.INT64)
@@ -337,42 +613,44 @@ def embed_milvus_delta_upsert(
         idx.add_index(field_name="dense_vec", index_type="HNSW", metric_type="COSINE", params={"M": 16, "efConstruction": 128})
         idx.add_index(field_name="sparse_bm25", index_type="SPARSE_INVERTED_INDEX", metric_type="BM25")
         client.create_collection(collection_name=collection_name, schema=schema, index_params=idx)
-        print(f"[MILVUS] Created collection '{collection_name}' with native ICU BM25 + HNSW Cosine")
+        print(f"[MILVUS] Created collection '{collection_name}' with ICU BM25 + HNSW + effective_date_int")
 
-    # 1. Soft-supersede prior active rows for amended clauses (or re-ingested identical source_file)
-    superseded = 0
-    for cid in stats.get("supersede_clauses", []):
-        filt = f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" and status == "active"'
-        old_rows = client.query(
-            collection_name=collection_name,
-            filter=filt,
-            output_fields=[
-                "id", "text", "dense_vec", "domain", "company_code", "clause_id",
-                "fiscal_year", "effective_date", "doc_hash", "source_file", "page_num", "chunk_kind", "status"
-            ],
-        )
-        if old_rows:
-            old_ids = [r["id"] for r in old_rows]
-            client.delete(collection_name=collection_name, ids=old_ids)
-            updated = []
-            for r in old_rows:
-                r.pop("id", None)
-                r["status"] = "superseded"
-                updated.append(r)
-            client.insert(collection_name=collection_name, data=updated)
-            superseded += len(updated)
-            print(f"[DELTA] Soft-superseded {len(updated)} active chunks for clause_id={cid}")
+    client.load_collection(collection_name)
 
-    # Idempotency guard: avoid duplicate inserts if exact same doc_hash is re-run
-    existing = client.query(
-        collection_name=collection_name,
-        filter=f'doc_hash == "{stats["doc_hash"]}" and status == "active"',
-        output_fields=["id"],
-    )
-    if existing:
-        client.delete(collection_name=collection_name, ids=[r["id"] for r in existing])
-        print(f"[IDEMPOTENT] Replaced {len(existing)} prior chunks for doc_hash={stats['doc_hash']}")
+    # Step 1 (Bug #04-3 Revival Guard): never let an older document reactivate a superseded clause!
+    newer_clause_dates = {}
+    if stats["domain_profile"] == "nhia":
+        cids_in_doc = sorted({c["clause_id"] for c in chunks if c["clause_id"] != "GENERAL"})
+        for cid in cids_in_doc:
+            filt = f'domain == "nhia" and clause_id == "{cid}" and status == "active"'
+            cur_rows = client.query(
+                collection_name=collection_name,
+                filter=filt,
+                output_fields=["effective_date_int", "doc_hash"],
+                limit=100,
+            )
+            max_other = max(
+                (int(r.get("effective_date_int", 0)) for r in cur_rows if r.get("doc_hash") != stats["doc_hash"]),
+                default=0,
+            )
+            if max_other > 0:
+                newer_clause_dates[cid] = max_other
 
+    revival_blocked = 0
+    scheduled_chunks = 0
+    for c in chunks:
+        cid = c["clause_id"]
+        c_eff = int(c.get("effective_date_int", 0))
+        if cid in newer_clause_dates and c_eff < newer_clause_dates[cid]:
+            c["status"] = "superseded"
+            revival_blocked += 1
+        elif stats["domain_profile"] == "nhia" and c_eff > eff_today_roc:
+            # Future-dated rule (e.g., 116/01/01 ingested in Dec 115): stage as 'scheduled'
+            # so currently-in-force rules are NEVER retired early!
+            c["status"] = "scheduled"
+            scheduled_chunks += 1
+
+    # Step 2 (Bug #04-4 Crash-Safety): Embed and INSERT new rows FIRST before retiring any old rows!
     t0 = time.time()
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["OMP_NUM_THREADS"] = "4"
@@ -381,6 +659,17 @@ def embed_milvus_delta_upsert(
     texts = [c["text"] for c in chunks]
     vecs = model.encode(texts, batch_size=32, normalize_embeddings=True).tolist() if texts else []
     embed_sec = round(time.time() - t0, 2)
+
+    # Idempotency guard: clear prior rows of this exact doc_hash ONLY after embeddings succeeded
+    existing_same = client.query(
+        collection_name=collection_name,
+        filter=f'doc_hash == "{stats["doc_hash"]}"',
+        output_fields=["id"],
+        limit=16000,
+    )
+    if existing_same:
+        client.delete(collection_name=collection_name, ids=[r["id"] for r in existing_same])
+        print(f"[IDEMPOTENT] Replaced {len(existing_same)} prior chunks for doc_hash={stats['doc_hash']}")
 
     rows = []
     for c, v in zip(chunks, vecs):
@@ -392,16 +681,65 @@ def embed_milvus_delta_upsert(
     if rows:
         client.flush(collection_name=collection_name)
 
+    # Step 3 (Bug #04-4 + #04-5 + #05-1): Retire strictly older active versions AFTER insert succeeds,
+    # ONLY when the new amendment is already in force (new_eff_int <= eff_today_roc)!
+    superseded = 0
+    new_eff_int = int(stats.get("effective_date_int", 0))
+    if new_eff_int <= eff_today_roc:
+        for cid in stats.get("supersede_clauses", []):
+            filt = (
+                f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
+                f'and status == "active" and doc_hash != "{stats["doc_hash"]}"'
+            )
+            old_rows = client.query(
+                collection_name=collection_name,
+                filter=filt,
+                output_fields=[
+                    "id", "text", "dense_vec", "domain", "company_code", "clause_id",
+                    "fiscal_year", "effective_date", "effective_date_int",
+                    "doc_hash", "source_file", "page_num", "chunk_kind", "status",
+                ],
+                limit=1000,
+            )
+            to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) < new_eff_int]
+            if stats.get("is_amendment") and not to_retire:
+                raise RuntimeError(
+                    f"Amendment '{stats['source_file']}' targeted clause_id='{cid}' (eff={new_eff_int}) "
+                    "but retired 0 prior active rows. Failing closed to prevent sub-clause regex mismatch."
+                )
+            if to_retire:
+                client.delete(collection_name=collection_name, ids=[r["id"] for r in to_retire])
+                updated = []
+                for r in to_retire:
+                    r.pop("id", None)
+                    r["status"] = "superseded"
+                    updated.append(r)
+                client.insert(collection_name=collection_name, data=updated)
+                client.flush(collection_name=collection_name)
+                superseded += len(updated)
+                print(f"[DELTA] Soft-superseded {len(updated)} older chunks for clause_id={cid}")
+    else:
+        print(
+            f"[STAGED] Future amendment eff={new_eff_int} > as_of={eff_today_roc}: "
+            f"staged {scheduled_chunks} chunks as 'scheduled'; active prior rules untouched."
+        )
+
     summary = {
         **stats,
         "collection_name": collection_name,
+        "as_of_roc_int": eff_today_roc,
         "inserted_chunks": len(rows),
+        "scheduled_chunks": scheduled_chunks,
         "superseded_chunks": superseded,
+        "revival_blocked_chunks": revival_blocked,
         "embed_elapsed_sec": embed_sec,
     }
     with open(upsert_summary.path, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
-    print(f"[UPSERT] Inserted={len(rows)} | Superseded={superseded} | Embed={embed_sec}s")
+    print(
+        f"[UPSERT] Inserted={len(rows)} | Superseded={superseded} | "
+        f"RevivalBlocked={revival_blocked} | Embed={embed_sec}s"
+    )
 
 
 @dsl.component(base_image=WORKER_IMG)
@@ -426,6 +764,7 @@ def verify_milvus_log_mlflow(
     metrics.log_metric("docling_elapsed_sec", float(s["docling_elapsed_sec"]))
     metrics.log_metric("inserted_chunks", float(s["inserted_chunks"]))
     metrics.log_metric("superseded_chunks", float(s["superseded_chunks"]))
+    metrics.log_metric("revival_blocked_chunks", float(s.get("revival_blocked_chunks", 0)))
     metrics.log_metric("milvus_total_active", float(active))
     metrics.log_metric("milvus_total_superseded", float(sup))
     print(
@@ -433,7 +772,6 @@ def verify_milvus_log_mlflow(
         f"total_active={active} | total_superseded={sup}"
     )
 
-    # Also log directly to RHOAI 3.5.6 embedded MLflow 3.14
     try:
         tok = open("/var/run/secrets/kubernetes.io/serviceaccount/token").read().strip()
         os.environ["MLFLOW_TRACKING_TOKEN"] = tok
@@ -460,6 +798,7 @@ def verify_milvus_log_mlflow(
                 "tables_extracted": s["tables_extracted"],
                 "inserted_chunks": s["inserted_chunks"],
                 "superseded_chunks": s["superseded_chunks"],
+                "revival_blocked_chunks": s.get("revival_blocked_chunks", 0),
                 "milvus_total_active": active,
                 "milvus_total_superseded": sup,
             })
@@ -470,13 +809,14 @@ def verify_milvus_log_mlflow(
 
 @dsl.pipeline(
     name="sovereign-zhtw-rag-ingest",
-    description="Parameterized Sovereign zh-TW RAG Ingestion (FSC + NHIA + Law -> Docling -> Milvus 2.5 ICU Hybrid -> MLflow 3.14)",
+    description="Parameterized Sovereign zh-TW RAG Ingestion (FSC + NHIA -> UBI 9 Docling -> Milvus 2.5 ICU -> MLflow 3.14)",
 )
 def sovereign_rag_pipeline(
     s3_bucket: str = "s3-a3-rag-docs",
     s3_key: str = "fsc/tsmc-2330-2025-annual.pdf",
     domain_profile: str = "fsc",
     collection_name: str = "taiwan_sovereign_rag",
+    as_of_roc_int: int = 0,
 ):
     t1 = download_and_triage(
         s3_bucket=s3_bucket,
@@ -495,6 +835,7 @@ def sovereign_rag_pipeline(
         chunks_artifact=t2.outputs["chunks_artifact"],
         stats_json=t2.outputs["stats_json"],
         collection_name=collection_name,
+        as_of_roc_int=as_of_roc_int,
     )
     t3.set_cpu_request("50m").set_cpu_limit("4").set_memory_request("1Gi").set_memory_limit("4Gi")
 
@@ -505,14 +846,13 @@ def sovereign_rag_pipeline(
 
 
 def upload_to_dspa(yaml_path: str):
-    import requests
+    import time, requests
 
     dspa = os.environ["KFP_ENDPOINT"].rstrip("/")
     tok = open("/var/run/secrets/kubernetes.io/serviceaccount/token").read().strip()
     ca = "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
     hdr = {"Authorization": f"Bearer {tok}"}
 
-    # Check if pipeline already exists
     r = requests.get(f"{dspa}/apis/v2beta1/pipelines?page_size=50", headers=hdr, verify=ca, timeout=30)
     r.raise_for_status()
     pipes = r.json().get("pipelines", [])
@@ -522,12 +862,13 @@ def upload_to_dspa(yaml_path: str):
         with open(yaml_path, "rb") as f:
             ur = requests.post(
                 f"{dspa}/apis/v2beta1/pipelines/upload_version",
-                params={"pipelineid": pid, "name": f"v2-ascii-{int(__import__('time').time())}"},
+                params={"pipelineid": pid, "name": f"v3-hardened-{int(time.time())}"},
                 files={"uploadfile": ("sovereign-zhtw-rag-ingest.yaml", f, "application/x-yaml")},
                 headers=hdr,
                 verify=ca,
                 timeout=30,
             )
+        ur.raise_for_status()
         print(f"[DSPA] Uploaded new version for pipeline_id={pid}: HTTP {ur.status_code}")
     else:
         with open(yaml_path, "rb") as f:
