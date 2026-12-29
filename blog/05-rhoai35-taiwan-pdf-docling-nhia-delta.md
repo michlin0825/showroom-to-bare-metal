@@ -1,7 +1,7 @@
 ---
 title: "Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG"
 published: true
-description: "Auditing Taiwan NHIA oncology PDFs on OpenShift AI 3.5.6: 87/100 fast TableFormer cells (with original PDF P044 proof), reading-order clause-table binding, 31/31 rule-retirement tests, and a controlled 2x2 OCR matrix."
+description: "Auditing Taiwan NHIA oncology PDFs on OpenShift AI 3.5.6: 87/100 fast TableFormer cells (with original PDF P044 proof), reading-order clause-table binding, 35/35 rule-retirement tests, and a controlled 2x2 OCR matrix."
 tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=6
@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 One cell in our index said a cancer drug was not reimbursed. The same cell also gave the score needed to qualify: IC >= 5%. The Markdown was valid, no error was raised, and it went straight into the search index.
 
-Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), reading-order table binding and multi-shape rule retirement closed stale-rule leaks across **31/31 automated lifecycle tests**, and stripping inter-CJK spaces lifted Docling OCR phrase search from **0/6 to 5/6**.
+Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), reading-order table binding and multi-shape rule retirement closed stale-rule leaks across **35/35 automated lifecycle tests**, and stripping inter-CJK spaces lifted Docling OCR phrase search from **0/6 to 5/6**.
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -36,7 +36,7 @@ Before diving into each failure mode, the table below separates what we built an
 | :--- | :--- | :--- |
 | **10-col biomarker tables** | Fast TableFormer shifted P013, bled IC >= 5% into P044, dropped P051 cells, and split P072 | Built: header-preserving split (87/100 clean live). Not built yet: selective Accurate mode & contradiction check |
 | **Nested clause chunking** | Fixed chunks mixed 9.1.1, 9.1.2, and 9.1.3; loose regex matched lab values like 9.5 ng/mL | Built: trailing-dot regex (9.1.1., 9.67.) with clinical/time unit guards (harness CLAUSE-01) |
-| **2-col amendment & updates** | Fixed 48% cut risked drift; tables bound to page end or GENERAL; full-chapter, price, & same-date updates left old rows active | Built: dynamic 原給付規定 cut, reading-order table binding, & multi-shape retirement (31/31 harness tests) |
+| **2-col amendment & updates** | Fixed 48% cut risked drift; tables bound to page end or GENERAL; prose edits wiped tables; full-chapter, price, & same-date updates left old rows active | Built: dynamic 原給付規定 cut, reading-order table binding (excluding `PictureItem`), prose-only table preservation, & multi-shape retirement (35/35 harness + live cluster) |
 | **Temporal staging & clock** | Early upload retired live rules; UTC clock lagged Taipei by 8h; old baseline revived repealed 9.67 | Built: Taipei UTC+8 clock, simulated 1160101 cutover & Revival Guard (live cluster). Not built yet: query-time date filter |
 | **Scanned clinical OCR** | Raw Docling OCR matched 0/6 clinical phrases because of inter-CJK spacing | Built: per-page <40-char triage + blank-OCR fail-closed + CJK space strip (0/6 to 5/6 phrases live) |
 
@@ -68,7 +68,7 @@ Yet fast TableFormer bled `IC≧5%` vertically into P044 and wrote this exact ro
 
 That single cell tells a downstream LLM that atezolizumab is not reimbursed for P044 while simultaneously supplying the qualification score (`IC >= 5%`) from an adjacent indication. Figure 1 puts the original 300-DPI PDF crop of page 52 directly beside the corrupted Milvus output so the parser defect is unmistakable.
 
-![Real 300-DPI crop of NHIA Chapter 9 page 52 showing row P044 Column 5 atezolizumab reading solely Not Reimbursed in the source PDF while fast TableFormer bled IC >= 5 percent from neighboring rows P042 and P041 into the live Milvus Markdown chunk](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-p044-tableformer-proof.png?v=1)
+![Real 300-DPI crop of NHIA Chapter 9 page 52 showing row P044 Column 5 atezolizumab reading solely Not Reimbursed in the source PDF while fast TableFormer bled IC >= 5 percent from neighboring rows P042 and P041 into the live Milvus Markdown chunk](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-p044-tableformer-proof.png?v=2)
 
 _Figure 1: Source PDF ground truth vs. live Milvus output on page 52 — the PDF states atezolizumab is not reimbursed for P044, while fast TableFormer merged `IC >= 5%` from adjacent rows._
 
@@ -118,7 +118,7 @@ The amendment PDF (`nhia-amend-967-v2-1160101.pdf`) uses a two-column comparison
 
 Probing `nhia-amend-967-v2-1160101.pdf` inside Docling (`p05_live_verification` in `lab_a3_results.json`) showed TableFormer returned `tables=0`, so the document took our **`header_bbox` dynamic divider route**. Stage 2 locates the 原給付規定 header's `bbox.l` on each page (`div_x = bbox.l - 4.0`, falling back to `0.48 * pg_w` only if absent) and fails closed if any old-column header leaks into kept text.
 
-Inspecting real bounding boxes on `nhia-amend-967-v2-1160101.pdf` revealed an important layout nuance: because 原給付規定 is *centered* inside the right column (`div_x = 380.6`), actual repealed right-column lines start around `x = 304–309` and run past `x = 536`. Raising an exception on every block crossing `div_x + 12.0` would reject valid NHIA amendments outright. Instead, Stage 2 drops `bbox_l >= div_x` cleanly, logs `[SKIP-SPAN]` with coordinates on blocks crossing `div_x + 12.0` so nothing is hidden silently, and enforces the same fail-closed `OLD_HDR` leak check on the `table` route (harness test AMEND-TBL-LEAK). Multi-page amendments keep true PDF page numbers (p.1 and p.2), while price bulletins extract ROC effective dates per drug row and reject undated NHIA filings with `ValueError`.
+Inspecting real bounding boxes on `nhia-amend-967-v2-1160101.pdf` revealed an important layout nuance: because 原給付規定 is *centered* inside the right column (`div_x = 380.6`), actual repealed right-column lines start around `x = 304–309` and run past `x = 536`. Raising an exception on every block crossing `div_x + 12.0` would reject valid NHIA amendments outright. Instead, Stage 2 drops `bbox_l >= div_x` cleanly, logs `[SKIP-SPAN]` with coordinates on blocks crossing `div_x + 12.0` for review (the run still completes green), and enforces the same fail-closed `OLD_HDR` leak check on the `table` route (harness test AMEND-TBL-LEAK). Multi-page amendments keep true PDF page numbers (p.1 and p.2), while price bulletins extract ROC effective dates per drug row and reject undated NHIA filings with `ValueError`.
 
 Figure 3 shows the real 250-DPI two-column amendment and companion price schedule processed by those controls.
 
@@ -132,14 +132,34 @@ _Figure 3: Real 250-DPI crops of the NHIA 9.67 amendment and price bulletin — 
 
 Extracting the right text from an amendment is only half the battle; stale rules and tables still poison answers unless every update shape retires its predecessor cleanly.
 
-### Closing Four Stale-Rule Gaps (Tested in the Stand-In Harness)
+### Closing Four Stale-Rule Gaps (Live Table Index + Harness Proofs)
 
 Auditing our initial ingestion code and probing live Milvus chunks on pages 50–54 exposed four real-world retirement gaps:
 
-1. **Multi-page & shared-page table ownership:** Checking our live Milvus index confirmed pages 51–53 (the PD-L1 matrix under Clause 9.69) held zero prose items, so the old per-page lookup tagged them `NHIA-T1..T3` (or `GENERAL`) instead of `9.69`, and a table belonging to `9.1.1` on a page ending with `9.67` would bind to `9.67`. In `10-compile-kfp-pipeline.py`, Stage 2 now walks `iterate_items()` in **reading order**, binding each table to the immediately preceding clause and carrying `cur_clause` across continuation pages (verified in the stand-in harness via TABLE-ORDER-01, TABLE-CARRY-01, and SUPERSEDE-TABLE).
-2. **Full-chapter replacement:** Uploading a newer full Chapter 9 baseline (`116/06/01` in harness test SUPERSEDE-FULL) now records every parsed `clause_id` in `supersede_clauses` so older `116/01/01` clauses retire cleanly.
-3. **Updated drug price lists:** Price sheets record each NHI drug code (`BC27269100`) and evaluate per-drug `effective_date_int` so a newer `116/01/01` price retires the prior `115/11/23` row (harness test SUPERSEDE-PRICE).
-4. **Same-date corrected notices:** Uploading a revised `116/01/01` notice (`amend-967-v2`, new `doc_hash`) now retires the prior same-date `116/01/01` notice via `<= new_eff_int` (harness test SAME-DATE-01), bringing the committed suite (`15-test-ingestion-lifecycle.py`) to **31/31 passing tests**.
+1. **Multi-page & shared-page table ownership (verified live + harness):** Checking our earlier Milvus index confirmed pages 51–53 (the PD-L1 matrix under Clause 9.69) held zero prose items. The old per-page lookup therefore tagged them `NHIA-T1..T3` (or `GENERAL`) instead of `9.69`, and a table belonging to `9.1.1` on a page ending with `9.67` would bind to `9.67`. In `10-compile-kfp-pipeline.py`, Stage 2 now walks `iterate_items()` in **reading order** — matching strictly `TableItem` / `table` labels so Docling `PictureItem` blocks are never indexed as fake tables (test PICTURE-01). Each table binds to the immediately preceding clause and carries `cur_clause` across continuation pages (tests TABLE-ORDER-01, TABLE-CARRY-01). Re-ingesting the full 109-page `nhia-sec9-1151123.pdf` live on our OpenShift cluster (`SUCCEEDED` in 405.6 s; `milvus_p50_54_live_after_reingest` in `lab_a3_results.json`) confirmed all **16 active PD-L1 table chunks across pages 51–54** now carry `clause_id = 9.69` with **0** picture-as-table hits.
+2. **Prose-only amendments vs. replacement tables (stand-in harness):** Amending a clause's wording without reprinting its table (such as a prose tweak to Clause 9.69) must not drop its active PD-L1 table. During two-column amendments, Stage 3 retires only matching `chunk_kind`s — keeping untouched active tables live while logging `[TABLE-REVIEW-FLAG]` for clinical review (test SUPERSEDE-PROSE-ONLY), and retiring the old table only when the amendment supplies a replacement table (test SUPERSEDE-TABLE-REPLACED) or a new full chapter arrives.
+3. **Full-chapter & price-list replacement (stand-in harness):** Uploading a newer full Chapter 9 baseline (`116/06/01`, test SUPERSEDE-FULL) records every parsed `clause_id` in `supersede_clauses` so older clauses retire cleanly, and updated price sheets evaluate per-drug `effective_date_int` so a newer `116/01/01` price retires the prior `115/11/23` row for `BC27269100` (test SUPERSEDE-PRICE).
+4. **Same-date corrections & upload-order guard (stand-in harness):** Uploading a revised `116/01/01` notice (`amend-967-v2`, new `doc_hash`) retires the prior same-date notice (test SAME-DATE-01). Meanwhile, `ingested_at_ts` (S3 `LastModified`) and an already-superseded `doc_hash` check stop older `v1` redeliveries from overwriting `v2` (tests SAME-DATE-ORDER-01 and FSC-ORDER-01), bringing `15-test-ingestion-lifecycle.py` to **35/35 passing tests**.
+
+Here is the core reading-order binder in `10-compile-kfp-pipeline.py` that keeps multi-page NHIA tables under their owning clause while excluding embedded images:
+
+```python
+# Condensed from manifests/lab-a3/10-compile-kfp-pipeline.py (Stage 2)
+for item, _lvl in d_obj.iterate_items():
+    label = getattr(item, "label", "")
+    # Match strictly TableItem (never PictureItem, which also has export_to_markdown)
+    if str(label).lower().endswith("table") or item.__class__.__name__ == "TableItem":
+        emit_table(item, cur_clause)   # Carries cur_clause across continuation pages
+        continue
+    txt = (getattr(item, "text", "") or "").strip()
+    mc = CLAUSE_RE.match(txt) if domain == "nhia" else None
+    if mc:
+        cur_clause = mc.group(1)       # e.g., "9.69" stays active across p.51-53
+```
+
+One vector-database gotcha makes that binding work end-to-end: **scalar metadata columns (`clause_id`, `status`) are invisible to BM25 keyword search and dense embeddings** unless a query passes an explicit `filter=`. Our `add_chunks()` helper therefore dual-writes `9.69` into both the scalar column and a structured header inside `text` (`[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)]`). Plain queries like *"9.69 PD-L1 給付條件"* hit pages 51–53 automatically, while `status == "active"` stays locked in `filter=` so repealed rules never leak.
+
+That dual-write design illustrates why clean PDF parsing is only half the ingestion job. Teams must study real filings alongside domain experts before indexing so hard filters (`status`, `clause_id`, tenant ACLs) and search prefixes exist from day one — and keep evolving those tags as new questions expose missing context.
 
 One boundary still stays outside automatic diffing: **clauses completely omitted or deleted from a newer full chapter** remain active until retired by an explicit full-chapter replacement flag or tombstone notice.
 
@@ -197,7 +217,7 @@ Keep one benchmark boundary in mind: rasterizing a clean digital PDF represents 
 
 Figure 5 compares all four controlled runs alongside both takeaways.
 
-![Controlled 2x2 Traditional Chinese OCR benchmark comparing 200 DPI vs 300 DPI across Direct Tesseract and Docling Pipeline on real NHIA Chapter 9 page 1 showing CJK space stripping lifting Docling from 0 to 5 of 6 clinical phrases and no clear DPI gain on single-page digits](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=5)
+![Controlled 2x2 Traditional Chinese OCR benchmark comparing 200 DPI vs 300 DPI across Direct Tesseract and Docling Pipeline on real NHIA Chapter 9 page 1 showing CJK space stripping lifting Docling from 0 to 5 of 6 clinical phrases and no clear DPI gain on single-page digits](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=6)
 
 _Figure 5: Controlled 2×2 OCR matrix on NHIA Chapter 9 page 1 (989 chars, 118 digits — mostly dates) showing the 0/6 to 5/6 CJK space-strip lift and mixed single-page DPI results._
 
@@ -236,7 +256,7 @@ Moving these healthcare parsing patterns from a single-node proving ground into 
 > - Human-in-the-Loop or Vision Fallback for Scanned Numbers: Chunks tagged `chunk_kind == "ocr_text"` surface direct PDF page links in the UI and route numeric dosing or pricing questions through pharmacist review or a sovereign vision-language model.
 > - Multi-Chapter Clause Generalization & Deletion Manifests: Expanding beyond Chapter 9 generalizes `CLAUSE_RE` across all NHIA chapters (`^\d+\.\d+(?:\.\d+)*\.`) and pairs full-chapter uploads with explicit deletion/tombstone manifests.
 
-With healthcare table limits, reading-order clause binding, rule retirement, and OCR limits verified, **[Part 06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** shifts cleanly to Financial Services (Cathay Financial Holding 2882). There we run a 7-stage Milvus retrieval comparison, a pre-committed 60-question stratified 3B vs. 120B matrix, and live 8 GB GPU prefix-caching benchmarks.
+With healthcare table limits, reading-order clause binding, rule retirement, and OCR limits verified, **[Part 06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** shifts cleanly to Financial Services (Cathay Financial Holding 2882). There we run a 7-stage Milvus retrieval comparison, a 60-question stratified 3B vs. 120B matrix, and live 8 GB GPU prefix-caching benchmarks.
 
 Have you ever hand-audited your RAG parser's output on a dense 10-column regulatory or clinical table — and what silent cell merge or column shift surprised you most? Share your war stories in the comments.
 
@@ -244,4 +264,4 @@ Have you ever hand-audited your RAG parser's output on a dense 10-column regulat
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/)
-- **Reproducible Code & Manifests:** All declarative manifests, KFP v2 Docling/Tesseract pipelines, and 31 lifecycle tests live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.
+- **Reproducible Code & Manifests:** All declarative manifests, KFP v2 Docling/Tesseract pipelines, and 35 lifecycle tests live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.

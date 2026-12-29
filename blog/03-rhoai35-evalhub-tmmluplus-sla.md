@@ -219,7 +219,7 @@ Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts,
 
 With Gold's quota lifted, we ran four 4-minute sustained runs (C = 12, 16, 20, 24; 90 s cool-down; 3,339/3,339 HTTP 200) while sampling `oc adm top pods -A` every 20 s (`lab_a2_steady_c12..24.json`, `lab_a2_steady_cpu.log`). Separating Minute 1 (Burst) from Minutes 2–4 (Steady State) flipped the verdict:
 
-![FP16 sustained 4-minute concurrency chart comparing red dashed start-up burst p95 600 to 1112 ms above 500 ms SLA against green solid steady-state p95 259 to 397 ms below 500 ms through 24 users with throughput and Peak KV below each tick](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=8)
+![FP16 sustained 4-minute concurrency chart comparing red dashed start-up burst p95 600 to 1112 ms above 500 ms SLA against green solid steady-state p95 259 to 397 ms below 500 ms through 24 users with throughput and Peak KV below each tick](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=9)
 
 *Figure 5: FP16 4-minute sustained concurrency comparing start-up burst p95 (Minute 1) against steady-state p95 (Minutes 2–4) and steady throughput.*
 
@@ -250,7 +250,7 @@ Two multi-minute runs tested sustained stress: five minutes at C = 16 on our unm
 
 Limitador bills prompt + completion combined (~203–204 tok/req). At C = 16, traffic drained Gold's 20,000 tok/min cap in half a minute — admitting 106 HTTP 200s (21,575 tokens) before rejecting 1,324 calls in Minute 1. Over five minutes, **6,390 of 6,951 calls (91.9%) hit HTTP 429** (561 OK, 0 5xx). Because C = 12 burned ~30,000 tok/min (1.5× Gold) and C = 24 burned ~52,400 tok/min (2.6×), shared keys need quotas sized above target throughput or per-user tokens (Figure 6):
 
-![Five-minute unmodified Gold 20,000 tok/min quota wall chart at 16 users showing HTTP 429 starting at 30.15 seconds and shedding 6,390 of 6,951 requests across Minutes 1 through 5](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09a-quota-collision-chart.png?v=1)
+![Five-minute unmodified Gold 20,000 tok/min quota wall chart at 16 users showing HTTP 429 starting at 30.15 seconds and shedding 6,390 of 6,951 requests across Minutes 1 through 5](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09a-quota-collision-chart.png?v=2)
 
 *Figure 6: Five-minute unmodified Gold 20,000 tok/min quota wall at C = 16, hitting HTTP 429 at 30.15 s and shedding 91.9% of calls.*
 
@@ -264,7 +264,7 @@ After a 90-second cool-down, we ran 15 minutes at C = 12 sampling `nvidia-smi` e
 
 Figure 7 plots the SM clock drop above per-minute decode across all fifteen minutes:
 
-![Stacked 15-minute thermal soak chart at 12 users showing GPU SM clock dropping 23 to 25 percent from 1,507 MHz to 1,135 MHz after hitting 90C while decode throughput stays flat between 270.6 and 281.7 tok/s](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09b-thermal-soak-chart.png?v=2)
+![Stacked 15-minute thermal soak chart at 12 users showing GPU SM clock dropping 23 to 25 percent from 1,507 MHz to 1,135 MHz after hitting 90C while decode throughput stays flat between 270.6 and 281.7 tok/s](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09b-thermal-soak-chart.png?v=3)
 
 *Figure 7: Fifteen-minute C = 12 soak (quota lifted) showing SM clocks down 23–25% at 90°C while decode holds 270.6–281.7 tok/s.*
 

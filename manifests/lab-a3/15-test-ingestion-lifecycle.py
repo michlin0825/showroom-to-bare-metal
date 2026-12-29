@@ -308,6 +308,7 @@ def run_pipeline_and_scorer_tests():
         def __init__(self, md="", page_no=1, df=None):
             self._md = md
             self._df = df
+            self.label = "table"
             self.prov = [Prov(page_no=page_no, bbox=BBox(l=40, r=500))]
 
         def export_to_markdown(self, doc=None):
@@ -315,6 +316,15 @@ def run_pipeline_and_scorer_tests():
 
         def export_to_dataframe(self, doc=None):
             return self._df
+
+    class FakePicture:
+        """Docling PictureItem also exposes export_to_markdown() returning 'Image not available'."""
+        def __init__(self, page_no=1):
+            self.label = "picture"
+            self.prov = [Prov(page_no=page_no, bbox=BBox(l=40, r=300))]
+
+        def export_to_markdown(self, doc=None):
+            return "<!-- image -->\nImage not available"
 
     class FakeDoc:
         def __init__(self, items, tables=None, md="", page_w=595.0):
@@ -378,6 +388,9 @@ def run_pipeline_and_scorer_tests():
 
         def has_collection(self, name):
             return name in self.STORE
+
+        def describe_collection(self, name):
+            return {"fields": [{"name": "ingested_at_ts"}]}
 
         def create_schema(self, **kw):
             return types.SimpleNamespace(add_field=lambda *a, **k: None, add_function=lambda *a, **k: None)
@@ -743,12 +756,27 @@ def run_pipeline_and_scorer_tests():
         tbl_seeded = [r for r in FakeMilvus.STORE["col"] if r["chunk_kind"] == "table"]
         assert len(tbl_seeded) == 1 and tbl_seeded[0]["clause_id"] == "9.67", tbl_seeded
 
-        # (iii) Amend 9.67 -> BOTH old prose AND old table under 9.67 must flip to superseded!
+        # (iii) Prose-only amendment to 9.67 -> retires old prose, KEEPS untouched table active (flagged for review)!
         embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
-        old_967_active = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["status"] == "active"]
-        old_967_sup = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["status"] == "superseded"]
-        assert len(old_967_active) == 0 and len(old_967_sup) == 2, (old_967_active, old_967_sup)
-        record("SUPERSEDE-TABLE", "Amending clause 9.67 retired BOTH old prose and old clause-bound table chunk")
+        old_967_prose_act = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["chunk_kind"] == "prose" and r["status"] == "active"]
+        old_967_prose_sup = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["chunk_kind"] == "prose" and r["status"] == "superseded"]
+        old_967_tbl_act = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["chunk_kind"] == "table" and r["status"] == "active"]
+        assert len(old_967_prose_act) == 0 and len(old_967_prose_sup) == 1, (old_967_prose_act, old_967_prose_sup)
+        assert len(old_967_tbl_act) == 1, old_967_tbl_act
+        record("SUPERSEDE-PROSE-ONLY", "Prose-only amendment retired old 9.67 prose while preserving untouched active table for review")
+
+        # (iii-b) Amendment WITH a replacement table -> retires old table cleanly too!
+        ch_amt, st_amt = os.path.join(td, "amt.ch.json"), os.path.join(td, "amt.st.json")
+        amt_chunks = list(am_chunks) + [{"text": "| 藥品 | 條件 |\n| --- | --- |\n| Ponatinib | 新版表格 |", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.67", "fiscal_year": "116", "effective_date": "116/01/01", "effective_date_int": 1160101, "doc_hash": "am_tbl_hash", "source_file": "nhia-amend-967-tbl-1160101.pdf", "page_num": 2, "chunk_kind": "table", "status": "active"}]
+        amt_chunks = [dict(c, doc_hash="am_tbl_hash") for c in amt_chunks]
+        amt_stats = dict(am_stats, doc_hash="am_tbl_hash", source_file="nhia-amend-967-tbl-1160101.pdf", source_ts=int(time.time()) + 10)
+        pathlib.Path(ch_amt).write_text(json.dumps(amt_chunks, ensure_ascii=False), "utf-8")
+        pathlib.Path(st_amt).write_text(json.dumps(amt_stats, ensure_ascii=False), "utf-8")
+        embed_milvus_delta_upsert(Art(ch_amt), Art(st_amt), "col", 1160101, Art(up_out))
+        old_967_tbl_act2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["chunk_kind"] == "table" and r["status"] == "active"]
+        new_967_tbl_act2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["doc_hash"] == "am_tbl_hash" and r["chunk_kind"] == "table" and r["status"] == "active"]
+        assert len(old_967_tbl_act2) == 0 and len(new_967_tbl_act2) == 1, (old_967_tbl_act2, new_967_tbl_act2)
+        record("SUPERSEDE-TABLE-REPLACED", "Amendment supplying a replacement table retired old 9.67 table and activated new table")
 
         # (i) Upload a newer full Chapter 9 (116/06/01) -> retires prior 116/01/01 clause 9.67!
         new9_pdf = os.path.join(td, "new9.pdf")
@@ -782,12 +810,15 @@ def run_pipeline_and_scorer_tests():
         assert len(sup_bc) == 1 and sup_bc[0]["effective_date"] == "115/11/23", sup_bc
         record("SUPERSEDE-PRICE", "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100")
 
-        # 13e. Same-date corrected notice (amend-967-v2, same 116/01/01, new doc_hash) retires v1 cleanly!
+        # 13e. Same-date corrected notice (v1 -> v2 -> v1 redelivery!): v2 retires v1, then re-delivering v1 MUST NOT revive v1!
         seed_baseline()
-        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        st_am_v1 = os.path.join(td, "am_v1.st.json")
+        v1_stats = dict(am_stats, source_ts=1798500100)
+        pathlib.Path(st_am_v1).write_text(json.dumps(v1_stats, ensure_ascii=False), "utf-8")
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am_v1), "col", 1160101, Art(up_out))
         ch_v2, st_v2 = os.path.join(td, "am_v2.ch.json"), os.path.join(td, "am_v2.st.json")
         v2_chunks = [dict(c, doc_hash="v2hash_samedate", source_file="nhia-amend-967-v2-1160101.pdf", text=c["text"] + " [修正版v2]") for c in am_chunks]
-        v2_stats = dict(am_stats, doc_hash="v2hash_samedate", source_file="nhia-amend-967-v2-1160101.pdf")
+        v2_stats = dict(am_stats, doc_hash="v2hash_samedate", source_file="nhia-amend-967-v2-1160101.pdf", source_ts=1798500200)
         pathlib.Path(ch_v2).write_text(json.dumps(v2_chunks, ensure_ascii=False), "utf-8")
         pathlib.Path(st_v2).write_text(json.dumps(v2_stats, ensure_ascii=False), "utf-8")
         embed_milvus_delta_upsert(Art(ch_v2), Art(st_v2), "col", 1160101, Art(up_out))
@@ -797,15 +828,21 @@ def run_pipeline_and_scorer_tests():
         assert len(sup_967_v2) == 2, sup_967_v2  # 115/11/23 baseline + 116/01/01 v1 notice
         record("SAME-DATE-01", "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)")
 
-        # 13f. Restated FSC annual report (same source_file, new doc_hash) retires draft without touching sibling CPA scan!
+        # Re-deliver older v1 after v2 is active -> v2 MUST stay active, v1 stays superseded!
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am_v1), "col", 1160101, Art(up_out))
+        act_after_v1 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        assert len(act_after_v1) == 1 and act_after_v1[0]["doc_hash"] == "v2hash_samedate", act_after_v1
+        record("SAME-DATE-ORDER-01", "Redelivering older same-date v1 after v2 kept v2 active and blocked v1 revival")
+
+        # 13f. Restated FSC annual report (v1 -> v2 -> v1 redelivery!) retires draft & blocks old draft revival!
         FakeMilvus.STORE.clear()
         FakeMilvus().insert("col", [
-            {"text": "old annual draft EPS 6.99", "domain": "fsc", "company_code": "2882", "clause_id": "2882-T1", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "fsc_v1", "source_file": "cathay-2882-2025-annual.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active", "dense_vec": [0.1] * 768},
-            {"text": "CPA scanned audit report", "domain": "fsc", "company_code": "2882", "clause_id": "GENERAL", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "cpa_v1", "source_file": "cathay-2882-cpa-scanned-ocr.pdf", "page_num": 48, "chunk_kind": "ocr_text", "status": "active", "dense_vec": [0.1] * 768},
+            {"text": "old annual draft EPS 6.99", "domain": "fsc", "company_code": "2882", "clause_id": "2882-T1", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "ingested_at_ts": 1798500100, "doc_hash": "fsc_v1", "source_file": "cathay-2882-2025-annual.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active", "dense_vec": [0.1] * 768},
+            {"text": "CPA scanned audit report", "domain": "fsc", "company_code": "2882", "clause_id": "GENERAL", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "ingested_at_ts": 1798500100, "doc_hash": "cpa_v1", "source_file": "cathay-2882-cpa-scanned-ocr.pdf", "page_num": 48, "chunk_kind": "ocr_text", "status": "active", "dense_vec": [0.1] * 768},
         ])
         ch_fsc, st_fsc = os.path.join(td, "fsc_v2.ch.json"), os.path.join(td, "fsc_v2.st.json")
         pathlib.Path(ch_fsc).write_text(json.dumps([{"text": "restated annual EPS 7.06", "domain": "fsc", "company_code": "2882", "clause_id": "2882-T1", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "fsc_v2", "source_file": "cathay-2882-2025-annual.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active"}]), "utf-8")
-        pathlib.Path(st_fsc).write_text(json.dumps({"domain_profile": "fsc", "doc_hash": "fsc_v2", "source_file": "cathay-2882-2025-annual.pdf", "supersede_clauses": [], "is_amendment": False, "effective_date": "114/12/31", "effective_date_int": 1141231}), "utf-8")
+        pathlib.Path(st_fsc).write_text(json.dumps({"domain_profile": "fsc", "doc_hash": "fsc_v2", "source_file": "cathay-2882-2025-annual.pdf", "source_ts": 1798500200, "supersede_clauses": [], "is_amendment": False, "effective_date": "114/12/31", "effective_date_int": 1141231}), "utf-8")
         embed_milvus_delta_upsert(Art(ch_fsc), Art(st_fsc), "col", 1151230, Art(up_out))
         act_ann = [r for r in FakeMilvus.STORE["col"] if r["source_file"] == "cathay-2882-2025-annual.pdf" and r["status"] == "active"]
         sup_ann = [r for r in FakeMilvus.STORE["col"] if r["source_file"] == "cathay-2882-2025-annual.pdf" and r["status"] == "superseded"]
@@ -815,8 +852,16 @@ def run_pipeline_and_scorer_tests():
         assert len(act_cpa) == 1, act_cpa
         record("FSC-REVISED-01", "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active")
 
-        # 13g. Reading-order table->clause binding (9.1.1 table on a page ending with 9.67 stays bound to 9.1.1!)
-        #      AND continuation-page carry-over (table on p.2 with NO clause text inherits 9.67 instead of GENERAL!)
+        # Re-deliver older FSC draft v1 after restated v2 is active -> v2 MUST stay active!
+        ch_fsc1, st_fsc1 = os.path.join(td, "fsc_v1.ch.json"), os.path.join(td, "fsc_v1.st.json")
+        pathlib.Path(ch_fsc1).write_text(json.dumps([{"text": "old annual draft EPS 6.99", "domain": "fsc", "company_code": "2882", "clause_id": "2882-T1", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "fsc_v1", "source_file": "cathay-2882-2025-annual.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active"}]), "utf-8")
+        pathlib.Path(st_fsc1).write_text(json.dumps({"domain_profile": "fsc", "doc_hash": "fsc_v1", "source_file": "cathay-2882-2025-annual.pdf", "source_ts": 1798500100, "supersede_clauses": [], "is_amendment": False, "effective_date": "114/12/31", "effective_date_int": 1141231}), "utf-8")
+        embed_milvus_delta_upsert(Art(ch_fsc1), Art(st_fsc1), "col", 1151230, Art(up_out))
+        act_ann2 = [r for r in FakeMilvus.STORE["col"] if r["source_file"] == "cathay-2882-2025-annual.pdf" and r["status"] == "active"]
+        assert len(act_ann2) == 1 and act_ann2[0]["doc_hash"] == "fsc_v2", act_ann2
+        record("FSC-ORDER-01", "Redelivering older FSC draft after restated filing kept restated v2 active")
+
+        # 13g. Reading-order table->clause binding + PictureItem exclusion (Post #05 PSA #1!)
         ord_pdf = os.path.join(td, "ord.pdf")
         FakePdfReader.PAGES_BY_FILE[ord_pdf] = [FakePage("text " * 20)] * 2
         fake_s3[("b", "nhia/nhia-sec9-order-1151123.pdf")] = b"ord"
@@ -824,8 +869,10 @@ def run_pipeline_and_scorer_tests():
         download_and_triage("b", "nhia/nhia-sec9-order-1151123.pdf", "nhia", Art(ord_pdf), Art(tri_ord))
         tbl_911 = FakeTable(md="| 藥品 | 條件 |\n| --- | --- |\n| Exemestane | 9.1.1 附表 |", page_no=1)
         tbl_967_p2 = FakeTable(md="| 藥品 | 條件 |\n| --- | --- |\n| Ponatinib | 跨頁延續附表 |", page_no=2)
+        pic_logo = FakePicture(page_no=1)
         doc_hook["fn"] = lambda p, o: FakeDoc(
             [
+                pic_logo,
                 FakeItem("9.1.1. Exemestane 規範", page_no=1),
                 tbl_911,
                 FakeItem("9.67. Ponatinib 規範", page_no=1),
@@ -839,8 +886,10 @@ def run_pipeline_and_scorer_tests():
         ord_chunks = json.loads(pathlib.Path(ch_ord).read_text("utf-8"))
         ord_tbls = [c for c in ord_chunks if c["chunk_kind"] == "table"]
         assert len(ord_tbls) == 2, ord_tbls
+        assert all("Image not available" not in c["text"] for c in ord_chunks), ord_chunks
         assert ord_tbls[0]["clause_id"] == "9.1.1" and ord_tbls[0]["page_num"] == 1, ord_tbls[0]
         assert ord_tbls[1]["clause_id"] == "9.67" and ord_tbls[1]["page_num"] == 2, ord_tbls[1]
+        record("PICTURE-01", "Docling PictureItem (export_to_markdown='Image not available') excluded from table indexing")
         record("TABLE-ORDER-01", "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67")
         record("TABLE-CARRY-01", "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL")
 

@@ -337,7 +337,7 @@ Three findings:
 
 Figure 7 puts the latency shift next to pod CPU from a separate run:
 
-![Two-panel chart pairing Gold median TTFT rising from 80.3 ms solo to 98.1 ms edge-only and 101.2 ms window-reset alongside separate-run pod CPU (4 admitted, 962 rejected) showing Authorino surging to 2,777m while Envoy hits 102m and Limitador 6m](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-maas-flood-authorino-cpu-chart.png?v=4)
+![Two-panel chart pairing Gold median TTFT rising from 80.3 ms solo to 98.1 ms edge-only and 101.2 ms window-reset alongside separate-run pod CPU (4 admitted, 962 rejected) showing Authorino surging to 2,777m while Envoy hits 102m and Limitador 6m](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-maas-flood-authorino-cpu-chart.png?v=5)
 
 *Figure 7: Three-way Gold median TTFT under Free flood (left) alongside separate-run pod CPU (4 admitted, 962 rejected) pointing to Authorino at 2,777m (right).*
 

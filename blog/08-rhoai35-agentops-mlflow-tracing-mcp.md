@@ -50,7 +50,7 @@ Three findings from the raw exported JSON (`lab_a5_results.json`) stand out:
 
 Figure 1 summarizes the pass-rate lift across the 7-case financial suite and all 10 adversarial checks:
 
-![Financial AgentOps verification chart showing pass rate jumping from 28.6 percent on direct 3B to 100.0 percent with LangGraph and read-only MCP across 7 financial cases alongside 10 of 10 adversarial checks passing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01a-a5-financial-passrate-chart.png?v=4)
+![Financial AgentOps verification chart showing pass rate jumping from 28.6 percent on direct 3B to 100.0 percent with LangGraph and read-only MCP across 7 financial cases alongside 10 of 10 adversarial checks passing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01a-a5-financial-passrate-chart.png?v=5)
 
 _Figure 1: Pass rates from `lab_a5_results.json` — 28.6% direct 3B vs. 100.0% LangGraph + MCP (7 cases) plus 10/10 adversarial checks._
 
@@ -184,7 +184,7 @@ _Figure 6: MLflow 3.14 resume trace on Pod #2 (prior capture on the same cluster
 
 Drill #2 sent `X-Chaos-Pg-Sleep-Sec: 1.85` (never exposed to the LLM; stripped at production gateways) to run `SELECT pg_sleep(1.85)` inside `mcp:lookup_filing_page:chaos_pg_sleep`. Over 6,111.6 ms total, MLflow isolated **1,857.6 ms PG16+MCP (30.4%)** from **4,236.5 ms vLLM GPU (69.3%)** and **17.5 ms CPU (0.3%)** — contrasted against normal 2.9–8.7 ms MCP SQL in Figure 7:
 
-![MLflow 3.14 chaos span attribution chart contrasting normal 2.9 to 8.7 ms MCP SQL calls against the 1.85 s pg_sleep fault injection splitting 6,111.6 ms into 69.3 percent GPU, 30.4 percent SQL, and 0.3 percent CPU](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01b-a5-mlflow-chaos-span-chart.png?v=3)
+![MLflow 3.14 chaos span attribution chart contrasting normal 2.9 to 8.7 ms MCP SQL calls against the 1.85 s pg_sleep fault injection splitting 6,111.6 ms into 69.3 percent GPU, 30.4 percent SQL, and 0.3 percent CPU](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01b-a5-mlflow-chaos-span-chart.png?v=4)
 
 _Figure 7: Drill #2 chaos span split vs. normal 2.9–8.7 ms MCP SQL (69.3% GPU, 30.4% SQL, 0.3% CPU)._
 

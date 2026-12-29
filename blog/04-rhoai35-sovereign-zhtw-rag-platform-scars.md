@@ -1,7 +1,7 @@
 ---
 title: "Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index"
 published: true
-description: "Hardening an event-driven RAG ingestion plane on RHOAI 3.5.6: 6 silent data-integrity bugs (31/31 committed tests), durable PVC MinIO retries, UBI 9.7 Docling, Dual-SA RBAC + NetworkPolicy, Granite 6.63x CPU speedup, and AWS Taipei Bedrock reality check."
+description: "Hardening an event-driven RAG ingestion plane on RHOAI 3.5.6: 6 silent data-integrity bugs (35/35 committed tests), durable PVC MinIO retries, UBI 9.7 Docling, Dual-SA RBAC + NetworkPolicy, Granite 6.63x CPU speedup, and AWS Taipei Bedrock reality check."
 tags: openshift, ai, rag, kubernetes
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/04-cover.png?v=6
@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 The first upload crashed with a database error — and that was the easy kind of failure. The dangerous ones returned success: scanned pages skipped, a repealed rule brought back to life, a filing dropped behind an HTTP 200, and mid-write crashes that erased active rules.
 
-On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.6 node, we hardened an event-driven ingestion plane onto Red Hat UBI 9.7 with zero public storage or model Routes, webhook NetworkPolicy isolation, a durable PVC retry queue, and a transparent Dual-ServiceAccount RBAC audit. Thirty-one committed adversarial tests (`15-test-ingestion-lifecycle.py`) plus live cluster retries verified **six failures that look like success** alongside **four failures you notice**.
+On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.6 node, we hardened an event-driven ingestion plane onto Red Hat UBI 9.7 with zero public storage or model Routes, webhook NetworkPolicy isolation, a durable PVC retry queue, and a transparent Dual-ServiceAccount RBAC audit. Thirty-five committed adversarial tests (`15-test-ingestion-lifecycle.py`) plus live cluster retries verified **six failures that look like success** alongside **four failures you notice**.
 
 *(Part 04 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 1 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -33,14 +33,14 @@ Every failure we hit fell into two buckets: **four failures you notice** (crashi
 
 | Failure Class | What Broke First | Verified Fix & Measured Result |
 | :--- | :--- | :--- |
-| **Six failures that look like success** | Skipped scans, wrong tickers, old-rule revival, dropped table headers/clauses, HTTP 200 on missing pipeline, delete-before-insert crash windows | All 6 closed in `07-kfp-s3-webhook.yaml` & `10-compile-kfp-pipeline.py`; 31/31 committed tests + live PVC retry, repeat-delivery, & revival proofs |
+| **Six failures that look like success** | Skipped scans, wrong tickers, old-rule revival, dropped table headers/clauses, HTTP 200 on missing pipeline, delete-before-insert crash windows | All 6 closed in `07-kfp-s3-webhook.yaml` & `10-compile-kfp-pipeline.py`; 35/35 committed tests + live PVC retry, repeat-delivery, & revival proofs |
 | **Four failures you notice** | MariaDB latin1 Error 1366, Granite bfloat16 CPU stall (46.11 s), DSPA `Asia/Taipei` crash, bare-metal registry `InvalidOutput` | 7-bit ASCII escapes, FP32 + 384-tok (6.63× -> 6.96 s), UTC schedule, and LVMS-backed internal registry |
 | **Supply chain & isolation** | EOL `fedora:40`, AGPL `pymupdf`, open MinIO/vLLM Routes, ephemeral `/tmp` queue, unguarded webhook, unaudited runner SA | 2-stage CentOS Stream 9 -> UBI 9.7 (`rag-worker:ubi9`); zero AGPL; zero public Routes; 1 Gi PVC queue; webhook NetworkPolicy; Dual-SA RBAC audit |
 | **Concurrent burst sizing** | Linear extrapolation from one solo run ignores CPU contention and embedding overhead | 4 filings submitted together (284p, 2 active worker pods, 6.4 cores peak) stretched parse 2.02× (18.2 min full wall clock) |
 
 Figure 1 maps the event-driven ingestion plane across both phases.
 
-![Plane 1 Event-Driven Sovereign Ingestion Architecture on OpenShift AI 3.5.6 showing MinIO S3 split with PVC retry queue, 25m Python webhook with NetworkPolicy, KFP v2 DSPA with MariaDB latin1 ASCII escapes, and 4-step UBI 9.7 worker DAG with insert-before-delete persistence to Milvus 2.5 and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=9)
+![Plane 1 Event-Driven Sovereign Ingestion Architecture on OpenShift AI 3.5.6 showing MinIO S3 split with PVC retry queue, 25m Python webhook with NetworkPolicy, KFP v2 DSPA with MariaDB latin1 ASCII escapes, and 4-step UBI 9.7 worker DAG with insert-before-delete persistence to Milvus 2.5 and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=10)
 
 _Figure 1: Event-driven ingestion architecture on RHOAI 3.5.6 — splitting landing and artifact S3 buckets, isolating `mariadb-dspa` (latin1) from native UTF-8 Milvus 2.5, and keeping ingestion on CPU._
 
@@ -82,7 +82,7 @@ client.flush(collection_name=collection_name)
 
 Two honest boundaries remain. First, standalone Milvus 2.5 lacks multi-statement ACID transactions across separate insert and delete calls: a crash during embedding leaves the old rule active untouched, while a kill in the short window between insert and delete can temporarily expose duplicate chunks until the retry cleans them up. Second, **clauses completely omitted or deleted from a newer full chapter** still remain active without an explicit full-chapter replacement flag or tombstone notice.
 
-All **31/31 tests** in `manifests/lab-a3/15-test-ingestion-lifecycle.py` verify these paths against the literal webhook and pipeline code — including missing-pipeline HTTP 500, mid-write crash injection, repeat delivery, same-date corrections, restated annual reports, and reading-order table binding. On our OpenShift node, we also proved durable MinIO retries live using a dedicated `1 Gi` LVMS PVC (`minio-queue` at `/var/lib/minio-queue`, outside `/data`). Pointing the webhook at an unimported pipeline and uploading `nhia-amend-967-v2-1160101.pdf` persisted a 1,033-byte event (`4e67d80a-a228-4666-996e-ff8496e99dbe.event`) on the PVC. Restoring the pipeline name with zero re-upload drained the queue to 0 and triggered live KFP run b9e9f366 (SUCCEEDED at 21:23 UTC, following prior SUCCEEDED auto-redelivered run b88007f1 at 21:19 UTC), alongside our repeat-delivery (b7d41fd3, 140.2 s) and revival receipts in `lab_a3_results.json`.
+All **35/35 tests** in `manifests/lab-a3/15-test-ingestion-lifecycle.py` verify these paths against the literal webhook and pipeline code — covering missing-pipeline HTTP 500, crash injection, repeat delivery, upload-order guards (`v1 -> v2 -> v1`), `PictureItem` exclusion, prose-only table preservation, and reading-order table binding. On our OpenShift node, we also proved durable MinIO retries across an actual pod kill using a dedicated `1 Gi` LVMS PVC (`minio-queue` at `/var/lib/minio-queue`, outside `/data`). While the webhook pointed at an unimported pipeline and returned HTTP 500, the queued `.event` file persisted on the PVC across live deletion and replacement of the `minio` pod. Restoring the pipeline drained the queue to zero within 5 seconds and auto-triggered a live KFP run (pod names, event UUID, and run ID live in `lab_a3_results.json`).
 
 > **Key Takeaway:** Green KFP runs only prove pods exited zero. Testing missing pipelines, durable retry queues, and mid-write kills catches the silent integrity bugs that corrupt vector indexes in production.
 
@@ -117,7 +117,7 @@ _Figure 2: Direct schema check — `mariadb-dspa` enforces latin1 on `PipelineRu
   - Cast `.float()` (float32, 512 tokens): **9.76 s** (4.73× faster on native AVX2 float32)
   - FP32 + 384-token cap: **6.96 s** (1.40× further gain, **6.63× combined**) while keeping 100% of the 8 GB GPU free for serving.
 
-![Isolated 3-arm CPU micro-benchmark for IBM Granite 278M on Intel i9-13900HK showing bfloat16 at 512 tokens taking 46.11 s, float32 at 512 tokens dropping to 9.76 s (4.73x faster), and float32 at 384 tokens reaching 6.96 s (6.63x total)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06b-granite-cpu-tuning-chart.png?v=3)
+![Isolated 3-arm CPU micro-benchmark for IBM Granite 278M on Intel i9-13900HK showing bfloat16 at 512 tokens taking 46.11 s, float32 at 512 tokens dropping to 9.76 s (4.73x faster), and float32 at 384 tokens reaching 6.96 s (6.63x total)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06b-granite-cpu-tuning-chart.png?v=4)
 
 _Figure 3: Isolated 16-chunk CPU micro-benchmark on Intel i9-13900HK — casting bfloat16 to float32 delivers 4.73× speedup, and capping `max_seq_length` at 384 adds 1.40× (6.63× total)._
 
@@ -163,7 +163,7 @@ Two supply-chain disclosures belong right beside that build:
 
 ### Isolating S3 Buckets, Webhook Traffic, and Pipeline Permissions
 
-In `03-minio-s3-and-buckets.yaml`, we split landing (`s3-a3-rag-docs`, `.pdf` webhook enabled) from pipeline artifacts (`pipelines`, no webhook) to prevent trigger loops, and deleted all three public Routes (`minio-console`, `minio-api`, `llama-32-3b-vllm`). We also mounted a dedicated `1 Gi` LVMS PVC (`minio-queue` at `/var/lib/minio-queue`, outside `/data`) so queued retry events survive MinIO pod restarts without appearing as an S3 bucket. Upstream MinIO Community Edition is archived; we use it strictly as an internal lab store, while production runs Red Hat OpenShift Data Foundation (ODF / Ceph RGW) or enterprise S3.
+In `03-minio-s3-and-buckets.yaml`, we split landing (`s3-a3-rag-docs`, `.pdf` webhook enabled) from pipeline artifacts (`pipelines`, no webhook) to prevent trigger loops, and deleted all three public Routes (`minio-console`, `minio-api`, `llama-32-3b-vllm`). We also mounted a dedicated `1 Gi` LVMS PVC (`minio-queue` at `/var/lib/minio-queue`, outside `/data`) so queued retry events survive MinIO pod restarts (verified live above by deleting the `minio` pod mid-outage) without appearing as an S3 bucket. Upstream MinIO Community Edition is archived; we use it strictly as an internal lab store, while production runs Red Hat OpenShift Data Foundation (ODF / Ceph RGW) or enterprise S3.
 
 In `07-kfp-s3-webhook.yaml`, a 25m-CPU UBI 9.7 Python `ThreadingHTTPServer` verifies DSPA TLS via `service-ca.crt` and enforces ingress isolation through `NetworkPolicy/kfp-s3-webhook-allow-minio` (allowing TCP 8080 strictly from namespace `minio` and `app: rag-runner`). On-cluster testing from `mariadb-dspa` confirmed unauthorized pods are BLOCKED. Because the webhook accepts unauthenticated HTTP inside that network boundary in this lab, production should add an HMAC signature or shared-secret header alongside the NetworkPolicy.
 
@@ -201,7 +201,7 @@ Comparing that single solo run against our single 4-filing burst (`lab_a3_result
 
 Even with only two heavy parser pods active at peak on 8 vCPUs, the identical 109-page PDF stretched from 2.3 to 4.6 minutes of parse time (**2.02× slower**), and full-DAG execution added 2.4 to 7.4 minutes per filing on top of Docling. Dense table layouts (Cathay 82p at 10.1 min) also cost more than twice as much per page as clean text (NHIA 109p at 4.6 min). Figure 6 visualizes both gaps.
 
-![Concurrent ingestion chart comparing NHIA Ch. 9 solo (2.3m parse / 6.2m full DAG) vs 4 filings submitted together (4.6m parse / 9.3m full DAG), Cathay 82p (10.1m / 15.4m), and TSMC 92p (10.8m / 18.2m wall clock) with 2 active worker pods peaking at 6.4 cores](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06a-burst-sizing-chart.png?v=3)
+![Concurrent ingestion chart comparing NHIA Ch. 9 solo (2.3m parse / 6.2m full DAG) vs 4 filings submitted together (4.6m parse / 9.3m full DAG), Cathay 82p (10.1m / 15.4m), and TSMC 92p (10.8m / 18.2m wall clock) with 2 active worker pods peaking at 6.4 cores](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06a-burst-sizing-chart.png?v=4)
 
 _Figure 6: Single solo vs. 4 filings submitted together on 8 vCPUs (2 active worker pods, 6.4 cores peak) — CPU contention doubled parse time, and full DAG steps added 3–7 minutes per filing._
 
@@ -231,7 +231,7 @@ Taiwan's Financial Supervisory Commission (FSC) governs cloud outsourcing under 
 
 ## 7. Five Pre-Promotion Checks & Production Posture
 
-Before promoting any self-hosted RAG ingestion plane past PoC, run five break-tests — **four pass in this single-namespace lab** (`15-test-ingestion-lifecycle.py` 31/31 + live cluster receipts in `lab_a3_results.json`), while **the fifth exposes the exact RBAC boundary we change for production**:
+Before promoting any self-hosted RAG ingestion plane past PoC, run five break-tests — **four pass in this single-namespace lab** (`15-test-ingestion-lifecycle.py` 35/35 + live cluster receipts in `lab_a3_results.json`), while **the fifth exposes the exact RBAC boundary we change for production**:
 
 1. **Upload a PDF where only 10% of pages are scanned images** (tests BUG-01A/B) — verify per-page OCR triggers cleanly and fails closed on zero-char output.
 2. **POST malformed JSON, stop DSPA, or point at an unimported pipeline** (tests WH-03..06 + on-cluster BAD_POST -> 500) — verify HTTP 500 so object storage retries instead of dropping filings.
@@ -260,8 +260,8 @@ With all six silent data-integrity bugs closed and our ingestion control plane a
 
 When hardening RAG ingestion on Kubernetes, which silent failure bit your team first — dropped webhook events, write-order corruption during retries, or broad pipeline-runner RBAC? Share your experience in the comments.
 
-**Series Navigation:** **[<- Previous: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)** · *Part 04 (You are here)* · **[Next: Post #05 — Taming Healthcare PDFs for Sovereign RAG ->](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)**
+**Series Navigation:** **[<- Previous: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)** · *Part 04 (You are here)* · **[Next: Post #05 — Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG ->](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://michlin0825.github.io/showroom-to-bare-metal/track-a/04-sovereign-zhtw-rag-platform/)
-- **Reproducible Code & Manifests:** All declarative manifests, multi-stage UBI 9 builds, KFP v2 pipelines, and our 31/31 test harness live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.
+- **Reproducible Code & Manifests:** All declarative manifests, multi-stage UBI 9 builds, KFP v2 pipelines, and our 35/35 test harness live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.

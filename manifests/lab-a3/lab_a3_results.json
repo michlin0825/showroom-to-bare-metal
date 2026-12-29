@@ -2009,166 +2009,10 @@
     }
   },
   "ingestion_lifecycle_tests": {
-    "total": 31,
-    "passed": 31,
-    "failed": 0,
-    "cases": [
-      {
-        "test": "WH-01",
-        "status": "PASS",
-        "detail": "GET /healthz -> HTTP 200 ok"
-      },
-      {
-        "test": "WH-02",
-        "status": "PASS",
-        "detail": "POST non-PDF -> HTTP 200 ignored cleanly"
-      },
-      {
-        "test": "WH-03",
-        "status": "PASS",
-        "detail": "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)"
-      },
-      {
-        "test": "WH-04",
-        "status": "PASS",
-        "detail": "POST malformed JSON -> HTTP 500"
-      },
-      {
-        "test": "WH-05",
-        "status": "PASS",
-        "detail": "POST PDF before pipeline imported -> HTTP 500 (no silent drop)"
-      },
-      {
-        "test": "WH-06",
-        "status": "PASS",
-        "detail": "POST PDF with 0 pipeline versions -> HTTP 500"
-      },
-      {
-        "test": "WH-07",
-        "status": "PASS",
-        "detail": "POST valid PDF -> HTTP 200 triggered newest pipeline version"
-      },
-      {
-        "test": "ASCII-01",
-        "status": "PASS",
-        "detail": "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)"
-      },
-      {
-        "test": "BUG-02",
-        "status": "PASS",
-        "detail": "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker"
-      },
-      {
-        "test": "BUG-01A",
-        "status": "PASS",
-        "detail": "45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, 3 table chunks keep headers"
-      },
-      {
-        "test": "BUG-01B",
-        "status": "PASS",
-        "detail": "Blank OCR page fails closed with RuntimeError"
-      },
-      {
-        "test": "BUG-05",
-        "status": "PASS",
-        "detail": "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3"
-      },
-      {
-        "test": "DATE-01",
-        "status": "PASS",
-        "detail": "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected"
-      },
-      {
-        "test": "STAGE-01",
-        "status": "PASS",
-        "detail": "Future 116/01/01 amendment staged as scheduled on 115/12/29"
-      },
-      {
-        "test": "CRASH-01",
-        "status": "PASS",
-        "detail": "Crash during embedding leaves prior 115/11/23 active rule untouched"
-      },
-      {
-        "test": "IDEMP-01",
-        "status": "PASS",
-        "detail": "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)"
-      },
-      {
-        "test": "FAILCLOSED-01",
-        "status": "PASS",
-        "detail": "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed"
-      },
-      {
-        "test": "REVIVAL-01",
-        "status": "PASS",
-        "detail": "Re-uploading old 115/11/23 baseline blocked from reviving 9.67"
-      },
-      {
-        "test": "CRASH-02A",
-        "status": "PASS",
-        "detail": "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1"
-      },
-      {
-        "test": "CRASH-02B1",
-        "status": "PASS",
-        "detail": "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)"
-      },
-      {
-        "test": "CRASH-02B2",
-        "status": "PASS",
-        "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
-      },
-      {
-        "test": "CLAUSE-01",
-        "status": "PASS",
-        "detail": "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched"
-      },
-      {
-        "test": "AMEND-TBL-LEAK",
-        "status": "PASS",
-        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
-      },
-      {
-        "test": "SUPERSEDE-TABLE",
-        "status": "PASS",
-        "detail": "Amending clause 9.67 retired BOTH old prose and old clause-bound table chunk"
-      },
-      {
-        "test": "SUPERSEDE-FULL",
-        "status": "PASS",
-        "detail": "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly"
-      },
-      {
-        "test": "SUPERSEDE-PRICE",
-        "status": "PASS",
-        "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
-      },
-      {
-        "test": "SAME-DATE-01",
-        "status": "PASS",
-        "detail": "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)"
-      },
-      {
-        "test": "FSC-REVISED-01",
-        "status": "PASS",
-        "detail": "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active"
-      },
-      {
-        "test": "TABLE-ORDER-01",
-        "status": "PASS",
-        "detail": "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67"
-      },
-      {
-        "test": "TABLE-CARRY-01",
-        "status": "PASS",
-        "detail": "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL"
-      },
-      {
-        "test": "SCORER-01",
-        "status": "PASS",
-        "detail": "Hardened FSI scorer rejected 4/4 wrong answers and passed 3/3 true answers (incl. 不會揭露)"
-      }
-    ]
+    "script": "manifests/lab-a3/15-test-ingestion-lifecycle.py",
+    "passed": 35,
+    "total": 35,
+    "failed": 0
   },
   "p04_live_verification": {
     "webhook_get": 200,
@@ -2513,6 +2357,18 @@
       "queue_dir_after_restore": "total 0\ndrwxr-s---. 2 1000830000 1000830000  6 Dec 29 21:21 .\ndrwxrwsrwx. 3 root       1000830000 31 Dec 29 21:18 ..",
       "latest_kfp_runs": "KFP_RUN: b9e9f366-e46f-40d0-ad45-096dd9a294e9 | s3-nhia-nhia-amend-967-v2-1160101-212143 | state=RUNNING | created=2026-12-29T21:21:43Z\n  KFP_RUN: b88007f1-3728-42b8-9560-fd9a29f3afac | s3-nhia-nhia-amend-967-v2-1160101-211907 | state=SUCCEEDED | created=2026-12-29T21:19:07Z\n  KFP_RUN: b7d41fd3-726b-454f-8e73-ec2c062bc829 | rt-repeat-967-190757 | state=SUCCEEDED | created=2026-12-29T19:07:57Z\n  KFP_RUN: 33f2987b-152f-4c8d-942c-71a5e9a13c79 | s3-nhia-nhia-sec9-1151123-154520 | state=SUCCEEDED | created=2026-12-29T15:45:20Z",
       "b9e9f366_final_state": "SUCCEEDED (finished 2026-12-29T21:23:51Z)"
+    },
+    "minio_pod_restart_pvc_proof": {
+      "timestamp_utc": "2026-12-29T22:45:39Z",
+      "old_pod": "minio-b6684b844-n2v8q",
+      "new_pod": "minio-b6684b844-64wvm",
+      "queued_event_file": "60a81e01-d444-4b65-b385-904f5bc6bd9b.event",
+      "survived_pod_delete_on_pvc": true,
+      "drained_to_zero_sec": 5,
+      "auto_triggered_kfp_run_id": "6530cf4b-d7e3-4141-9c2a-5c9f66919a24",
+      "before_kill_ls": "total 4\ndrwxr-s---. 2 1000830000 1000830000   56 Dec 29 22:45 .\ndrwxrwsrwx. 3 root       1000830000   31 Dec 29 21:18 ..\n-rwxr-x---. 1 1000830000 1000830000 1033 Dec 29 22:45 60a81e01-d444-4b65-b385-904f5bc6bd9b.event",
+      "after_kill_ls": "total 4\ndrwxrws---. 2 1000830000 1000830000   56 Dec 29 22:45 .\ndrwxrwsrwx. 3 root       1000830000   31 Dec 29 21:18 ..\n-rwxrwx---. 1 1000830000 1000830000 1033 Dec 29 22:45 60a81e01-d444-4b65-b385-904f5bc6bd9b.event",
+      "webhook_logs": "[READY] kfp-s3-webhook listening :8080 -> https://ds-pipeline-dspa.sr-a3-rag-zhtw.svc.cluster.local:8443 (sovereign-zhtw-rag-ingest)\n/app/server.py:29: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).\n  ts = datetime.datetime.utcnow().strftime(\"%H%M%S\")\n[TRIGGERED] s3://s3-a3-rag-docs/nhia/nhia-amend-967-v2-1160101.pdf -> domain=nhia run_id=6530cf4b-d7e3-4141-9c2a-5c9f66919a24"
     }
   },
   "p05_live_verification": {
@@ -2767,6 +2623,135 @@
           "text": "2.需經事前審查核准後使用。首次申 請事前審查之療程以 3 個月為限， 之後每 3 個月需再次申請，再次申 請時應檢附前次治療結果評估資"
         }
       ]
+    },
+    "milvus_p50_54_live_after_reingest": {
+      "timestamp_utc": "2026-12-29T22:45:39Z",
+      "kfp_run_id": "2bfb0991-5ef5-4d99-afdd-5a84f3171f29",
+      "kfp_version_id": "df37563a-2257-4858-ada9-f594d5e33d65",
+      "kfp_state": "SUCCEEDED",
+      "elapsed_sec": 405.6,
+      "p50_54_total": 19,
+      "p51_54_table_count": 16,
+      "p51_54_table_clauses": [
+        "9.69"
+      ],
+      "p50_54_rows": [
+        {
+          "page_num": 50,
+          "clause_id": "9.69",
+          "chunk_kind": "prose",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.50 | 9.69.免疫檢查點抑制劑(如 atezolizumab"
+        },
+        {
+          "page_num": 50,
+          "clause_id": "9.69",
+          "chunk_kind": "prose",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.50 | 9.69.免疫檢查點抑制劑(如 atezolizumab"
+        },
+        {
+          "page_num": 51,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 51,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 51,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 51,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 52,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 52,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 52,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 52,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 53,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 53,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 53,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 53,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 54,
+          "clause_id": "9.69",
+          "chunk_kind": "prose",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 9.69.免疫檢查點抑制劑(如 atezolizumab"
+        },
+        {
+          "page_num": 54,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 54,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 54,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4(TableFormer)]\n| 給付範圍 | "
+        },
+        {
+          "page_num": 54,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4(TableFormer)]\n| 給付範圍 | "
+        }
+      ],
+      "picture_as_table_hits": 0
     }
   },
   "plane2_cathay60_v5": {
@@ -2998,9 +2983,14 @@
           "p": 8e-06
         },
         "unseen40_wrong_figures_3b_vs_120b": {
-          "a_only": 10,
+          "a_only": 11,
           "b_only": 0,
-          "p": 0.001953
+          "p": 0.000977
+        },
+        "unseen40_all_wrong_facts_3b_vs_120b": {
+          "a_only": 15,
+          "b_only": 0,
+          "p": 6.1e-05
         }
       },
       "arms": {
@@ -8370,7 +8360,6 @@
           "FSI-04",
           "FSI-06",
           "FSI-07",
-          "HO-02",
           "HO-04",
           "HO-12",
           "HO-28",
@@ -8379,6 +8368,7 @@
           "HO-32",
           "HO-34",
           "HO-38",
+          "HO-40",
           "HO-43-ABST",
           "HO-44-ABST",
           "HO-46-ABST"
@@ -8432,8 +8422,8 @@
         "two_figures": {
           "total": 12,
           "3b_pass": 6,
-          "3b_wrong_num": 5,
-          "3b_wrong_fact": 5,
+          "3b_wrong_num": 4,
+          "3b_wrong_fact": 4,
           "120b_pass": 7,
           "120b_wrong_num": 0,
           "120b_wrong_fact": 0
@@ -8441,8 +8431,8 @@
         "similar_names": {
           "total": 9,
           "3b_pass": 4,
-          "3b_wrong_num": 1,
-          "3b_wrong_fact": 4,
+          "3b_wrong_num": 2,
+          "3b_wrong_fact": 5,
           "120b_pass": 4,
           "120b_wrong_num": 1,
           "120b_wrong_fact": 2
@@ -8496,7 +8486,6 @@
           "FSI-04",
           "FSI-06",
           "FSI-07",
-          "HO-02",
           "HO-04",
           "HO-12",
           "HO-28",
@@ -8505,6 +8494,7 @@
           "HO-32",
           "HO-34",
           "HO-38",
+          "HO-40",
           "HO-43-ABST",
           "HO-44-ABST",
           "HO-46-ABST"
@@ -8529,8 +8519,7 @@
             "120b_pass": 24,
             "3b_wrong_figures": [
               "FSI-04",
-              "FSI-07",
-              "HO-02"
+              "FSI-07"
             ],
             "120b_wrong_figures": [
               "FSI-04"
@@ -8555,6 +8544,7 @@
               "HO-32",
               "HO-34",
               "HO-38",
+              "HO-40",
               "HO-43-ABST",
               "HO-44-ABST",
               "HO-46-ABST"
@@ -8574,6 +8564,7 @@
               "HO-32",
               "HO-34",
               "HO-38",
+              "HO-40",
               "HO-43-ABST",
               "HO-44-ABST",
               "HO-46-ABST"
@@ -8598,12 +8589,13 @@
             "HO-32",
             "HO-34",
             "HO-38",
+            "HO-40",
             "HO-43-ABST",
             "HO-44-ABST",
             "HO-46-ABST"
           ],
           "120b_wrong_figures": [],
-          "wrong_figures_p": 0.001953,
+          "wrong_figures_p": 0.000977,
           "3b_all_wrong_facts": [
             "HO-12",
             "HO-15",
@@ -8616,176 +8608,22 @@
             "HO-32",
             "HO-34",
             "HO-38",
+            "HO-40",
             "HO-43-ABST",
             "HO-44-ABST",
             "HO-46-ABST"
           ],
           "120b_all_wrong_facts": [],
-          "all_wrong_facts_p": 0.000122
+          "all_wrong_facts_p": 6.1e-05
         }
       }
     }
   },
   "committed_unit_tests": {
-    "total": 31,
-    "passed": 31,
+    "script": "manifests/lab-a3/15-test-ingestion-lifecycle.py",
+    "total": 35,
+    "passed": 35,
     "failed": 0,
-    "cases": [
-      {
-        "test": "WH-01",
-        "status": "PASS",
-        "detail": "GET /healthz -> HTTP 200 ok"
-      },
-      {
-        "test": "WH-02",
-        "status": "PASS",
-        "detail": "POST non-PDF -> HTTP 200 ignored cleanly"
-      },
-      {
-        "test": "WH-03",
-        "status": "PASS",
-        "detail": "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)"
-      },
-      {
-        "test": "WH-04",
-        "status": "PASS",
-        "detail": "POST malformed JSON -> HTTP 500"
-      },
-      {
-        "test": "WH-05",
-        "status": "PASS",
-        "detail": "POST PDF before pipeline imported -> HTTP 500 (no silent drop)"
-      },
-      {
-        "test": "WH-06",
-        "status": "PASS",
-        "detail": "POST PDF with 0 pipeline versions -> HTTP 500"
-      },
-      {
-        "test": "WH-07",
-        "status": "PASS",
-        "detail": "POST valid PDF -> HTTP 200 triggered newest pipeline version"
-      },
-      {
-        "test": "ASCII-01",
-        "status": "PASS",
-        "detail": "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)"
-      },
-      {
-        "test": "BUG-02",
-        "status": "PASS",
-        "detail": "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker"
-      },
-      {
-        "test": "BUG-01A",
-        "status": "PASS",
-        "detail": "45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, 3 table chunks keep headers"
-      },
-      {
-        "test": "BUG-01B",
-        "status": "PASS",
-        "detail": "Blank OCR page fails closed with RuntimeError"
-      },
-      {
-        "test": "BUG-05",
-        "status": "PASS",
-        "detail": "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3"
-      },
-      {
-        "test": "DATE-01",
-        "status": "PASS",
-        "detail": "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected"
-      },
-      {
-        "test": "STAGE-01",
-        "status": "PASS",
-        "detail": "Future 116/01/01 amendment staged as scheduled on 115/12/29"
-      },
-      {
-        "test": "CRASH-01",
-        "status": "PASS",
-        "detail": "Crash during embedding leaves prior 115/11/23 active rule untouched"
-      },
-      {
-        "test": "IDEMP-01",
-        "status": "PASS",
-        "detail": "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)"
-      },
-      {
-        "test": "FAILCLOSED-01",
-        "status": "PASS",
-        "detail": "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed"
-      },
-      {
-        "test": "REVIVAL-01",
-        "status": "PASS",
-        "detail": "Re-uploading old 115/11/23 baseline blocked from reviving 9.67"
-      },
-      {
-        "test": "CRASH-02A",
-        "status": "PASS",
-        "detail": "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1"
-      },
-      {
-        "test": "CRASH-02B1",
-        "status": "PASS",
-        "detail": "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)"
-      },
-      {
-        "test": "CRASH-02B2",
-        "status": "PASS",
-        "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
-      },
-      {
-        "test": "CLAUSE-01",
-        "status": "PASS",
-        "detail": "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched"
-      },
-      {
-        "test": "AMEND-TBL-LEAK",
-        "status": "PASS",
-        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
-      },
-      {
-        "test": "SUPERSEDE-TABLE",
-        "status": "PASS",
-        "detail": "Amending clause 9.67 retired BOTH old prose and old clause-bound table chunk"
-      },
-      {
-        "test": "SUPERSEDE-FULL",
-        "status": "PASS",
-        "detail": "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly"
-      },
-      {
-        "test": "SUPERSEDE-PRICE",
-        "status": "PASS",
-        "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
-      },
-      {
-        "test": "SAME-DATE-01",
-        "status": "PASS",
-        "detail": "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)"
-      },
-      {
-        "test": "FSC-REVISED-01",
-        "status": "PASS",
-        "detail": "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active"
-      },
-      {
-        "test": "TABLE-ORDER-01",
-        "status": "PASS",
-        "detail": "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67"
-      },
-      {
-        "test": "TABLE-CARRY-01",
-        "status": "PASS",
-        "detail": "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL"
-      },
-      {
-        "test": "SCORER-01",
-        "status": "PASS",
-        "detail": "Hardened FSI scorer rejected 4/4 wrong answers and passed 3/3 true answers (incl. 不會揭露)"
-      }
-    ]
+    "note": "Added SAME-DATE-ORDER-01, FSC-ORDER-01, PICTURE-01, SUPERSEDE-PROSE-ONLY, SUPERSEDE-TABLE-REPLACED (Round 3)"
   }
 }

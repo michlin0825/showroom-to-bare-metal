@@ -32,7 +32,7 @@ def download_and_triage(
     pdf_artifact: Output[Dataset],
     triage_json: Output[Dataset],
 ):
-    import hashlib, json, os, re, boto3, pypdf
+    import hashlib, json, os, re, time, boto3, pypdf
 
     s3 = boto3.client(
         "s3",
@@ -42,6 +42,14 @@ def download_and_triage(
     )
     os.makedirs(os.path.dirname(pdf_artifact.path), exist_ok=True)
     s3.download_file(s3_bucket, s3_key, pdf_artifact.path)
+    source_ts = int(time.time())
+    if hasattr(s3, "head_object"):
+        try:
+            lm = s3.head_object(Bucket=s3_bucket, Key=s3_key).get("LastModified")
+            if lm is not None and hasattr(lm, "timestamp"):
+                source_ts = int(lm.timestamp())
+        except Exception:
+            pass
     raw = open(pdf_artifact.path, "rb").read()
     doc_hash = hashlib.sha256(raw).hexdigest()[:16]
 
@@ -99,6 +107,7 @@ def download_and_triage(
         "fiscal_year": fiscal_year,
         "path_eff_date": path_eff_date,
         "doc_hash": doc_hash,
+        "source_ts": source_ts,
         "n_pages": n_pages,
         "scan_pages": scan_pages,
         "needs_ocr": len(scan_pages) > 0,
@@ -535,9 +544,10 @@ def docling_parse_normalize(
 
             # Walk Docling items in reading order so every NHIA table binds to the immediately
             # preceding clause AND carries across continuation pages (e.g. p.51-53 PD-L1 tables)!
+            # Match ONLY real tables (never PictureItem, which also exposes export_to_markdown).
             for item, _lvl in d_obj.iterate_items():
                 label = getattr(item, "label", "")
-                if str(label).lower().endswith("table") or hasattr(item, "export_to_markdown"):
+                if str(label).lower().endswith("table") or item.__class__.__name__ == "TableItem":
                     emit_table(item, cur_clause)
                     continue
                 txt = (getattr(item, "text", "") or "").strip()
@@ -644,6 +654,7 @@ def embed_milvus_delta_upsert(
         schema.add_field("fiscal_year", DataType.VARCHAR, max_length=16)
         schema.add_field("effective_date", DataType.VARCHAR, max_length=32)
         schema.add_field("effective_date_int", DataType.INT64)
+        schema.add_field("ingested_at_ts", DataType.INT64)
         schema.add_field("doc_hash", DataType.VARCHAR, max_length=32)
         schema.add_field("source_file", DataType.VARCHAR, max_length=128)
         schema.add_field("page_num", DataType.INT64)
@@ -665,8 +676,28 @@ def embed_milvus_delta_upsert(
 
     client.load_collection(collection_name)
 
-    # Step 1 (Bug #04-3 Revival Guard): never let an older document reactivate a superseded clause!
+    # Detect whether the live collection includes ingested_at_ts (new collections have it;
+    # older live collections stay compatible via the already-superseded doc_hash guard below).
+    has_ts = False
+    if hasattr(client, "describe_collection"):
+        try:
+            col_desc = client.describe_collection(collection_name)
+            has_ts = any(f.get("name") == "ingested_at_ts" for f in col_desc.get("fields", []))
+        except Exception:
+            has_ts = False
+    incoming_ts = int(stats.get("source_ts") or time.time())
+    out_fields = [
+        "id", "text", "dense_vec", "domain", "company_code", "clause_id",
+        "fiscal_year", "effective_date", "effective_date_int",
+        "doc_hash", "source_file", "page_num", "chunk_kind", "status",
+    ] + (["ingested_at_ts"] if has_ts else [])
+
+    # Step 1 (Revival & Same-Date/Restated Order Guard):
+    # Never let an older effective date, older upload timestamp, or previously superseded doc_hash
+    # reactivate and overwrite a newer active version!
     newer_clause_dates = {}
+    blocked_cids = set()
+    blocked_fsc = False
     if stats["domain_profile"] == "nhia":
         cids_in_doc = sorted({c["clause_id"] for c in chunks if c["clause_id"] != "GENERAL"})
         for cid in cids_in_doc:
@@ -674,22 +705,56 @@ def embed_milvus_delta_upsert(
             cur_rows = client.query(
                 collection_name=collection_name,
                 filter=filt,
-                output_fields=["effective_date_int", "doc_hash"],
-                limit=100,
+                output_fields=["effective_date_int", "doc_hash"] + (["ingested_at_ts"] if has_ts else []),
+                limit=200,
             )
-            max_other = max(
-                (int(r.get("effective_date_int", 0)) for r in cur_rows if r.get("doc_hash") != stats["doc_hash"]),
-                default=0,
-            )
+            other_active = [r for r in cur_rows if r.get("doc_hash") != stats["doc_hash"]]
+            max_other = max((int(r.get("effective_date_int", 0)) for r in other_active), default=0)
             if max_other > 0:
                 newer_clause_dates[cid] = max_other
+            c_eff_cid = max((int(c.get("effective_date_int", 0)) for c in chunks if c["clause_id"] == cid), default=0)
+            same_day_other = [r for r in other_active if int(r.get("effective_date_int", 0)) == c_eff_cid]
+            if same_day_other:
+                if has_ts and max(int(r.get("ingested_at_ts", 0)) for r in same_day_other) > incoming_ts:
+                    blocked_cids.add(cid)
+                else:
+                    prior_self_sup = client.query(
+                        collection_name=collection_name,
+                        filter=f'domain == "nhia" and clause_id == "{cid}" and doc_hash == "{stats["doc_hash"]}" and status == "superseded"',
+                        output_fields=["id"],
+                        limit=1,
+                    )
+                    if prior_self_sup:
+                        blocked_cids.add(cid)
+    elif stats["domain_profile"] == "fsc" and stats.get("source_file") and chunks:
+        comp = chunks[0].get("company_code", "")
+        src_f = stats["source_file"]
+        cur_fsc = client.query(
+            collection_name=collection_name,
+            filter=f'domain == "fsc" and company_code == "{comp}" and source_file == "{src_f}" and status == "active"',
+            output_fields=["doc_hash"] + (["ingested_at_ts"] if has_ts else []),
+            limit=200,
+        )
+        other_fsc = [r for r in cur_fsc if r.get("doc_hash") != stats["doc_hash"]]
+        if other_fsc:
+            if has_ts and max(int(r.get("ingested_at_ts", 0)) for r in other_fsc) > incoming_ts:
+                blocked_fsc = True
+            else:
+                prior_fsc_sup = client.query(
+                    collection_name=collection_name,
+                    filter=f'domain == "fsc" and company_code == "{comp}" and source_file == "{src_f}" and doc_hash == "{stats["doc_hash"]}" and status == "superseded"',
+                    output_fields=["id"],
+                    limit=1,
+                )
+                if prior_fsc_sup:
+                    blocked_fsc = True
 
     revival_blocked = 0
     scheduled_chunks = 0
     for c in chunks:
         cid = c["clause_id"]
         c_eff = int(c.get("effective_date_int", 0))
-        if cid in newer_clause_dates and c_eff < newer_clause_dates[cid]:
+        if (cid in newer_clause_dates and c_eff < newer_clause_dates[cid]) or (cid in blocked_cids) or blocked_fsc:
             c["status"] = "superseded"
             revival_blocked += 1
         elif stats["domain_profile"] == "nhia" and c_eff > eff_today_roc:
@@ -722,6 +787,8 @@ def embed_milvus_delta_upsert(
     for c, v in zip(chunks, vecs):
         row = dict(c)
         row["dense_vec"] = v
+        if has_ts:
+            row["ingested_at_ts"] = incoming_ts
         rows.append(row)
     for i in range(0, len(rows), 100):
         client.insert(collection_name=collection_name, data=rows[i : i + 100])
@@ -735,16 +802,22 @@ def embed_milvus_delta_upsert(
 
     # Step 3 (Insert-Before-Delete Window B + Repeat Amendment Idempotency + Full-Chapter/Price/Table Retirement):
     # Insert superseded audit copies FIRST, then delete old active rows.
-    # Evaluates per-clause effective_date_int so price sheets with per-row dates retire cleanly per drug code.
+    # For prose-only amendments, keep untouched clause tables active and log [TABLE-REVIEW-FLAG].
     superseded = 0
     clause_eff_map = {}
+    incoming_kinds_by_clause = {}
     for c in chunks:
         cid_c = c.get("clause_id", "")
         c_eff_i = int(c.get("effective_date_int", 0))
         if cid_c and c_eff_i > clause_eff_map.get(cid_c, 0):
             clause_eff_map[cid_c] = c_eff_i
+        if cid_c:
+            incoming_kinds_by_clause.setdefault(cid_c, set()).add(c.get("chunk_kind", "prose"))
 
     for cid in stats.get("supersede_clauses", []):
+        if cid in blocked_cids:
+            print(f"[REVIVAL-BLOCKED] Clause {cid} kept newer active version (same-date/order guard).")
+            continue
         new_eff_int = clause_eff_map.get(cid, int(stats.get("effective_date_int", 0)))
         if new_eff_int > eff_today_roc:
             continue
@@ -755,14 +828,29 @@ def embed_milvus_delta_upsert(
         old_rows = client.query(
             collection_name=collection_name,
             filter=filt,
-            output_fields=[
-                "id", "text", "dense_vec", "domain", "company_code", "clause_id",
-                "fiscal_year", "effective_date", "effective_date_int",
-                "doc_hash", "source_file", "page_num", "chunk_kind", "status",
-            ],
+            output_fields=out_fields,
             limit=1000,
         )
-        to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) <= new_eff_int]
+        eligible = []
+        for r in old_rows:
+            r_eff = int(r.get("effective_date_int", 0))
+            if r_eff < new_eff_int:
+                eligible.append(r)
+            elif r_eff == new_eff_int:
+                if not has_ts or int(r.get("ingested_at_ts", 0)) <= incoming_ts:
+                    eligible.append(r)
+
+        inc_kinds = incoming_kinds_by_clause.get(cid, set())
+        if stats.get("is_amendment") and "table" not in inc_kinds:
+            kept_tables = [r for r in eligible if r.get("chunk_kind") == "table"]
+            to_retire = [r for r in eligible if r.get("chunk_kind") != "table"]
+            if kept_tables:
+                print(
+                    f"[TABLE-REVIEW-FLAG] Clause {cid} kept {len(kept_tables)} untouched active table "
+                    "chunk(s) during prose-only amendment - flag for clinical review."
+                )
+        else:
+            to_retire = eligible
 
         sup_filt = (
             f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
@@ -815,10 +903,10 @@ def embed_milvus_delta_upsert(
             f"(inserted {len(updated)} new archive rows before deleting active IDs)"
         )
 
-    # Step 3b (Restated FSC Annual Report Replacement, Insert-Before-Delete):
-    # Re-uploading a revised FSC filing at the same source_file (different doc_hash)
+    # Step 3b (Restated FSC Annual Report Replacement, Insert-Before-Delete + Upload-Order Guard):
+    # Re-uploading a newer revised FSC filing at the same source_file (different doc_hash)
     # archives the prior draft as 'superseded' without disturbing sibling filings (e.g. CPA scan).
-    if stats["domain_profile"] == "fsc" and stats.get("source_file") and rows:
+    if stats["domain_profile"] == "fsc" and stats.get("source_file") and rows and not blocked_fsc:
         comp = chunks[0].get("company_code", "")
         src_f = stats["source_file"]
         fsc_filt = (
@@ -828,13 +916,11 @@ def embed_milvus_delta_upsert(
         old_fsc = client.query(
             collection_name=collection_name,
             filter=fsc_filt,
-            output_fields=[
-                "id", "text", "dense_vec", "domain", "company_code", "clause_id",
-                "fiscal_year", "effective_date", "effective_date_int",
-                "doc_hash", "source_file", "page_num", "chunk_kind", "status",
-            ],
+            output_fields=out_fields,
             limit=4000,
         )
+        if has_ts:
+            old_fsc = [r for r in old_fsc if int(r.get("ingested_at_ts", 0)) <= incoming_ts]
         if old_fsc:
             sup_fsc = client.query(
                 collection_name=collection_name,
@@ -863,6 +949,8 @@ def embed_milvus_delta_upsert(
             client.flush(collection_name=collection_name)
             superseded += len(fsc_ids)
             print(f"[FSC-REVISED] Soft-superseded {len(fsc_ids)} prior draft chunks for {src_f}")
+    elif blocked_fsc:
+        print(f"[REVIVAL-BLOCKED] FSC {stats.get('source_file')} kept newer active version (upload-order guard).")
 
     if scheduled_chunks > 0:
         print(
