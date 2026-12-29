@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 A green health check and working token limits prove an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
 
-In this walkthrough, we ran five readiness gates through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and four failed: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model still missed **37%** of Taiwan law questions, and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
+In this walkthrough, we ran five readiness gates through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and surfaced four hard surprises: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model cleared our 60% Taiwan law gate at **63.0%** yet still missed **37%** (while local 3B and thinking mode failed outright), and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
 
 *(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -23,12 +23,12 @@ Every server ships different silicon, CPU ratios, and gateway quotas, yet readin
 
 *Figure 1: End-to-end EvalHub v1, MLflow 3.14.0, and governed MaaS readiness architecture on OpenShift AI 3.5.7, highlighting the OpenShift Two-CA TLS trust seam.*
 
-Running five live readiness gates across that setup failed four and held one:
+Running five live readiness gates across that setup exposed four hard surprises while one sustained soak held flat:
 
 | Gate | What Happened | Why It Matters |
 | :--- | :--- | :--- |
 | **EvalHub Gate** | `arc_easy` failed 0.65 (0.633); `leaderboard_mmlu_pro` returned `test: null`; `guidellm` hit 27.23 tok/s per-stream | A safety gate that silently skips a benchmark on a catalog mismatch is a release hazard. |
-| **Taiwan Law (411 Qs)** | 3B scored 30.7% (FP16) vs 29.4% (INT8); 120B reached 63.0% (Off) vs 38.9% strict / 58.4% fallback (On) | Near-guessing 3B can't clear INT8; 120B leaves a 37% gap and reasoning burned 922× tokens. |
+| **Taiwan Law (411 Qs)** | 3B failed (30.7% FP16 / 29.4% INT8); 120B cleared 60% (63.0% Off) vs 38.9% strict (On) | Clearing a 60% gate still left 37% wrong; near-guessing 3B can't clear INT8 and reasoning burned 922× tokens. |
 | **Gold 20K Quota Wall** | C = 16 on unmodified Gold hit HTTP 429 at 30.15 s (91.9% shed over 5 min) | Prompt+completion quotas cut off traffic long before the GPU saturates. |
 | **Steady vs. Burst Load** | Launch bursts hit 600–1,112 ms; steady state held 243–413 ms through C = 24 (481 tok/s, 77% KV) | Short 200-req sweeps mistake launch waves for server limits; report both numbers. |
 | **15-Min Thermal Soak** | 2,222/2,222 OK at C = 12 (quota lifted, ~30K tok/min); SM dropped 23–25% at 90°C, decode stayed 270.6–281.7 tok/s | Thermal clock drop left decode flat, consistent with memory-bandwidth limits. |
@@ -270,12 +270,7 @@ Figure 7 plots the SM clock drop above per-minute decode across all fifteen minu
 
 ### Where Excess Requests Queue Above Capacity
 
-Queuing excess bursts inside one vLLM pod causes "scheduling regret" (requests trapped behind slow prompts while siblings sit idle). Red Hat's OpenShift AI and llm-d stack splits overload protection into four layers:
-
-1. **Edge quota shedding (Kuadrant / Limitador, GA):** Rejects over-quota tenants with HTTP 429.
-2. **Centralized flow control (llm-d Endpoint Picker EPP):** Reads `vllm:num_requests_waiting` and `vllm:kv_cache_usage_perc` across replicas, buffers brief bursts by priority, and sheds excess (429/503).
-3. **Elastic scale-out (Workload Variant Autoscaler / KEDA, Tech Preview):** Adds GPU replicas across the 30–120 s cold-start window.
-4. **Bounded retries or async queues:** Interactive apps cap jittered retries at 2–3 attempts (avoiding Post #02's Authorino storms); batch jobs drain from Kafka or Kueue.
+Queuing excess bursts inside a single vLLM pod traps requests behind slow prompts while siblings sit idle. On multi-replica OpenShift AI clusters, overload protection moves outward in layers: Kuadrant/Limitador (GA) sheds over-quota callers at the edge with HTTP 429, llm-d Endpoint Picker (EPP) buffers brief bursts across replicas using live `vllm:num_requests_waiting` and KV metrics, Workload Variant Autoscaler / KEDA (Tech Preview) scales GPU replicas over 30–120 s cold starts, and clients cap retries at 2–3 jittered attempts (or drain batch work from Kafka/Kueue).
 
 > **Key Takeaway:** Gold's 20K shared key blacked out in 30.15 s long before the GPU saturated, while our 15-minute 90°C soak held 2,222/2,222 requests flat despite a 23–25% SM clock drop.
 
@@ -311,7 +306,7 @@ Every checkpoint we observed on this single node maps directly onto multi-GPU Op
 
 ## What's Next & Join the Conversation
 
-Even 40× scaling to 120B left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without solving missing statutes. That sets up our 3-part Sovereign Enterprise RAG arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane to test whether grounded retrieval closes that gap.
+Even 40× scaling to 120B cleared our 60% screening mark yet still left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without raising the score. That sets up our 3-part Sovereign Enterprise RAG arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane to test whether grounded retrieval closes that gap.
 
 When your team runs pre-launch AI readiness checks, which trap caught you first — a silent null verdict in CI, a shared-key quota blackout, or a start-up burst skewing your concurrency knee? Let's compare field notes in the comments.
 

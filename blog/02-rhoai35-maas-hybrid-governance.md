@@ -19,7 +19,7 @@ In this walkthrough, we hardened a multi-tenant **Model-as-a-Service (MaaS)** ga
 
 Handing application teams direct GPU URLs and raw cloud API keys fails quickly: runaway scripts saturate shared capacity, unmanaged keys trigger surprise bills, and vendor model retirements break dozens of apps at once. Enterprises also mix tiers — zero-egress local GPUs for routine traffic alongside hybrid routing to external frontier models — behind one internal OpenAI-compatible URL so developers never hold raw provider keys.
 
-We placed local Llama-3.2-3B-Instruct (via llm-d LLMInferenceService) and an external 120B NVIDIA NIM *(NVIDIA Inference Microservices)* model behind one RHOAI 3.5 MaaS Gateway. The external model keeps its original catalog alias `nvidia-llama-33-70b` while routing upstream to Nemotron 3.5 Super 120B (Section 6):
+We placed local Llama-3.2-3B-Instruct (via llm-d LLMInferenceService, which MaaS requires as its local model serving contract even on one GPU) and an external 120B NVIDIA NIM *(NVIDIA Inference Microservices)* model behind one RHOAI 3.5 MaaS Gateway. The external model keeps its original catalog alias `nvidia-llama-33-70b` while routing upstream to Nemotron 3.5 Super 120B (Section 6):
 
 - **Free Sandbox Tier:** Local 3B GPU only at 100 tokens per minute (HTTP 429 on bursts; HTTP 403 on unauthorized external models).
 - **Gold Production Tier:** 20,000 tokens per minute local plus 10,000 tokens per minute routing to our external 120B backend.
@@ -35,7 +35,16 @@ Here is the finished subscription view inside the RHOAI 3.5 console that we buil
 
 *Figure 1: Target end-state in RHOAI 3.5 Subscriptions separating Free (100 tok/1m local) from Gold (20,000 tok/1m local plus 10,000 tok/1m external) behind one gateway.*
 
-> **Key Takeaway:** Enterprise MaaS decouples apps from local GPUs and cloud vendors behind one gateway for identity, token budgets, and model swaps.
+Before diving into the manifests, here is what held and what broke when we stress-tested this gateway live (full evidence in Section 7):
+
+| Stress Test | Result | Engineering Takeaway |
+| :--- | :--- | :--- |
+| **Completed Streams & Auth** | Held (HTTP 200 -> 429; 403 on bad/external) | Gateway metering and tier isolation work cleanly on normal requests. |
+| **Early Client Disconnects** | Broke (10/10 HTTP 200 past 100-tok cap) | Aborted streams skip the final usage chunk; a RateLimitPolicy cut exposure to 5/10. |
+| **Free Flood vs. Gold SLA** | +17.8 ms Gold p50 (0 Free hits on GPU) | Separate-run pod CPU points to Authorino (2,777m), not GPU queuing. |
+| **CVE-2026-13717 & PG TLS** | Held (NotAllowedByListeners; verify-full) | Negative-control probes confirm route and database locks hold on the wire. |
+
+With the scorecard upfront, let's trace how Kubernetes Gateway API wires those enforcement points together.
 
 ---
 
@@ -59,8 +68,6 @@ Follow one Free-tier call across Figure 2: a Bearer key hits the reencrypt Route
 | **PostgreSQL 16** *(LVMS PVC, hostssl TLS)* | Persists maas-api key hashes and expirations in the maas DB (plus the separate evalhub DB for Post #03). | `redhat-ods-applications` |
 
 Two boundaries stay clear: TelemetryPolicy emits Prometheus labels for showback (dashboards sit outside this build), and PostgreSQL 16 stores only control-plane metadata — never prompts or replies.
-
-> **Key Takeaway:** One linear Envoy pipeline lets internal apps call one URL with one Bearer token across local and external models.
 
 ---
 
@@ -87,8 +94,6 @@ A 10-second `oc explain` check against the cluster also surfaced four schema dif
 | **Catalog Binding (MaaSModelRef)** | Local KServe only | `spec.modelRef.kind` accepts both LLMInferenceService and ExternalModel. |
 
 Checking support tiers and schemas before `oc apply` prevents silent field drops and keeps Technology Preview capabilities distinct from GA Core MaaS.
-
-> **Key Takeaway:** Pinning startingCSV with Manual approval, running `oc explain`, and separating GA Core MaaS from Technology Preview External Models prevents silent upgrades and scope drift.
 
 ---
 
@@ -299,8 +304,6 @@ The cluster verification output below confirms all three hardened control-plane 
 
 *Figure 5: Live verification of IPP Secret isolation, ExternalModel GovernancePaired status, CVE-2026-13717 Gateway Selector, and PostgreSQL 16 verify-full TLS (2|2 sessions, plaintext TCP rejected).*
 
-> **Key Takeaway:** Stable aliases turn upstream retirements into a declarative gateway edit, gated in production behind token-budget canaries and automated accuracy evals.
-
 ---
 
 ## 7. Real-Load Experiments: Early-Disconnect Gap & Three-Way Latency Test
@@ -363,7 +366,7 @@ In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-e
 
 Have you tested early-disconnect streaming behavior or separated gateway CPU overhead from GPU queue latency on your own AI gateway? Share your field notes in the comments.
 
-**Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — EvalHub, Taiwan TMMLU+, & Concurrency SLAs ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
+**Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5 ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)

@@ -1,5 +1,5 @@
 ---
-title: "Debugging Silent HTTP 200 Failures in Enterprise AI Agents: MLflow 3.14 Tracing, LangGraph, & MCP on OpenShift AI 3.5"
+title: "Debugging Silent HTTP 200 Failures in AI Agents on OpenShift AI 3.5"
 published: true
 description: "Sovereign Financial AgentOps on Red Hat OpenShift AI 3.5.6: 28.6% to 100.0% across 7 financial dev cases, 10/10 adversarial concurrency and DB-ownership checks, SIGKILL HITL survival, and fail-open MLflow 3.14 tracing with 0 MiB added GPU VRAM."
 tags: openshift, ai, devops, kubernetes
@@ -31,7 +31,7 @@ Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-dig
 
 > **Testbed & Context at a Glance**
 >
-> - Hardware: ~$3,000 Minisforum MS-01 on-premises Single-Node OpenShift (SNO) host on ESXi with PCIe GPU passthrough (8 vCPU / 7,500m allocatable, 52 GB RAM, 1× 8 GB NVIDIA RTX A1000 / 50 W, OpenShift 4.20.43, RHOAI 3.5.6) — proving patterns that carry unchanged onto multi-GPU clusters.
+> - Hardware: ~$3,000 Minisforum MS-01 on-prem Single-Node OpenShift (SNO) VM on ESXi (8 vCPU / 7,500m allocatable, 52 GB RAM, 1× 8 GB RTX A1000 / 50 W, OpenShift 4.20.43, RHOAI 3.5.6 — cloned before Lab A2 moved to 3.5.7), testing patterns designed for multi-GPU clusters.
 > - Cluster Layout: `agentops-langgraph`, `mcp-enterprise-tools`, and `llama-32-3b-instruct-predictor` run ClusterIP-only (no external Routes) in `sr-a5-mlflow-agents`, connecting over scoped NetworkPolicy rules to shared PostgreSQL 16 and embedded MLflow 3.14 in `redhat-ods-applications` (offline image built in `sr-a5-builds`).
 
 ---
@@ -81,7 +81,7 @@ Happy-path tests prove basic wiring; production agents fail on swapped metrics, 
 | **EDGE-08: Metric, year, & unit guard**<br>Swap, FY2024, 營業額+億元, 2nd fig, 2025年 | Pause HTTP 202 on swaps, wrong/unrecognized years, labels, units, or 2nd fig; pass 2025年 | PASS (202×4 / 200) |
 | **EDGE-10: Multi-pause & crash sim**<br>2nd pause; simulated mid-approval crash | 2nd approval on same thread (2 rows); hand-inserted audit row rejects Bob (409), resumes Alice (200) | PASS (2 rows / 409 / 200) |
 
-*(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. This build does not catch swapped revenue/cost labels, negation words like 不是, Chinese numerals in free-text LLM output, or a full-year figure labeled as a quarter, half-year, or month — production systems should render financial figures from a deterministic template instead.)*
+*(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. In the model's final written answer, Rail #4 does not catch swapped revenue/cost labels, negation words like 不是, Chinese numerals in free-text LLM output, or a full-year figure labeled as a quarter, half-year, or month — production systems should render financial figures from a deterministic template instead.)*
 
 > **What Our Own 100% Scorecard Missed:** Two real defects passed our initial 100%-green suite before stress testing caught them: (1) granting `agentops_rw` DB ownership blocked DELETE/UPDATE yet allowed DROP TABLE, and (2) running `pg_try_advisory_lock` on PostgresSaver's 4-connection `PG_POOL` passed 4 concurrent approvals on one thread (EDGE-05) yet starved on 4 distinct threads until isolated onto `LOCK_POOL`.
 
@@ -103,7 +103,7 @@ _Figure 3: RHOAI 3.5.6 MLflow 3.14 Evaluation runs filtered by `metrics.total = 
 
 ## 3. Cloud vs. Self-Hosted Ownership & Cluster Topology
 
-Managed cloud platforms — notably Amazon Bedrock AgentCore (AWS's strategic modular path since Bedrock Agents Classic entered maintenance mode on July 30, 2026) — bundle tool routing, session state, IAM boundaries, and tracing automatically. Even there, Agents Classic caps `idleSessionTTLInSeconds` at 90 minutes (5,400 seconds), pushing overnight approvals to external databases anyway.
+Managed cloud platforms — notably Amazon Bedrock AgentCore (AWS's modular path since Agents Classic entered maintenance on July 30, 2026) — bundle tool routing, session state, IAM, and tracing. AgentCore sessions have lifetime limits too (8 hours on microVMs, 14 days on Instances), so multi-day approvals still need external state (AgentCore Memory or a database).
 
 On self-hosted OpenShift AI, those controls split across **OpenShift / Platform Engineers** and **App / AI Developers**:
 
@@ -203,13 +203,13 @@ Tracing must never become a single point of failure. Drill #3 patched `deploy/ag
 
 ---
 
-## 5. Pillar 3 Verification (Zero-Trust Isolation) & Four Bare-Metal Battle Scars
+## 5. Zero-Trust Verification & Four Bare-Metal Battle Scars
 
 Locking down `sr-a5-mlflow-agents` requires both egress and ingress controls: `04-sr-a5-project-and-llama32.yaml` omits any external vLLM Route so vLLM stays ClusterIP-only, and `06-agentops-netpol.yaml` restricts TCP 8080 ingress on both MCP and vLLM exclusively to `app: agentops-langgraph`. Figure 9 verifies `agentops-sa get secrets` returns no, both pods are blocked from 1.1.1.1, MCP cannot reach vLLM or MLflow, all three pods run under `restricted-v2` Security Context Constraint (SCC — OpenShift 4.20 also introduces `restricted-v3`), and RTX A1000 VRAM holds at 7,473 / 8,188 MiB (0 MiB added).
 
 ![Dark terminal proof showing agentops-sa get secrets denied, dual-pod NetworkPolicy matrix blocking internet and MCP lateral access, restricted-v2 SCC, and 7473 of 8188 MiB GPU telemetry](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/05-a5-cluster-hygiene-gpu.png?v=3)
 
-_Figure 9: Pillar 3 verification — surgical RBAC (no), default-deny NetworkPolicy isolation, `restricted-v2` SCC, and 7,473 / 8,188 MiB VRAM (0 MiB added)._
+_Figure 9: Zero-trust verification — surgical RBAC (no), default-deny NetworkPolicy isolation, `restricted-v2` SCC, and 7,473 / 8,188 MiB VRAM (0 MiB added)._
 
 Four concrete bare-metal Kubernetes plumbing scars carry straight into enterprise runbooks:
 
@@ -273,7 +273,7 @@ The table below records verified feature support tiers as of December 2026:
 | **RHOAI 3.5.6 MLflow 3.14** (`mlflowoperator`) | Managed since 3.4 | Embedded tracing & eval ledger (SQLite PVC in lab; HA PG + S3 in prod) |
 | **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy (verify channel before upgrading from 3.5.6) |
 | **Red Hat AI 3.6 OpenShell** | Technology Preview | Announced Dec 8, 2026; adds sandboxed execution & delegated credentials |
-| **Amazon Bedrock AgentCore** *(vs. Agents Classic)* | GA *(Classic: maint. Jul 30, 2026)* | AWS benchmark; Agents Classic closed to new users (90-min max idle TTL) |
+| **Amazon Bedrock AgentCore** *(vs. Agents Classic)* | GA *(Classic: maint. Jul 30, 2026)* | AWS benchmark (8h microVM / 14d Instance max lifetime); Agents Classic closed to new users |
 
 > **Production Guardrails Beyond This Benchmark**
 >
@@ -290,7 +290,7 @@ We started with one question: can a $3,000 workstation teach anything useful abo
 
 Our token limit worked until a client hung up early ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)). Our benchmark reported a 12-user ceiling that did not exist ([Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)). Our agent suite was 100% green while the app could still drop its own audit table.
 
-Every one of those looked healthy on a dashboard. So don't ask whether your AI platform is running. Ask what you've done to try breaking it.
+Every one of those looked fine until we pushed harder. So don't ask whether your AI platform is running. Ask what you've done to try breaking it.
 
 When your team moved AI agents onto self-hosted Kubernetes, which seam bit first — lost approvals on pod kills, database ownership gaps, or connection-pool deadlocks? Share your war stories below.
 
@@ -298,4 +298,4 @@ When your team moved AI agents onto self-hosted Kubernetes, which seam bit first
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Sovereign AgentOps on OpenShift AI 3.5: MLflow 3.14 Tracing, PostgresSaver HITL, & Read-Only MCP](https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/)
-- **Reproducible Code, Manifests, & Raw JSON Results:** All no-production-secret (throwaway lab credentials only) Lab A5 manifests (00–07), our pure-HTTP verification harness (`08-run-agentops-suite.py`), and the full exported run log (`lab_a5_results.json`) live in **[`manifests/lab-a5/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5)**.
+- **Reproducible Code, Manifests, & Raw JSON Results:** Lab A5 manifests (00–07, throwaway lab credentials only), our verification harness (`08-run-agentops-suite.py`), and `lab_a5_results.json` live in **[`manifests/lab-a5/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a5)**.

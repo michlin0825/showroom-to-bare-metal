@@ -7,7 +7,7 @@ series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=6
 ---
 
-Managed cloud AI workshops pair small 3B demo models with 24 GB GPUs, generous vCPU pools, and automatic cloud load balancers. Moving onto fixed on-premises GPU clusters shifts those sizing, scheduling, and ingress decisions onto the platform team.
+Red Hat's workshop model wouldn't start on our GPU. It needed 2.14 GiB of cache memory, and we had 0.43. That was the first of six things that broke when we moved a cloud AI workshop onto one $3,000 machine.
 
 In this walkthrough, we rebuilt Red Hat's OpenShift AI 3.5 workshop declaratively on an on-premises Single-Node OpenShift (SNO) 4.20 VM running on ESXi 8 with PCIe GPU passthrough, 8 vCPUs, 8 GB of VRAM, and no cloud load balancer. Across 20 verified-TLS streaming requests through a ClusterIP Gateway API HTTPRoute, tuned FP16 Llama-3.2-3B-Instruct delivered **28.02 tok/s** median decode (49.3 ms p50 Time-to-First-Token, TTFT), while Red Hat's digest-pinned W8A8-INT8 ModelCar reached **41.95 tok/s** (+49.7%) and added **+2.58 GiB** of KV cache (+24,176 tokens).
 
@@ -189,7 +189,7 @@ Truncating FP16 context to 2,048 tokens gets the pod running, yet 6.04 GiB of we
 Three quantization formats matter on Red Hat OpenShift AI:
 
 - **FP16 (16-bit float, 2 B/param):** Full-precision baseline, but 6.04 GiB of weights squeeze KV cache and stream ~6.4 GB across GDDR6 per token.
-- **W8A8-INT8 (8-bit weights + activations, Red Hat llmcompressor):** Halves weight storage (~1 B/param) and runs natively on NVIDIA Ampere (SM 8.6) INT8 Tensor Cores — freeing VRAM for KV cache while cutting memory traffic per token.
+- **W8A8-INT8 (8-bit weights + activations, Red Hat llmcompressor):** Cuts weight storage by 43% (~1 B/param on quantized layers) and runs natively on NVIDIA Ampere (SM 8.6) INT8 Tensor Cores — freeing VRAM for KV cache while cutting memory traffic per token.
 - **FP8 vs. W4A16:** Hardware FP8 needs Ada (SM 8.9) or Hopper (SM 9.0) Tensor Cores absent on Ampere. W4A16 (4-bit weights, 16-bit activations via Marlin/AWQ) shrinks weights further (~2.0 GiB) when extreme VRAM density matters most.
 
 ### Controlled Live Results Through Gateway API
@@ -210,9 +210,9 @@ The table below summarizes the main metrics from `lab_a1_results.json` (n = 20, 
 | TTFT (p50 / p95) | 49.3 / 75.1 ms | 44.8 / 59.3 ms | **9.1% lower p50**<br>(p95 = 2nd-slowest at n = 20) |
 | Load & Thermal<br>(observed sample) | 5.5–7.0 s<br>58 -> 90°C | 2.3–2.6 s<br>54 -> 85°C | Single-load & 50 W burst<br>(not controlled) |
 
-Two gains stand out, with one condition. First, cutting weight VRAM by 43% (2.59 GiB) added **+2.58 GiB (+24,176 tokens)** to the KV cache — enough KV cache on paper for the upstream 20,000-token context (2.14 GiB), though we tested at 2,048. The **6.75×** ratio is specific to `--gpu-memory-utilization=0.88`, because FP16 starts from a tiny 0.45 GiB floor; raising utilization to ~0.93 narrows the multiple to roughly 4× while keeping the same ~2.58 GiB gain. Second, single-stream decoding is bandwidth-bound on our 192 GB/s GDDR6 bus: every output token reads all model weights, so cutting weight bytes by 43% pushed decode speed to **41.95 tok/s** (+49.7%).
+Two gains stand out, with one condition. First, cutting weight VRAM by 43% (2.59 GiB) added **+2.58 GiB (+24,176 tokens)** to the KV cache — enough KV cache on paper for the upstream 20,000-token context (2.14 GiB), though we tested at 2,048. The **6.75×** ratio is specific to `--gpu-memory-utilization=0.88`, because FP16 starts from a tiny 0.45 GiB floor; raising utilization to ~0.93 narrows the multiple to roughly 4× while keeping the same ~2.58 GiB gain. Second, single-stream decoding is mostly memory-bandwidth-bound on our 192 GB/s GDDR6 bus: every output token reads all model weights, so cutting weight bytes by 43% pushed decode speed to **41.95 tok/s** (+49.7%).
 
-The enterprise condition is equally important: more aggressive quantization (INT8 or 4-bit) only wins in production when output quality stays inside the business's accuracy threshold. Post #03 tests FP16 vs. W8A8-INT8 across 411 Taiwan administrative law questions (30.7% vs. 29.4%, no significant drop detected, though 3B scores near 25% guessing so that exam alone does not clear INT8 for production). Our 49.3 ms single-user TTFT here is also lower than Post #03's 144.4 ms C = 1 MaaS baseline (both using persistent TLS), reflecting Kuadrant/Authorino/Limitador auth overhead plus slightly longer ~91-token prompts.
+The enterprise condition is equally important: more aggressive quantization (INT8 or 4-bit) only wins in production when output quality stays inside the business's accuracy threshold. Post #03 tests FP16 vs. W8A8-INT8 across 411 Taiwan administrative law questions (30.7% vs. 29.4%, no significant drop detected, though 3B scores near 25% guessing so that exam alone does not clear INT8 for production). Single-user TTFT also varies across our posts (49.3 ms here vs. 80.3 ms in Post #02 and 144.4 ms in Post #03) because each harness used different prompts, gateway layers, and prefix-caching patterns, so do not compare those baselines directly.
 
 > **Give Each Model Variant Its Own Connection Secret**
 >
