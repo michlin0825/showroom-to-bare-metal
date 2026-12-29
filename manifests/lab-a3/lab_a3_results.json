@@ -2009,10 +2009,196 @@
     }
   },
   "ingestion_lifecycle_tests": {
-    "script": "manifests/lab-a3/15-test-ingestion-lifecycle.py",
-    "passed": 35,
-    "total": 35,
-    "failed": 0
+    "total": 37,
+    "passed": 37,
+    "failed": 0,
+    "cases": [
+      {
+        "test": "WH-01",
+        "status": "PASS",
+        "detail": "GET /healthz -> HTTP 200 ok"
+      },
+      {
+        "test": "WH-02",
+        "status": "PASS",
+        "detail": "POST non-PDF -> HTTP 200 ignored cleanly"
+      },
+      {
+        "test": "WH-03",
+        "status": "PASS",
+        "detail": "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)"
+      },
+      {
+        "test": "WH-04",
+        "status": "PASS",
+        "detail": "POST malformed JSON -> HTTP 500"
+      },
+      {
+        "test": "WH-05",
+        "status": "PASS",
+        "detail": "POST PDF before pipeline imported -> HTTP 500 (no silent drop)"
+      },
+      {
+        "test": "WH-06",
+        "status": "PASS",
+        "detail": "POST PDF with 0 pipeline versions -> HTTP 500"
+      },
+      {
+        "test": "WH-07",
+        "status": "PASS",
+        "detail": "POST valid PDF -> HTTP 200 triggered newest pipeline version"
+      },
+      {
+        "test": "ASCII-01",
+        "status": "PASS",
+        "detail": "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)"
+      },
+      {
+        "test": "BUG-02",
+        "status": "PASS",
+        "detail": "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker"
+      },
+      {
+        "test": "BUG-01A",
+        "status": "PASS",
+        "detail": "45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, 3 table chunks keep headers"
+      },
+      {
+        "test": "BUG-01B",
+        "status": "PASS",
+        "detail": "Blank OCR page fails closed with RuntimeError"
+      },
+      {
+        "test": "BUG-05",
+        "status": "PASS",
+        "detail": "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3"
+      },
+      {
+        "test": "DATE-01",
+        "status": "PASS",
+        "detail": "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected"
+      },
+      {
+        "test": "STAGE-01",
+        "status": "PASS",
+        "detail": "Future 116/01/01 amendment staged as scheduled on 115/12/29"
+      },
+      {
+        "test": "CRASH-01",
+        "status": "PASS",
+        "detail": "Crash during embedding leaves prior 115/11/23 active rule untouched"
+      },
+      {
+        "test": "IDEMP-01",
+        "status": "PASS",
+        "detail": "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)"
+      },
+      {
+        "test": "FAILCLOSED-01",
+        "status": "PASS",
+        "detail": "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed"
+      },
+      {
+        "test": "REVIVAL-01",
+        "status": "PASS",
+        "detail": "Re-uploading old 115/11/23 baseline blocked from reviving 9.67"
+      },
+      {
+        "test": "CRASH-02A",
+        "status": "PASS",
+        "detail": "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1"
+      },
+      {
+        "test": "CRASH-02B1",
+        "status": "PASS",
+        "detail": "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)"
+      },
+      {
+        "test": "CRASH-02B2",
+        "status": "PASS",
+        "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
+      },
+      {
+        "test": "CLAUSE-01",
+        "status": "PASS",
+        "detail": "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched"
+      },
+      {
+        "test": "AMEND-TBL-LEAK",
+        "status": "PASS",
+        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
+      },
+      {
+        "test": "SUPERSEDE-PROSE-ONLY",
+        "status": "PASS",
+        "detail": "Prose-only amendment retired old 9.67 prose while preserving untouched active table for review"
+      },
+      {
+        "test": "REVIVAL-KEEP-TABLE-01",
+        "status": "PASS",
+        "detail": "Re-uploading old baseline after prose-only edit kept 116/01/01 prose AND preserved untouched 9.67 table active"
+      },
+      {
+        "test": "SUPERSEDE-TABLE-REPLACED",
+        "status": "PASS",
+        "detail": "End-to-end parsed amendment with replacement TableItem (PictureItem ignored) retired old 9.67 table and activated new table"
+      },
+      {
+        "test": "REVIVAL-BLOCK-OLD-TABLE-01",
+        "status": "PASS",
+        "detail": "Re-uploading old baseline after table replacement blocked both old prose and old table"
+      },
+      {
+        "test": "SUPERSEDE-FULL",
+        "status": "PASS",
+        "detail": "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly"
+      },
+      {
+        "test": "SUPERSEDE-PRICE",
+        "status": "PASS",
+        "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
+      },
+      {
+        "test": "SAME-DATE-01",
+        "status": "PASS",
+        "detail": "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)"
+      },
+      {
+        "test": "SAME-DATE-ORDER-01",
+        "status": "PASS",
+        "detail": "Redelivering older same-date v1 after v2 kept v2 active and blocked v1 revival"
+      },
+      {
+        "test": "FSC-REVISED-01",
+        "status": "PASS",
+        "detail": "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active"
+      },
+      {
+        "test": "FSC-ORDER-01",
+        "status": "PASS",
+        "detail": "Redelivering older FSC draft after restated filing kept restated v2 active"
+      },
+      {
+        "test": "PICTURE-01",
+        "status": "PASS",
+        "detail": "Docling PictureItem (export_to_markdown='Image not available') excluded from table indexing"
+      },
+      {
+        "test": "TABLE-ORDER-01",
+        "status": "PASS",
+        "detail": "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67"
+      },
+      {
+        "test": "TABLE-CARRY-01",
+        "status": "PASS",
+        "detail": "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL"
+      },
+      {
+        "test": "SCORER-01",
+        "status": "PASS",
+        "detail": "Whole-number FSI scorer rejected 5/5 wrong answers (incl. 3.1 inside 763.1) and passed 4/4 true answers"
+      }
+    ]
   },
   "p04_live_verification": {
     "webhook_get": 200,
@@ -2752,6 +2938,69 @@
         }
       ],
       "picture_as_table_hits": 0
+    },
+    "live_query_969_pdl1": {
+      "collection": "taiwan_sovereign_rag",
+      "anns_field": "sparse_bm25",
+      "query": "9.69 PD-L1 給付條件",
+      "filter": "domain == \"nhia\" and status == \"active\"",
+      "latency_ms": 89.37,
+      "top5": [
+        {
+          "rank": 1,
+          "score": 15.4189,
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 82,
+          "clause_id": "9.101",
+          "chunk_kind": "prose",
+          "effective_date": "115/11/23",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.101 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.82 | 9.101.Tepotinib (如Tepmetko):(112/7/1、"
+        },
+        {
+          "rank": 2,
+          "score": 13.596,
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 51,
+          "clause_id": "9.69",
+          "chunk_kind": "table",
+          "effective_date": "115/11/23",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)] | 給付範圍 | 事審 代碼 | pe"
+        },
+        {
+          "rank": 3,
+          "score": 13.379,
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 76,
+          "clause_id": "9.91",
+          "chunk_kind": "prose",
+          "effective_date": "115/11/23",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.91 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.76 | 9.91.Dabrafenib (如Tafinlar)、Trametinib"
+        },
+        {
+          "rank": 4,
+          "score": 11.3407,
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 55,
+          "clause_id": "9.69",
+          "chunk_kind": "prose",
+          "effective_date": "115/11/23",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.55 | 9.69.免疫檢查點抑制劑(如 atezolizumab；nivolumab"
+        },
+        {
+          "rank": 5,
+          "score": 10.9904,
+          "source_file": "nhia-sec9-1151123.pdf",
+          "page_num": 50,
+          "clause_id": "9.69",
+          "chunk_kind": "prose",
+          "effective_date": "115/11/23",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.50 | 9.69.免疫檢查點抑制劑(如 atezolizumab；nivolumab"
+        }
+      ],
+      "pages_51_53_in_top5": [
+        51
+      ],
+      "table_hits_in_top5": 1
     }
   },
   "plane2_cathay60_v5": {
@@ -8620,10 +8869,195 @@
     }
   },
   "committed_unit_tests": {
-    "script": "manifests/lab-a3/15-test-ingestion-lifecycle.py",
-    "total": 35,
-    "passed": 35,
+    "total": 37,
+    "passed": 37,
     "failed": 0,
-    "note": "Added SAME-DATE-ORDER-01, FSC-ORDER-01, PICTURE-01, SUPERSEDE-PROSE-ONLY, SUPERSEDE-TABLE-REPLACED (Round 3)"
+    "cases": [
+      {
+        "test": "WH-01",
+        "status": "PASS",
+        "detail": "GET /healthz -> HTTP 200 ok"
+      },
+      {
+        "test": "WH-02",
+        "status": "PASS",
+        "detail": "POST non-PDF -> HTTP 200 ignored cleanly"
+      },
+      {
+        "test": "WH-03",
+        "status": "PASS",
+        "detail": "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)"
+      },
+      {
+        "test": "WH-04",
+        "status": "PASS",
+        "detail": "POST malformed JSON -> HTTP 500"
+      },
+      {
+        "test": "WH-05",
+        "status": "PASS",
+        "detail": "POST PDF before pipeline imported -> HTTP 500 (no silent drop)"
+      },
+      {
+        "test": "WH-06",
+        "status": "PASS",
+        "detail": "POST PDF with 0 pipeline versions -> HTTP 500"
+      },
+      {
+        "test": "WH-07",
+        "status": "PASS",
+        "detail": "POST valid PDF -> HTTP 200 triggered newest pipeline version"
+      },
+      {
+        "test": "ASCII-01",
+        "status": "PASS",
+        "detail": "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)"
+      },
+      {
+        "test": "BUG-02",
+        "status": "PASS",
+        "detail": "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker"
+      },
+      {
+        "test": "BUG-01A",
+        "status": "PASS",
+        "detail": "45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, 3 table chunks keep headers"
+      },
+      {
+        "test": "BUG-01B",
+        "status": "PASS",
+        "detail": "Blank OCR page fails closed with RuntimeError"
+      },
+      {
+        "test": "BUG-05",
+        "status": "PASS",
+        "detail": "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3"
+      },
+      {
+        "test": "DATE-01",
+        "status": "PASS",
+        "detail": "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected"
+      },
+      {
+        "test": "STAGE-01",
+        "status": "PASS",
+        "detail": "Future 116/01/01 amendment staged as scheduled on 115/12/29"
+      },
+      {
+        "test": "CRASH-01",
+        "status": "PASS",
+        "detail": "Crash during embedding leaves prior 115/11/23 active rule untouched"
+      },
+      {
+        "test": "IDEMP-01",
+        "status": "PASS",
+        "detail": "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)"
+      },
+      {
+        "test": "FAILCLOSED-01",
+        "status": "PASS",
+        "detail": "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed"
+      },
+      {
+        "test": "REVIVAL-01",
+        "status": "PASS",
+        "detail": "Re-uploading old 115/11/23 baseline blocked from reviving 9.67"
+      },
+      {
+        "test": "CRASH-02A",
+        "status": "PASS",
+        "detail": "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1"
+      },
+      {
+        "test": "CRASH-02B1",
+        "status": "PASS",
+        "detail": "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)"
+      },
+      {
+        "test": "CRASH-02B2",
+        "status": "PASS",
+        "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
+      },
+      {
+        "test": "CLAUSE-01",
+        "status": "PASS",
+        "detail": "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched"
+      },
+      {
+        "test": "AMEND-TBL-LEAK",
+        "status": "PASS",
+        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
+      },
+      {
+        "test": "SUPERSEDE-PROSE-ONLY",
+        "status": "PASS",
+        "detail": "Prose-only amendment retired old 9.67 prose while preserving untouched active table for review"
+      },
+      {
+        "test": "REVIVAL-KEEP-TABLE-01",
+        "status": "PASS",
+        "detail": "Re-uploading old baseline after prose-only edit kept 116/01/01 prose AND preserved untouched 9.67 table active"
+      },
+      {
+        "test": "SUPERSEDE-TABLE-REPLACED",
+        "status": "PASS",
+        "detail": "End-to-end parsed amendment with replacement TableItem (PictureItem ignored) retired old 9.67 table and activated new table"
+      },
+      {
+        "test": "REVIVAL-BLOCK-OLD-TABLE-01",
+        "status": "PASS",
+        "detail": "Re-uploading old baseline after table replacement blocked both old prose and old table"
+      },
+      {
+        "test": "SUPERSEDE-FULL",
+        "status": "PASS",
+        "detail": "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly"
+      },
+      {
+        "test": "SUPERSEDE-PRICE",
+        "status": "PASS",
+        "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
+      },
+      {
+        "test": "SAME-DATE-01",
+        "status": "PASS",
+        "detail": "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)"
+      },
+      {
+        "test": "SAME-DATE-ORDER-01",
+        "status": "PASS",
+        "detail": "Redelivering older same-date v1 after v2 kept v2 active and blocked v1 revival"
+      },
+      {
+        "test": "FSC-REVISED-01",
+        "status": "PASS",
+        "detail": "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active"
+      },
+      {
+        "test": "FSC-ORDER-01",
+        "status": "PASS",
+        "detail": "Redelivering older FSC draft after restated filing kept restated v2 active"
+      },
+      {
+        "test": "PICTURE-01",
+        "status": "PASS",
+        "detail": "Docling PictureItem (export_to_markdown='Image not available') excluded from table indexing"
+      },
+      {
+        "test": "TABLE-ORDER-01",
+        "status": "PASS",
+        "detail": "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67"
+      },
+      {
+        "test": "TABLE-CARRY-01",
+        "status": "PASS",
+        "detail": "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL"
+      },
+      {
+        "test": "SCORER-01",
+        "status": "PASS",
+        "detail": "Whole-number FSI scorer rejected 5/5 wrong answers (incl. 3.1 inside 763.1) and passed 4/4 true answers"
+      }
+    ]
   }
 }

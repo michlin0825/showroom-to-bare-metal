@@ -765,18 +765,61 @@ def run_pipeline_and_scorer_tests():
         assert len(old_967_tbl_act) == 1, old_967_tbl_act
         record("SUPERSEDE-PROSE-ONLY", "Prose-only amendment retired old 9.67 prose while preserving untouched active table for review")
 
-        # (iii-b) Amendment WITH a replacement table -> retires old table cleanly too!
+        # (iii-a) 3-step replay (REVIVAL-KEEP-TABLE-01): re-uploading old baseline AFTER a prose-only
+        # amendment MUST keep the 116/01/01 prose active, block old 115/11/23 prose, AND keep the
+        # untouched 9.67 table ACTIVE (never wipe the kept table!).
+        embed_milvus_delta_upsert(Art(ch_b9), Art(st_b9), "col", 1160101, Art(up_out))
+        act_967_prose_rep = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["chunk_kind"] != "table" and r["status"] == "active"]
+        act_967_tbl_rep = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["chunk_kind"] == "table" and r["status"] == "active"]
+        assert len(act_967_prose_rep) == 1 and act_967_prose_rep[0]["effective_date"] == "116/01/01", act_967_prose_rep
+        assert len(act_967_tbl_rep) == 1 and act_967_tbl_rep[0]["effective_date"] == "115/11/23", act_967_tbl_rep
+        record("REVIVAL-KEEP-TABLE-01", "Re-uploading old baseline after prose-only edit kept 116/01/01 prose AND preserved untouched 9.67 table active")
+
+        # (iii-b) End-to-End Stage 2 -> Stage 3 Amendment WITH a replacement data table (+ PictureItem trap):
+        # Parses a REAL amendment doc through docling_parse_normalize (zero hand-built kind="table" dicts!),
+        # confirms Stage 2 emits kind="table" on the replacement table while skipping PictureItem, and
+        # confirms Stage 3 retires the old 115/11/23 table and activates the new replacement table!
+        amt_pdf = os.path.join(td, "amend_tbl.pdf")
+        FakePdfReader.PAGES_BY_FILE[amt_pdf] = [FakePage("text " * 20), FakePage("table " * 20)]
+        fake_s3[("b", "nhia/nhia-amend-967-tbl-1160101.pdf")] = b"amt_real"
+        tri_amt = os.path.join(td, "amt.tri.json")
+        download_and_triage("b", "nhia/nhia-amend-967-tbl-1160101.pdf", "nhia", Art(amt_pdf), Art(tri_amt))
+        df_cmp = FakeDF(
+            ["修訂後給付規定", "原給付規定"],
+            [
+                ["9.1.1. Exemestane 新規：病人血紅素 9.5 g/dL 以下不得超過三年", "舊 9.1.1"],
+                ["9.67. Ponatinib 自116年1月1日生效納入新診斷 Ph+ ALL 與新版附表", "舊 9.67"],
+            ],
+        )
+        t_cmp = FakeTable(df=df_cmp, page_no=1)
+        t_rep_df = FakeDF(["藥品", "給付條件", "生效日"], [["Ponatinib", "新版表格條件", "116/01/01"]])
+        t_rep = FakeTable(md="| 藥品 | 給付條件 | 生效日 |\n| --- | --- | --- |\n| Ponatinib | 新版表格條件 | 116/01/01 |", df=t_rep_df, page_no=2)
+        pic_trap = FakePicture(page_no=2)
+        doc_hook["fn"] = lambda p, o: FakeDoc(
+            [t_cmp, pic_trap, t_rep],
+            tables=[t_cmp, t_rep],
+            md="修訂後給付規定 原給付規定 自116年1月1日生效",
+        )
         ch_amt, st_amt = os.path.join(td, "amt.ch.json"), os.path.join(td, "amt.st.json")
-        amt_chunks = list(am_chunks) + [{"text": "| 藥品 | 條件 |\n| --- | --- |\n| Ponatinib | 新版表格 |", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.67", "fiscal_year": "116", "effective_date": "116/01/01", "effective_date_int": 1160101, "doc_hash": "am_tbl_hash", "source_file": "nhia-amend-967-tbl-1160101.pdf", "page_num": 2, "chunk_kind": "table", "status": "active"}]
-        amt_chunks = [dict(c, doc_hash="am_tbl_hash") for c in amt_chunks]
-        amt_stats = dict(am_stats, doc_hash="am_tbl_hash", source_file="nhia-amend-967-tbl-1160101.pdf", source_ts=int(time.time()) + 10)
-        pathlib.Path(ch_amt).write_text(json.dumps(amt_chunks, ensure_ascii=False), "utf-8")
+        docling_parse_normalize(Art(amt_pdf), Art(tri_amt), Art(ch_amt), Art(st_amt))
+        amt_parsed = json.loads(pathlib.Path(ch_amt).read_text("utf-8"))
+        amt_stats = json.loads(pathlib.Path(st_amt).read_text("utf-8"))
+        amt_stats["source_ts"] = int(time.time()) + 10
         pathlib.Path(st_amt).write_text(json.dumps(amt_stats, ensure_ascii=False), "utf-8")
+        assert any(c["clause_id"] == "9.67" and c["chunk_kind"] == "table" and "新版表格條件" in c["text"] for c in amt_parsed), amt_parsed
+        assert all("Image not available" not in c["text"] for c in amt_parsed), amt_parsed
         embed_milvus_delta_upsert(Art(ch_amt), Art(st_amt), "col", 1160101, Art(up_out))
         old_967_tbl_act2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date_int"] == 1151123 and r["chunk_kind"] == "table" and r["status"] == "active"]
-        new_967_tbl_act2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["doc_hash"] == "am_tbl_hash" and r["chunk_kind"] == "table" and r["status"] == "active"]
+        new_967_tbl_act2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["doc_hash"] == amt_stats["doc_hash"] and r["chunk_kind"] == "table" and r["status"] == "active"]
         assert len(old_967_tbl_act2) == 0 and len(new_967_tbl_act2) == 1, (old_967_tbl_act2, new_967_tbl_act2)
-        record("SUPERSEDE-TABLE-REPLACED", "Amendment supplying a replacement table retired old 9.67 table and activated new table")
+        record("SUPERSEDE-TABLE-REPLACED", "End-to-end parsed amendment with replacement TableItem (PictureItem ignored) retired old 9.67 table and activated new table")
+
+        # (iii-c) 3-step replay (REVIVAL-BLOCK-OLD-TABLE-01): re-uploading old baseline AFTER a replacement table
+        # arrived MUST block BOTH old prose AND old table, keeping the 116/01/01 replacement table active!
+        embed_milvus_delta_upsert(Art(ch_b9), Art(st_b9), "col", 1160101, Art(up_out))
+        act_967_tbl_after = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["chunk_kind"] == "table" and r["status"] == "active"]
+        assert len(act_967_tbl_after) == 1 and act_967_tbl_after[0]["doc_hash"] == amt_stats["doc_hash"], act_967_tbl_after
+        record("REVIVAL-BLOCK-OLD-TABLE-01", "Re-uploading old baseline after table replacement blocked both old prose and old table")
 
         # (i) Upload a newer full Chapter 9 (116/06/01) -> retires prior 116/01/01 clause 9.67!
         new9_pdf = os.path.join(td, "new9.pdf")
@@ -917,8 +960,38 @@ def run_pipeline_and_scorer_tests():
 
 
 def main():
-    run_webhook_tests()
-    run_pipeline_and_scorer_tests()
+    if "--check-branches" in sys.argv:
+        hits = set()
+        target_name = PIPE_PATH.name
+
+        def _tracer(frame, event, arg):
+            if event == "line" and pathlib.Path(frame.f_code.co_filename).name == target_name:
+                hits.add(frame.f_lineno)
+            return _tracer
+
+        run_webhook_tests()
+        sys.settrace(_tracer)
+        try:
+            run_pipeline_and_scorer_tests()
+        finally:
+            sys.settrace(None)
+        pipe_lines = PIPE_PATH.read_text(encoding="utf-8").splitlines()
+        core_ranges = [("Stage 2 amend/parse (390-615)", 390, 615), ("Stage 3 revival/upsert (760-965)", 760, 965)]
+        print(f"\n=== DEAD-BRANCH AUDIT ({target_name}: {len(hits)} executed lines) ===")
+        for lbl, lo, hi in core_ranges:
+            unhit = [
+                (i, pipe_lines[i - 1])
+                for i in range(lo, min(hi, len(pipe_lines)) + 1)
+                if i not in hits
+                and pipe_lines[i - 1].strip()
+                and not pipe_lines[i - 1].lstrip().startswith(("#", '"', "'", ")", "]", "}", "f'", 'f"', "else:"))
+            ]
+            print(f"  {lbl}: {len(unhit)} unhit lines")
+            for i, txt in unhit[:25]:
+                print(f"    L{i:3d}: {txt}")
+    else:
+        run_webhook_tests()
+        run_pipeline_and_scorer_tests()
     summary = {"total": len(RESULTS), "passed": len(RESULTS), "failed": 0, "cases": RESULTS}
     print(f"\nALL {summary['passed']}/{summary['total']} ADVERSARIAL LIFECYCLE & WEBHOOK TESTS PASSED!")
     if "--export" in sys.argv:

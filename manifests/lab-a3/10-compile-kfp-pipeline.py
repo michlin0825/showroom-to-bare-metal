@@ -387,38 +387,78 @@ def docling_parse_normalize(
 
     # 1. Domain Profile: NHIA 2-column Amendment
     # Fixes #04-5 (multi-clause split), #05-1 (full 9.1.1 sub-clause), #05-2 (line-start anchor),
-    # #05-3 (dynamic divider from old-rule header + leak check on BOTH table and bbox routes), #05-5 (real block page_no)
+    # #05-3 (dynamic divider from old-rule header + leak check on BOTH table and bbox routes),
+    # #05-5 (real block page_no), & R4-1 (standalone replacement data tables emitted as kind="table")
     amendment_route = ""
     if domain == "nhia" and is_amendment:
-        active_items = []  # list of (orig_pg, text)
+        ordered_events = []  # list of (ev_kind, orig_pg, payload) where ev_kind in ("prose", "table")
         for d_obj, pmap, was_ocr in doc_runs:
-            if d_obj.tables:
-                amendment_route = "table"
-                for tbl in d_obj.tables:
-                    orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
-                    df = tbl.export_to_dataframe(doc=d_obj)
-                    if df.shape[1] >= 2:
-                        col0_hdr = re.sub(r"\s+", "", str(df.columns[0]))
-                        if OLD_HDR in col0_hdr:
+            cmp_table_ids = set()
+            for tbl in getattr(d_obj, "tables", []):
+                df_chk = tbl.export_to_dataframe(doc=d_obj)
+                if df_chk is None or df_chk.shape[1] < 2:
+                    continue
+                hdr_join = "".join(re.sub(r"\s+", "", str(c)) for c in df_chk.columns)
+                first_vals = []
+                for r_i, (_, r_obj) in enumerate(df_chk.iterrows()):
+                    if r_i >= 2:
+                        break
+                    for c_i in range(len(df_chk.columns)):
+                        first_vals.append(re.sub(r"\s+", "", str(r_obj.iloc[c_i])))
+                first_rows = "".join(first_vals)
+                if NEW_HDR in hdr_join or OLD_HDR in hdr_join or NEW_HDR in first_rows or OLD_HDR in first_rows:
+                    cmp_table_ids.add(id(tbl))
+
+            seen_tbl_ids = set()
+
+            def _emit_amend_table(tbl_obj):
+                seen_tbl_ids.add(id(tbl_obj))
+                orig_pg = pmap.get(int(tbl_obj.prov[0].page_no), 1) if getattr(tbl_obj, "prov", None) else 1
+                if id(tbl_obj) in cmp_table_ids:
+                    df = tbl_obj.export_to_dataframe(doc=d_obj)
+                    col0_hdr = re.sub(r"\s+", "", str(df.columns[0]))
+                    if OLD_HDR in col0_hdr:
+                        raise RuntimeError(
+                            f"Old-column header '{OLD_HDR}' detected in Column 0 on p.{orig_pg} of '{fname}'."
+                        )
+                    for v in df.iloc[:, 0].tolist():
+                        sv = str(v).strip()
+                        if was_ocr:
+                            sv = strip_cjk_ocr_spaces(sv)
+                        if not sv:
+                            continue
+                        if OLD_HDR in re.sub(r"\s+", "", sv):
                             raise RuntimeError(
-                                f"Old-column header '{OLD_HDR}' detected in Column 0 on p.{orig_pg} of '{fname}'."
+                                f"Old-column text leaked into Column 0 cell on p.{orig_pg} of '{fname}'."
                             )
-                        for v in df.iloc[:, 0].tolist():
-                            sv = str(v).strip()
-                            if was_ocr:
-                                sv = strip_cjk_ocr_spaces(sv)
-                            if not sv:
-                                continue
-                            if OLD_HDR in re.sub(r"\s+", "", sv):
-                                raise RuntimeError(
-                                    f"Old-column text leaked into Column 0 cell on p.{orig_pg} of '{fname}'."
-                                )
-                            active_items.append((orig_pg, sv))
+                        ordered_events.append(("prose", orig_pg, sv))
+                else:
+                    md_tbl = tbl_obj.export_to_markdown(doc=d_obj)
+                    if was_ocr:
+                        md_tbl = strip_cjk_ocr_spaces(md_tbl)
+                    if OLD_HDR in re.sub(r"\s+", "", md_tbl):
+                        raise RuntimeError(
+                            f"Old-column text leaked into replacement table on p.{orig_pg} of '{fname}'."
+                        )
+                    ordered_events.append(("table", orig_pg, md_tbl))
+
+            if cmp_table_ids:
+                amendment_route = "table"
+                for item, _lvl in d_obj.iterate_items():
+                    label = getattr(item, "label", "")
+                    if str(label).lower().endswith("table") or item.__class__.__name__ == "TableItem":
+                        _emit_amend_table(item)
+                for tbl in getattr(d_obj, "tables", []):
+                    if id(tbl) not in seen_tbl_ids:
+                        _emit_amend_table(tbl)
             else:
                 amendment_route = "header_bbox"
                 # Dynamic per-page divider from OLD_HDR bbox.l (Bug #05-3 fix!)
                 page_div = {}
                 for item, _lvl in d_obj.iterate_items():
+                    label = getattr(item, "label", "")
+                    if str(label).lower().endswith("table") or item.__class__.__name__ == "TableItem":
+                        continue
                     txt = (getattr(item, "text", "") or "").strip()
                     prov = getattr(item, "prov", None)
                     if not txt or not prov:
@@ -427,6 +467,10 @@ def docling_parse_normalize(
                     if OLD_HDR in re.sub(r"\s+", "", txt):
                         page_div[pno] = float(prov[0].bbox.l) - 4.0
                 for item, _lvl in d_obj.iterate_items():
+                    label = getattr(item, "label", "")
+                    if str(label).lower().endswith("table") or item.__class__.__name__ == "TableItem":
+                        _emit_amend_table(item)
+                        continue
                     txt = (getattr(item, "text", "") or "").strip()
                     prov = getattr(item, "prov", None)
                     if not txt or not prov:
@@ -448,13 +492,22 @@ def docling_parse_normalize(
                         raise RuntimeError(
                             f"Old-column header leaked past dynamic divider (x={div_x:.1f}) on p.{pno} of '{fname}'."
                         )
-                    active_items.append((pmap.get(pno, 1), txt))
+                    ordered_events.append(("prose", pmap.get(pno, 1), txt))
+                for tbl in getattr(d_obj, "tables", []):
+                    if id(tbl) not in seen_tbl_ids:
+                        _emit_amend_table(tbl)
 
         # Split active column by EVERY line-anchored clause header (multi-clause safe!)
+        # and bind any standalone replacement data tables to their preceding clause as kind="table".
         clause_groups = {}  # (clause_id, page_no) -> [lines]
+        amend_tables = []   # list of (clause_id, page_no, md_tbl)
         cur_cid = None
-        for pg_no, block_txt in active_items:
-            for ln in block_txt.splitlines():
+        for ev_kind, pg_no, payload in ordered_events:
+            if ev_kind == "table":
+                if cur_cid:
+                    amend_tables.append((cur_cid, pg_no, payload))
+                continue
+            for ln in payload.splitlines():
                 ln_s = ln.strip()
                 if not ln_s:
                     continue
@@ -481,7 +534,19 @@ def docling_parse_normalize(
                 effective_date,
                 kind="nhia_amendment",
             )
-        print(f"[NHIA-AMEND] Clauses={supersede_clauses} effective={effective_date} chunks={len(chunks)}")
+        for t_idx, (cid, pg_no, md_tbl) in enumerate(amend_tables, 1):
+            add_chunks(
+                md_tbl,
+                pg_no,
+                f"\u4fee\u8a02\u9644\u8868#{t_idx}(TableFormer)",
+                cid,
+                effective_date,
+                kind="table",
+            )
+        print(
+            f"[NHIA-AMEND] Clauses={supersede_clauses} effective={effective_date} "
+            f"chunks={len(chunks)} tables={len(amend_tables)}"
+        )
 
     # 2. Domain Profile: NHIA Price Table (Bug #05-6: per-row effective date, reject undated rows!)
     elif domain == "nhia" and is_price_table:
@@ -692,11 +757,14 @@ def embed_milvus_delta_upsert(
         "doc_hash", "source_file", "page_num", "chunk_kind", "status",
     ] + (["ingested_at_ts"] if has_ts else [])
 
-    # Step 1 (Revival & Same-Date/Restated Order Guard):
+    # Step 1 (Revival & Same-Date/Restated Order Guard - table-aware):
     # Never let an older effective date, older upload timestamp, or previously superseded doc_hash
-    # reactivate and overwrite a newer active version!
+    # reactivate and overwrite a newer active version. Keep an untouched baseline table active if
+    # only a prose-only amendment (chunk_kind == "nhia_amendment") arrived for that clause.
     newer_clause_dates = {}
+    newer_table_dates = {}
     blocked_cids = set()
+    blocked_table_cids = set()
     blocked_fsc = False
     if stats["domain_profile"] == "nhia":
         cids_in_doc = sorted({c["clause_id"] for c in chunks if c["clause_id"] != "GENERAL"})
@@ -705,27 +773,35 @@ def embed_milvus_delta_upsert(
             cur_rows = client.query(
                 collection_name=collection_name,
                 filter=filt,
-                output_fields=["effective_date_int", "doc_hash"] + (["ingested_at_ts"] if has_ts else []),
+                output_fields=["effective_date_int", "doc_hash", "chunk_kind"] + (["ingested_at_ts"] if has_ts else []),
                 limit=200,
             )
             other_active = [r for r in cur_rows if r.get("doc_hash") != stats["doc_hash"]]
             max_other = max((int(r.get("effective_date_int", 0)) for r in other_active), default=0)
             if max_other > 0:
                 newer_clause_dates[cid] = max_other
+            other_tbl_or_full = [r for r in other_active if r.get("chunk_kind") != "nhia_amendment"]
+            max_other_tbl = max((int(r.get("effective_date_int", 0)) for r in other_tbl_or_full), default=0)
+            if max_other_tbl > 0:
+                newer_table_dates[cid] = max_other_tbl
             c_eff_cid = max((int(c.get("effective_date_int", 0)) for c in chunks if c["clause_id"] == cid), default=0)
             same_day_other = [r for r in other_active if int(r.get("effective_date_int", 0)) == c_eff_cid]
             if same_day_other:
                 if has_ts and max(int(r.get("ingested_at_ts", 0)) for r in same_day_other) > incoming_ts:
                     blocked_cids.add(cid)
+                    if any(r.get("chunk_kind") != "nhia_amendment" and int(r.get("ingested_at_ts", 0)) > incoming_ts for r in same_day_other):
+                        blocked_table_cids.add(cid)
                 else:
                     prior_self_sup = client.query(
                         collection_name=collection_name,
                         filter=f'domain == "nhia" and clause_id == "{cid}" and doc_hash == "{stats["doc_hash"]}" and status == "superseded"',
-                        output_fields=["id"],
-                        limit=1,
+                        output_fields=["id", "chunk_kind"],
+                        limit=20,
                     )
                     if prior_self_sup:
                         blocked_cids.add(cid)
+                        if any(r.get("chunk_kind") == "table" for r in prior_self_sup):
+                            blocked_table_cids.add(cid)
     elif stats["domain_profile"] == "fsc" and stats.get("source_file") and chunks:
         comp = chunks[0].get("company_code", "")
         src_f = stats["source_file"]
@@ -754,7 +830,10 @@ def embed_milvus_delta_upsert(
     for c in chunks:
         cid = c["clause_id"]
         c_eff = int(c.get("effective_date_int", 0))
-        if (cid in newer_clause_dates and c_eff < newer_clause_dates[cid]) or (cid in blocked_cids) or blocked_fsc:
+        is_tbl = c.get("chunk_kind") == "table"
+        max_newer = newer_table_dates.get(cid, 0) if is_tbl else newer_clause_dates.get(cid, 0)
+        is_blocked_cid = (cid in blocked_table_cids) if is_tbl else (cid in blocked_cids)
+        if (max_newer > 0 and c_eff < max_newer) or is_blocked_cid or blocked_fsc:
             c["status"] = "superseded"
             revival_blocked += 1
         elif stats["domain_profile"] == "nhia" and c_eff > eff_today_roc:

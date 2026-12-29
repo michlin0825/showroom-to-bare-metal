@@ -49,7 +49,7 @@ Auditing **all 60 verbatim answers** on both models (`lab_a3_results.json`) surf
 
 _Figure 2: Real Cathay 2882 tables (p.14 & p.26) beside verbatim outputs — showing 3B fabricating Bank NPL ratios on HO-44 vs. 120B clean refusal, and how row-aware trimming cured FSI-08._
 
-> **Key Takeaway:** Retrieval brings candidate pages into the prompt, yet real annual reports produce misses and incomplete chunks. Reasoning capacity separates honest refusal from confident fabrication when a detail is absent.
+> **Key Takeaway:** Retrieval brings candidate pages into the prompt, yet real annual reports produce misses and incomplete chunks. In this test, the larger model refused where the smaller one guessed.
 
 ---
 
@@ -77,7 +77,7 @@ Walking each checkpoint shows what earned its keep and what did not:
 - **CPU Cross-Encoder Reranker (mMARCO, top-8 -> top-3):** Adding dense + CPU mMARCO onto `chinese` BM25 took 1,173.8 ms (335× slower) for just +1 net hit out of 48 (58.3% to 60.4%, p = 1.0), though Rank-1 rose from 39.6% to 47.9%. Auditing the static `top_score < 2.5` gate across all 60 queries showed it blocked 9/12 traps while **falsely blocking 7/48 (14.6%) valid questions** (HO-02, HO-06).
 - **Why SentR@3 settled at 58.3%:** Condensed subsidiary tables (p.50–81) omitted the subsidiary name inside the table chunk, and 520-char trimming clipped valid lines on HO-06 (CTO roster) and HO-12 (`full_hit = True`, `sent_hit = False`).
 
-Enabling Milvus's native `chinese` BM25 analyzer and zero-millisecond scalar pre-filter takes nine lines:
+The key settings for Milvus's native `chinese` BM25 analyzer and scalar pre-filter are:
 
 ```python
 # Condensed from manifests/lab-a3/13-run-plane1-and-plane2-proofs.py
@@ -105,7 +105,7 @@ Because `chinese` BM25 matched hybrid reranking at 3.5 ms without false blocks, 
 
 We committed all 60 stratified Cathay 2882 questions (`cathay_2882_eval_60.json`) before this run — 20 carried over from our first run (`FSI-01..10`, `HO-01..10`) and **40 brand-new unseen questions (`HO-11..HO-50`: 30 real + 10 traps)**. We later fixed an exact-number grading bug and regraded every saved answer uniformly (terse "無" fails for every model; explicit refusal wording is required).
 
-The clearest summary splits all 60 queries by whether the answer sat in the sent text (120B's caution carried a recall cost, refusing three answerable questions `HO-02`, `HO-05`, and `HO-07` where subsidiary attribution was sparse):
+The clearest summary splits all 60 queries by whether the answer sat in the sent text (120B's caution carried a recall cost, refusing three answerable questions `HO-02`, `HO-05`, and `HO-07`):
 
 | Retrieved Context Condition (N = 60) | 3B RAG Pass (Wrong Figs) | 120B RAG Pass (Wrong Figs) | What Actually Happened |
 | :--- | ---: | ---: | :--- |
@@ -123,13 +123,13 @@ Here is the full 6-arm scorecard across all 60 questions after exact-number grad
 | 3B Chinese BM25 RAG (8 GB local) | 23 / 48 | 8 / 12 | 31 / 60 (51.7% · 15 wrong figs / 20 facts) |
 | **120B Chinese BM25 RAG (same chunks)** | **26 / 48** | **12 / 12** | **38 / 60 (63.3% · 1 wrong fig / 2 facts)** |
 
-Most major statistical comparisons cleared p < 0.05 under exact two-sided paired McNemar tests:
-- **Fabrication Gap (p = 0.00012 / p = 0.000008):** On identical chunks, 3B produced 15 wrong numeric figures versus 1 for 120B (14 vs. 0 discordant pairs), and 20 total wrong facts versus 2 (18 vs. 0 pairs).
-- **40 Brand-New Unseen Questions (`HO-11..HO-50`):** Restricting to the 40 unseen questions (30 real + 10 traps), 120B passed 25/40 vs. 20/40 for 3B, with **11 wrong figures vs. 0 (p = 0.0010)** and **15 wrong facts vs. 0 (p = 0.00006)**.
-- **The Missing-Detail Trap Paradox:** Without RAG, 3B refused 12/12 traps (0/48 real). Adding RAG dropped 3B's trap safety to 8/12, baiting it into fabricating numbers on 3 of 4 missing-detail traps whenever search returned a related page; 120B held 12/12 (100%).
-- **Grounded 3B vs. Baselines:** Grounded 3B beat ungrounded 3B (31/60 vs. 12/60, p = 0.00031), ungrounded 120B (31/60 vs. 14/60, p = 0.00151), and Naive top-3 (31/60 vs. 20/60, p = 0.0433). On identical chunks, 120B led 3B by +11.7 points (38/60 vs. 31/60, p = 0.0654 — directional on total pass rate, decisive on error avoidance).
+Most paired comparisons cleared p < 0.05 under exact two-sided McNemar tests:
+- **Fabrication Gap (p = 0.00012 / p = 0.000008):** On identical chunks, 3B produced 15 wrong figures vs. 1 for 120B (14 vs. 0 pairs), and 20 wrong facts vs. 2 (18 vs. 0).
+- **40 Unseen Questions (`HO-11..HO-50`):** Across the 40 brand-new questions (30 real + 10 traps), 120B passed 25/40 vs. 20/40 for 3B, with **11 wrong figures vs. 0 (p = 0.0010)** and **15 wrong facts vs. 0 (p = 0.00006)**.
+- **Missing-Detail Trap Paradox:** Adding RAG dropped 3B's trap refusal from 12/12 to 8/12, baiting it into inventing figures on 3 of 4 missing-detail traps; 120B held 12/12 (100%).
+- **Grounded 3B vs. Baselines:** Grounded 3B beat ungrounded 3B (p = 0.00031), ungrounded 120B (p = 0.00151), and Naive top-3 (p = 0.0433). On identical chunks, 120B led 3B by +11.7 points (p = 0.0654 — directional on pass rate, decisive on errors).
 
-Figure 4 summarizes the 60-question benchmark alongside the answer-present vs. missing-context split.
+Figure 4 summarizes the full 60-question benchmark and context split.
 
 ![Stratified 60-question Cathay Financial 2882 benchmark chart comparing all six arms showing 120B Chinese BM25 RAG at 63.3% (38/60) with 1 wrong figure vs 3B Chinese BM25 RAG at 51.7% (31/60) with 15 wrong figures at p=0.00012 and 13 of 15 occurring when search missed or hit traps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07a-scale-vs-retrieval-2x2-hero.png?v=8)
 
@@ -144,7 +144,7 @@ Breaking the 60 results down by question category turns one aggregate percentage
 | Normal text facts (Easy, 9) | 7 / 9 (0 / 0) | 8 / 9 (0 / 0) | 3B matches closely with zero fabrications |
 | Single table figure (Easy, 15) | 6 / 15 (6 / 7) | 5 / 15 (0 / 0) | Unlabeled tables: 3B guessed (and misnamed chair on HO-15); 120B refused cautiously |
 | Two figures / parts (Med, 12) | 6 / 12 (4 / 4) | 7 / 12 (0 / 0) | 3B mixed holding vs. bank/SITE figures (FSI-06, FSI-07, HO-04, HO-12) |
-| Similar subsidiary names (Hard, 9) | 4 / 9 (2 / 5) | 4 / 9 (1 / 2) | 3B got 1/6 on executive questions and swapped profit/EPS on HO-40; 120B tripped on unlabeled FSI-04 & trimmed HO-06 |
+| Similar subsidiary names (Hard, 9) | 4 / 9 (2 / 5) | 4 / 9 (1 / 2) | 3B got 1/6 on executive questions and gave wrong profit and EPS on HO-40; 120B tripped on unlabeled FSI-04 & trimmed HO-06 |
 | Scanned CPA page (Hard, 3) | 0 / 3 (0 / 1) | 2 / 3 (0 / 0) | 3B invented 3 generic audit items on HO-29 and dropped two-part halves |
 | **Missing-detail traps (Trap, 4)** | **1 / 4 (3 / 3)** | **4 / 4 (0 / 0)** | **3B invented 32.6% NPL, NT$10M salary, 12-mo bonus; 120B refused all 4** |
 | Wrong-year / Wrong-co traps (8) | 7 / 8 (0 / 0) | 8 / 8 (0 / 0) | Both models handled obvious year/company mismatches cleanly |
