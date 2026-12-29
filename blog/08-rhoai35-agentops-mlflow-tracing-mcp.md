@@ -268,10 +268,9 @@ The table below records verified feature support tiers as of December 2026:
 
 | Platform Component | Status (Dec 2026) | Role in Sovereign AgentOps |
 | :--- | :---: | :--- |
-| **RHOAI 3.5.6 EvalHub v1, KServe + vLLM, NetworkPolicy** | GA | GA in RHOAI 3.5; running on this lab node (below Red Hat's supported size) |
+| **RHOAI 3.5.6 EvalHub v1, KServe + vLLM, Core MaaS, NetworkPolicy** | GA | GA in RHOAI 3.5; running on this lab node (below Red Hat's supported size) |
 | **RHOAI 3.5.6 MLflow 3.14** (`mlflowoperator`) | Managed since 3.4 | Embedded tracing & eval ledger (SQLite PVC in lab; HA PG + S3 in prod) |
-| **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy (verify channel before upgrading from 3.5.6) |
-| **Red Hat AI 3.6 OpenShell** | Technology Preview | Announced Dec 8, 2026; adds sandboxed execution & delegated credentials |
+| **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy on Figure 10's MCP boundary (verify channel before upgrading from 3.5.6) |
 
 > **Production Guardrails Beyond This Benchmark**
 >
