@@ -272,7 +272,6 @@ The table below records verified feature support tiers as of December 2026:
 | **RHOAI 3.5.6 MLflow 3.14** (`mlflowoperator`) | Managed since 3.4 | Embedded tracing & eval ledger (SQLite PVC in lab; HA PG + S3 in prod) |
 | **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy (verify channel before upgrading from 3.5.6) |
 | **Red Hat AI 3.6 OpenShell** | Technology Preview | Announced Dec 8, 2026; adds sandboxed execution & delegated credentials |
-| **Amazon Bedrock AgentCore** *(vs. Agents Classic)* | GA *(Classic: maint. Jul 30, 2026)* | AWS benchmark (8h microVM / 14d Instance max lifetime); Agents Classic closed to new users |
 
 > **Production Guardrails Beyond This Benchmark**
 >
