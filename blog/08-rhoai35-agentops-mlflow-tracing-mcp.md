@@ -98,7 +98,7 @@ Filtering MLflow's Evaluation runs tab by `metrics.total = 7` preserves both run
 
 _Figure 3: RHOAI 3.5.6 MLflow 3.14 Evaluation runs filtered by `metrics.total = 7` — showing a second run reproduced the exact same scores (3,202.8 ms vs. 3,208.5 ms, 100% vs. 28.6%)._
 
-> **Key Takeaway:** Passing happy-path tool tests proves only baseline wiring — metric-swap checks, DROP TABLE denial, root ERROR traces, and `(thread_id, checkpoint_id)` race locks close real enterprise audit gaps.
+> **Key Takeaway:** Passing happy-path tests only proves the wiring works. Closing real enterprise audit gaps requires adversarial tests that try to swap numbers, delete logs, break tools, and race approvals.
 
 ---
 
@@ -236,7 +236,7 @@ Four concrete bare-metal Kubernetes plumbing scars carry straight into enterpris
 * Cause: Runtime downloads couple pod boot to PyPI, and EvalHub registers its MLflow workspace on initial boot.
 * Fix: Pre-bake worker dependencies into `sr-a5-builds/agentops-worker:latest` (pin by digest in production), grant `system:image-puller`, and gate `03-evalhub.yaml` behind `deploy/mlflow` Ready.
 
-> **Key Takeaway:** Most self-hosted AgentOps failures surface in Kubernetes and database plumbing — kubelet `$$` escaping, additive NetworkPolicy unions, schema ownership, and loose 3B tool contracts — not inside LangGraph itself.
+> **Key Takeaway:** Most self-hosted AgentOps failures happen in Kubernetes and database plumbing, not inside LangGraph. Escape handling, network policies, table ownership, and tool contracts cause the real outages.
 
 ---
 
