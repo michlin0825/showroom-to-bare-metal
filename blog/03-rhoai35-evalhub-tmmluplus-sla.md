@@ -161,13 +161,20 @@ Next, we ran our full-split regional legal evaluation.
 
 ---
 
-## 4. Full 4 × 411 Taiwan TMMLU+ Gate: Quantization, Scale, & Reasoning Tax
+## 4. 411-Question Taiwan Law Evaluation: INT8 & Reasoning Cost
 
 Regulated AI in Taiwan operates under the FSC *(Financial Supervisory Commission)* Financial AI Guidelines (June 20, 2024) and Taiwan's Artificial Intelligence Basic Act (effective January 14, 2026), alongside MODA *(Ministry of Digital Affairs)* and NSTC *(National Science and Technology Council)* guidance on lifecycle validation and risk governance. Separately, many Taiwanese enterprises enforce internal supply-chain policies preferring non-PRC model weights.
 
 Built by iKala and NYCU *(National Yang Ming Chiao Tung University)* across 66 subjects, TMMLU+ offers a reproducible zh-TW screening floor alongside TMLU and TAIDE-Bench (never replacing private golden sets). Registering a custom EvalHub provider (`08-evalhub-tmmluplus-provider.json`, threshold 0.60) returned HTTP 201, yet execution failed with `Dataset scripts are no longer supported, but found tmmluplus.py` because Hugging Face `datasets >= 4.0` blocks legacy Python scripts.
 
-Without weakening container security, `eval-tmmluplus-csv.py` streams all 411 official `administrative_law_test.csv` rows through MaaS across four matched arms (temperature = 0.0, identical zh-TW prompt): Local 3B FP16 (`06`, max_tokens = 16), Local 3B W8A8-INT8 (`06b`, exact Post #01 digest, max_tokens = 16), Cloud 120B `enable_thinking: false` (max_tokens = 16), and Cloud 120B `enable_thinking: true` (max_tokens = 2500, workers = 12). Nemotron 3.5 Super provides non-PRC NVIDIA weights (distilled from broad synthetic corpora). We lifted Gold's quota for the sweeps, then restored `07-external-nim-and-maas-tiers.yaml`.
+Without weakening container security, `eval-tmmluplus-csv.py` streams all 411 official `administrative_law_test.csv` rows through MaaS at temperature = 0.0 across four matched arms:
+
+- **Local 3B FP16:** `06-sr-a2-project-and-llama32.yaml`, max_tokens = 16
+- **Local 3B W8A8-INT8:** `06b-llama32-int8-eval.yaml` (Post #01 digest), max_tokens = 16
+- **Cloud 120B (thinking Off):** `enable_thinking: false`, max_tokens = 16
+- **Cloud 120B (thinking On):** `enable_thinking: true`, max_tokens = 2500, 12 workers
+
+Nemotron 3.5 Super provides non-PRC NVIDIA weights distilled from broad synthetic corpora. We lifted Gold's quota for the sweeps, then restored `07-external-nim-and-maas-tiers.yaml`.
 
 Running `eval-tmmluplus-csv.py --summary` on `lab_a2_tmmluplus_411.json` produced our matched 4 × 411 scorecard and exact paired McNemar matrix:
 
@@ -202,13 +209,13 @@ Next, we tested concurrency — and caught a classic benchmarking trap in how lo
 
 ---
 
-## 5. Steady-State vs. Start-Up Burst Concurrency, Quota Wall, & 15-Min Soak
+## 5. Concurrency Reality Check: Steady State vs. Start-Up Bursts
 
 Short concurrency sweeps hide two traps: repeated prompts let vLLM's Automatic Prefix Caching skip prefill work, and firing all `C` workers at the exact same millisecond lets the opening launch wave alone dominate `p95`.
 
 Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts, `max_tokens = 128`, persistent verified TLS, `--enforce-eager`; full table in `lab_a2_concurrency_v2.json`) looked like a C = 12 knee: FP16 held under 500 ms at C = 12 (439–461 ms) and breached at C = 16 (654–698 ms; INT8 reached 493.6 tok/s yet still hit 546–611 ms). Then the math gave it away: `5%` of `200` is `10` requests, so from `C = 12` up, **the single `t = 0` launch wave alone filled the entire `p95` tail**, and vLLM's average queue metric (`0.0 ms`) could mask that opening burst.
 
-### Separating Start-Up Burst From Steady State (C = 12..24 + Live Pod CPU)
+### Four-Minute Sustained Sweeps + Live Pod CPU (C = 12..24)
 
 With Gold's quota lifted, we ran four 4-minute sustained runs (C = 12, 16, 20, 24; 90 s cool-down; 3,339/3,339 HTTP 200) while sampling `oc adm top pods -A` every 20 s (`lab_a2_steady_c12..24.json`, `lab_a2_steady_cpu.log`). Separating Minute 1 (Burst) from Minutes 2–4 (Steady State) flipped the verdict:
 
@@ -216,7 +223,7 @@ With Gold's quota lifted, we ran four 4-minute sustained runs (C = 12, 16, 20, 2
 
 *Figure 5: FP16 4-minute sustained concurrency comparing start-up burst p95 (Minute 1) against steady-state p95 (Minutes 2–4) and steady throughput.*
 
-Here are the exact steady-state, burst, KV cache, and live pod CPU readings:
+Here are the exact steady-state, burst, Peak KV, and live pod CPU readings:
 
 | FP16 Level (4 Min/Level) | Burst p95 (Min 1) | Steady p95 (Min 2–4) | Steady tok/s · Peak KV · Peak CPU |
 | :--- | ---: | ---: | :--- |
@@ -231,16 +238,29 @@ Three findings jump off those live readings:
 - **Synchronized bursts breached 500 ms everywhere (600–1,112 ms):** When 12–24 users hit Send in the same millisecond, TTFT p95 jumps to 600–1,112 ms. Reporting both metrics prevents under-sizing steady capacity or missing burst spikes.
 - **Live pod CPU ruled out gateway saturation in steady state — Peak KV is the rising wall:** At C = 24, 20-second `oc adm top pods` samples peaked at 2.15 of 8 vCPUs (`llama-32-3b`: 1,102m, `authorino`: 866m, `maas-default-gateway`: 136m, `router-default`: 42m, `limitador`: 4m — coarse 20 s polling does not rule out a first-second launch spike). Instead, FP16's Peak KV cache climbed 38% -> 49% -> 72% -> 77% of 4,208 slots — right where W8A8-INT8 (+24,176 KV slots) pays off once cleared on a domain benchmark.
 
-### Five-Minute Gold Quota Wall vs. 15-Minute Thermal Soak
+> **Key Takeaway:** Separating launch bursts (600–1,112 ms) from steady state showed our 8 GB GPU held under 500 ms through C = 24 (324 ms avg p95, 481 tok/s, 77% Peak KV, 2.15 cores).
 
-Next, we ran (A) five minutes at C = 16 on our unmodified Post #02 20,000 tok/min Gold key, and (B) fifteen minutes at C = 12 (Gold lifted to 500,000 tok/min, `nvidia-smi` every 10 s; `lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`):
+---
+
+## 6. Sustained Stress: The 30-Second Quota Wall & 15-Minute Soak
+
+Two multi-minute runs tested what breaks over time: (A) five minutes at C = 16 against our unmodified 20,000 tok/min Gold key, and (B) fifteen minutes at C = 12 with Gold lifted to 500,000 tok/min (`lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`):
 
 ![Side-by-side 2-panel chart comparing 5-minute Gold 20K quota collision at C=16 with 6390 HTTP 429 rejections against 15-minute thermal soak at C=12 holding 270.6 to 281.7 tok/s despite 23 to 25 percent SM clock drop at 90C](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09-quota-collision-and-thermal-soak-chart.png?v=3)
 
 *Figure 6: Sustained bare-metal stress — Panel A shows Gold's 20K key hitting HTTP 429 at 30.15 s; Panel B shows 15 minutes at C = 12 holding 270.6–281.7 tok/s at 90°C.*
 
-1. **Panel A — Quota wall at 30.15 s:** Limitador bills prompt + completion combined (~203–204 tok/req), so 16 users drained Gold's 20,000 tok/min cap in half a minute (106 HTTP 200s totaling 21,575 tokens, then 1,324 HTTP 429s in Minute 1). Over five minutes, 6,390 of 6,951 calls (91.9%) hit HTTP 429 (561 OK, 0 5xx). Our C = 12 soak burned ~30,000 tok/min (1.5× Gold) and C = 24 burned ~52,400 tok/min (2.6×) — shared keys need quotas sized above target throughput or per-user tokens.
-2. **Panel B — 90°C throttling left decode flat:** After a 90 s cool-down, our 15-minute C = 12 soak (quota lifted) started at 67.0°C / 1,507 MHz (0x04 SW Power Cap), hit 90.0°C at 42 s (peak 91°C), and tripped NVML 0x20 (SW Thermal Slowdown), cutting per-minute SM clocks 23–25% to 1,131–1,164 MHz (1,135 MHz Min 15; `power.draw` reports `[N/A]` on ESXi). After Minute 1's launch wave (530.2 ms at t = 4.17 s), Minutes 2–15 held 242–299 ms p95 (265.1 ms overall). Across 2,222 / 2,222 HTTP 200s (0 errors, VRAM flat at 7,475 MiB, steady-state KV 23.3–42.0%, mean 34.4%), decode held 270.6–281.7 tok/s — consistent with GDDR6 memory-bandwidth-bound decode (memory clock was not logged).
+### Panel A: Shared-Key Quota Wall at 30.15 Seconds
+
+Limitador bills prompt + completion combined (~203–204 tok/req). At C = 16, traffic drained Gold's 20,000 tok/min cap in half a minute — admitting 106 HTTP 200s (21,575 tokens) before rejecting 1,324 calls in Minute 1. Over five minutes, **6,390 of 6,951 calls (91.9%) hit HTTP 429** (561 OK, 0 5xx). Because C = 12 burned ~30,000 tok/min (1.5× Gold) and C = 24 burned ~52,400 tok/min (2.6×), shared keys need quotas sized above target throughput or per-user tokens.
+
+### Panel B: 15-Minute Thermal Soak at C = 12 (Quota Lifted)
+
+After a 90-second cool-down, we ran 15 minutes at C = 12 sampling `nvidia-smi` every 10 s (2,222/2,222 HTTP 200, 0 errors, VRAM flat at 7,475 MiB):
+
+- **Thermal clock drop:** The GPU rose from 67°C (1,507 MHz, 0x04 SW Power Cap) to 90°C in 42 s (peak 91°C), tripping 0x20 SW Thermal Slowdown and cutting per-minute SM clocks 23–25% (1,131–1,164 MHz; 1,135 MHz in Min 15; `power.draw` reports `[N/A]` on ESXi).
+- **Steady latency:** After Minute 1's launch wave (530.2 ms at t = 4.17 s), Minutes 2–15 held 242–299 ms TTFT p95 (265.1 ms overall, steady-state KV 23.3–42.0%, mean 34.4%).
+- **Flat decode:** Throughput held 270.6–281.7 tok/s (~30,000 tok/min) despite the SM drop — consistent with GDDR6 memory-bandwidth-bound decode (memory clock was not logged).
 
 ### Where Excess Requests Queue Above Capacity
 
@@ -251,11 +271,11 @@ Queuing excess bursts inside one vLLM pod causes "scheduling regret" (requests t
 3. **Elastic scale-out (Workload Variant Autoscaler / KEDA, Tech Preview):** Adds GPU replicas across the 30–120 s cold-start window.
 4. **Bounded retries or async queues:** Interactive apps cap jittered retries at 2–3 attempts (avoiding Post #02's Authorino storms); batch jobs drain from Kafka or Kueue.
 
-> **Key Takeaway:** Separating launch bursts (600–1,112 ms) from steady state showed our 8 GB GPU held under 500 ms through C = 24 (324 ms avg p95, 481 tok/s, 77% KV, 2.15 cores) — while Gold's 20K quota still blacked out at 30.15 s and a 15-min 90°C soak held 2,222/2,222 calls flat.
+> **Key Takeaway:** Gold's 20K shared key blacked out in 30.15 s long before the GPU saturated, while our 15-minute 90°C soak held 2,222/2,222 requests flat despite a 23–25% SM clock drop.
 
 ---
 
-## 6. Scaling Bridge: From 1× 8 GB Testbed to Multi-GPU Production
+## 7. Scaling Bridge & Pre-Go-Live Checklist
 
 Every checkpoint we observed on this single node maps directly onto multi-GPU OpenShift AI 3.5 clusters:
 
