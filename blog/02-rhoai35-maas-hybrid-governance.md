@@ -26,7 +26,7 @@ We placed local Llama-3.2-3B-Instruct (via llm-d LLMInferenceService, which MaaS
 
 > **On-Premises Testbed at a Glance**
 >
-> - **Hardware & Minimum-Size Disclosure:** One Minisforum MS-01 running Single-Node OpenShift (SNO) 4.20.43 and RHOAI 3.5.7 (eus-3.5) inside Free ESXi 8 (8 vCPU, 52 GB RAM, 1× 8 GB / 50 W NVIDIA RTX A1000 via PCIe passthrough, `platform: none`) — well below Red Hat's 32 CPU / 128 GiB SNO minimum (lab only).
+> - **Hardware & Minimum-Size Disclosure:** One Minisforum MS-01 running Single-Node OpenShift (SNO) 4.20.43 and RHOAI 3.5.7 (eus-3.5) inside Free ESXi 8 (8 vCPU, 52 GB RAM, 1× 8 GB / 50 W RTX A1000, `platform: none`). That lab-only footprint sits well below Red Hat's 32 CPU / 128 GiB SNO minimum.
 > - **Series Continuity:** Adapted from rhpds/redhat-ai-inference, this post adds llm-d and MaaS governance atop [Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5); [Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel) layers automated evaluation and concurrency SLAs onto this gateway.
 
 Here is the finished subscription view inside the RHOAI 3.5 console that we build and stress-test below:
@@ -56,7 +56,7 @@ Classic OpenShift Routes handle TLS and path forwarding, whereas AI governance m
 
 *Figure 2: End-to-end hybrid MaaS pipeline on OpenShift 4.20 SNO pairing maas-default-gateway (CVE-2026-13717 Selector), Authorino, Limitador, IPP, pinned local 3B vLLM, external NIM 120B, and hostssl TLS PostgreSQL 16.*
 
-Follow one Free-tier call across Figure 2: a Bearer key hits the reencrypt Route into maas-default-gateway, Authorino checks the key and allowlist (HTTP 403), Limitador checks remaining token budget (HTTP 429), and Inference Payload Processing (IPP) enforces streaming usage or injects provider keys before forwarding to vLLM or NVIDIA NIM.
+Follow one Free-tier call across Figure 2. A Bearer key enters `maas-default-gateway` over the reencrypt Route, where Authorino validates the key and allowlist (HTTP 403) and Limitador checks remaining token budget (HTTP 429). Inference Payload Processing (IPP) then enforces streaming usage or injects provider keys before forwarding to vLLM or NVIDIA NIM.
 
 | Component | Plain-English Role | Namespace |
 | :--- | :--- | :--- |
@@ -156,7 +156,7 @@ We pinned PostgreSQL 16 to its exact live digest (`registry.redhat.io/rhel9/post
 
 1. Annotated Service/postgres with `service.beta.openshift.io/serving-cert-secret-name: postgres-tls` so OpenShift's Service CA signs a cert for `postgres.redhat-ods-applications.svc`.
 2. Added a restricted-v2-safe initContainer (`copy-tls-cert`) copying tls.crt/tls.key into an emptyDir with `chmod 600` plus `strategy: Recreate` for ReadWriteOnce PVC rollouts (because copying happens at pod start, picking up rotated certs requires a pod restart or reloader).
-3. Mounted `tls.conf` (`ssl = on`, `hba_file = '/etc/pg-hba/pg_hba.conf'`) at `/opt/app-root/src/postgresql-cfg` and mounted `pg_hba.conf` separately at `/etc/pg-hba` (since `rhel9/postgresql-16` parses every `*.conf` in `postgresql-cfg` as `postgresql.conf`) with `hostnossl all all 0.0.0.0/0 reject` and `hostssl all all 0.0.0.0/0 md5`, keeping `local` Unix sockets for readiness probes.
+3. Mounted `tls.conf` (`ssl = on`, `hba_file = '/etc/pg-hba/pg_hba.conf'`) at `/opt/app-root/src/postgresql-cfg` and mounted `pg_hba.conf` separately at `/etc/pg-hba` because `rhel9/postgresql-16` parses every `*.conf` in `postgresql-cfg` as `postgresql.conf`. Inside `pg_hba.conf`, `hostnossl` rejects plaintext TCP, `hostssl` enforces TLS, and `local` Unix sockets stay open for readiness probes.
 4. Pointed maas-db-config at `postgres.redhat-ods-applications.svc` with `?sslmode=verify-full&sslrootcert=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt`.
 
 Restarting maas-api succeeded cleanly, `pg_stat_ssl` confirmed `2|2` TLS sessions, and a live `PGSSLMODE=disable` TCP probe was actively rejected (Figure 5).
@@ -190,7 +190,7 @@ In `sr-a2-evalhub-maas`, we pinned `llama-32-3b-instruct` (v1alpha2) to its immu
 
 Inspecting `cm/payload-processing-plugins` in `openshift-ingress` showed Red Hat's **stream-usage-enforcer** plugin active on the gateway request path. Removing `--enable-force-include-usage` from vLLM and running two local 3B streaming calls without `stream_options` still returned HTTP 200 -> **HTTP 429 (Too Many Requests)**. Stream-usage-enforcer already enforces completed streaming accounting at the gateway; `--enable-force-include-usage` stays as Layer 2 defense-in-depth for custom gateway profiles. (Streaming caps were tested on local 3B only, not external NIM streaming — and Section 7 exposes an early-disconnect bypass neither layer stops.)
 
-*(1-GPU SNO note: LLMInferenceService v1alpha2 generated a RollingUpdate Deployment without a Recreate schema knob, so we scaled the prior ReplicaSet to 0 during 1-GPU updates.)*
+*(1-GPU SNO note: LLMInferenceService v1alpha2 defaults to RollingUpdate with no Recreate knob, which deadlocks 1-GPU updates waiting for a second GPU — so we scaled the old ReplicaSet to 0 before updating.)*
 
 ### Declarative Subscriptions & Per-User Quota Granularity
 
@@ -308,7 +308,7 @@ The cluster verification output below confirms all three hardened control-plane 
 
 ## 7. Real-Load Experiments: Early-Disconnect Gap & Three-Way Latency Test
 
-Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request JSON to `lab_a2_results.json`) across three tests: **Early Client Disconnect** (10× Free streams closed after 20 chunks, repeated separately with a live `RateLimitPolicy`), **Completed Streaming & External 120B** (max_tokens = 1500 with `finish_reason: "stop"`), and a **Three-Way Latency Test** comparing Solo, Edge-Only Flood (0 Free 200s), and Window-Reset Flood across 15 Gold calls with 4 separate-process Free workers.
+Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (`lab_a2_results.json`) across three experiments: **Early Client Disconnect** (10× Free streams closed after 20 chunks, repeated separately with a live `RateLimitPolicy`) and **Completed Streaming & External 120B** (max_tokens = 1500, `finish_reason: "stop"`). Our third test ran a **Three-Way Latency Test** comparing Solo, Edge-Only Flood (0 Free 200s), and Window-Reset Flood across 15 Gold calls with 4 separate-process Free workers.
 
 Here is the monochrome scorecard printed directly from `lab_a2_results.json`:
 
@@ -332,8 +332,8 @@ The table below records all measured outcomes across n = 15 Gold requests (max_t
 Three findings:
 
 1. **Early-Disconnect Gap (10/10 HTTP 200; 5/10 With RateLimitPolicy):** Closing TCP after 20 SSE chunks bypassed Limitador all 10 times (200 chunks + ~460 prompt tokens vs. a 100-token cap) because the final usage chunk never arrived before disconnect (the next completed stream of 107 tokens hit 429). Applying a live Kuadrant RateLimitPolicy (`07b-free-early-abort-rlp.yaml`, limit 5, window 1m, Enforced=True) capped the same 10-call loop to `[200×5, 429×5]`. The limit is counted per user on Free only (`selected_subscription_key` + `userid`), so Free traffic cannot use up Gold's allowance — though aborted long replies still burn unbilled tokens.
-2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. In a separate 33-second flood (4 × 200, 962 × 429; `lab_a2_evidence_extras.json`), `oc adm top pod` pointed to Authorino as the likely cause: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
-3. **Why Four Requests Slipped Through (And GPU Overlap):** In Arm 3, timestamps logged all 4 Free workers passing the empty window at t = 0.09 s, followed by 605 consecutive HTTP 429s (size buckets with concurrency × max_tokens headroom for post-response debiting). During that 2–3 s GPU overlap, Gold Call #1 (t = 0.60 s) hit **165.8 ms** (+59–68 ms above Call #1 in Solo 106.5 ms and Edge-Only 98.1 ms) and Call #2 (t = 2.21 s) hit **148.7 ms**, before Call #3 (t = 3.76 s) returned to **96.5 ms** (p50 101.2 ms). Hardware isolation requires dedicated GPU pools or MIG slices.
+2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. In a separate 33-second flood (4 × 200, 962 × 429; `lab_a2_evidence_extras.json`), `oc adm top pod` pointed to Authorino as the likely cause: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m. Every rejected call still runs Authorino auth and CEL before Limitador drops it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
+3. **Why Four Requests Slipped Through (And GPU Overlap):** In Arm 3, timestamps logged all 4 Free workers passing the empty window at t = 0.09 s, followed by 605 consecutive HTTP 429s (size buckets with concurrency × max_tokens headroom for post-response debiting). During that 2–3 s GPU overlap, Gold Call #1 (t = 0.60 s) hit **165.8 ms** (+59–68 ms above Call #1 in Solo 106.5 ms and Edge-Only 98.1 ms). Call #2 (t = 2.21 s) settled to **148.7 ms**, and Call #3 (t = 3.76 s) returned to **96.5 ms** (p50 101.2 ms). Hardware isolation requires dedicated GPU pools or MIG slices.
 
 Figure 7 puts the latency shift next to pod CPU from a separate run:
 

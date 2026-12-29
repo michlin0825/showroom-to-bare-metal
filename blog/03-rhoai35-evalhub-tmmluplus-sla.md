@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 A green health check and working token limits prove an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
 
-In this walkthrough, we ran five readiness gates through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and surfaced four hard surprises: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model cleared our 60% Taiwan law gate at **63.0%** yet still missed **37%** (while local 3B and thinking mode failed outright), and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
+In this walkthrough, we ran five readiness gates through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed and surfaced four hard surprises. An EvalHub catalog mismatch dropped verdicts to **null**, and our 20,000 tok/min Gold key blacked out in **30.15 s**. A 120B cloud model cleared our 60% Taiwan law gate at **63.0%** yet still missed **37%** (while local 3B and thinking mode failed outright), and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
 
 *(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
@@ -118,9 +118,9 @@ unset GOLD_KEY A
 
 Symptom: Once TLS succeeded, EvalHub jobs completed cleanly, yet the RHOAI Evaluation runs ledger stayed empty.
 
-Cause: Embedded MLflow serves behind `/mlflow`, so `MLFLOW_TRACKING_URI` on the `EvalHub` CR must include `/mlflow` (`https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`). In addition, raw REST payloads default to `"experiment": null` unless an explicit `experiment.name` block is passed. Note also that the `EvalHub` CR uses hyphens (`lm-evaluation-harness`) while the REST job API requires underscores (`lm_evaluation_harness`).
+Cause: Embedded MLflow serves behind `/mlflow`, so `MLFLOW_TRACKING_URI` on the `EvalHub` CR must include `/mlflow` (`https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow`). In addition, raw REST payloads default to `"experiment": null` unless an explicit `experiment.name` block is passed.
 
-Fix: Include both `experiment.name` and a job-level `pass_criteria` override (0.65, replacing Red Hat's 0.25 default) in `09-eval-baseline-job.json`:
+Fix: Include both `experiment.name` and a job-level `pass_criteria` override (0.65, replacing Red Hat's 0.25 default) in `09-eval-baseline-job.json`. Also use underscores (`lm_evaluation_harness`) in REST payloads — passing the CR's hyphenated name (`lm-evaluation-harness`) rejects the job as an unknown provider:
 
 ```json
 {
@@ -174,7 +174,7 @@ Without weakening container security, `eval-tmmluplus-csv.py` streams all 411 of
 - **Cloud 120B (thinking Off):** `enable_thinking: false`, max_tokens = 16
 - **Cloud 120B (thinking On):** `enable_thinking: true`, max_tokens = 2500, 12 workers
 
-Nemotron 3.5 Super provides non-PRC NVIDIA weights distilled from broad synthetic corpora. We lifted Gold's quota for the sweeps, then restored `07-external-nim-and-maas-tiers.yaml`.
+Nemotron 3.5 Super satisfies the non-PRC policy as a general-purpose model (distilled from broad synthetic corpora, not fine-tuned on Taiwan law). We temporarily lifted Gold's 20K tok/min cap so 411 back-to-back calls would not trip Limitador, then restored `07-external-nim-and-maas-tiers.yaml`.
 
 Running `eval-tmmluplus-csv.py --summary` on `lab_a2_tmmluplus_411.json` produced our matched 4 × 411 scorecard and exact paired McNemar matrix:
 
@@ -200,7 +200,7 @@ Putting all four matched N = 411 arms into one table highlights three clear arch
 Three lessons stand out from the full 411-row split:
 
 1. **Ten-question probes inflate accuracy (40% -> 30.7%):** Expanding from 10 rows (40.0% / 70.0%) to 411 dropped both arms 7–9.3 points — leaving 3B near guessing and 120B at 37.0% wrong (152/411 missed), motivating grounded retrieval in Posts #04–#06.
-2. **INT8 showed no detected drop, but this exam cannot clear it:** W8A8-INT8 ran 22% faster (116 vs. 149 ms) with no significant drop (1.22 pts lower, paired 95% CI -3.8 to +1.3, p = 0.4583; 17 FP16-only vs. 12 INT8-only, plus 1 unretried HTTP 429 on Q#1 also missed by FP16 -> N = 410 valid pairs at 30.7% vs. 29.5%). Yet INT8 changed answers on 57 of 411 questions, and 3B scores close to 25% guessing here — clearing INT8 for prod requires a domain benchmark with real FP16 headroom.
+2. **INT8 showed no detected drop, but this exam cannot clear it:** W8A8-INT8 ran 22% faster (116 vs. 149 ms) with no significant drop (1.22 pts lower, paired 95% CI -3.8 to +1.3, p = 0.4583; 17 FP16-only vs. 12 INT8-only, N = 410 valid pairs after 1 unretried HTTP 429 on Q#1 also missed by FP16). Yet INT8 changed answers on 57 of 411 questions, and 3B scores close to 25% guessing here — clearing INT8 for prod requires a domain benchmark with real FP16 headroom.
 3. **Reasoning cut-offs & strict parsing:** Thinking burned 757,836 output tokens (922× Off's 822) and ran 118× slower (33,629 vs. 284 ms), hitting `max_tokens = 2500` without a final answer on 208 of 411 questions (50.6%). Fallback regex scraped a letter from unfinished reasoning on all 208 cut-offs (80/208 = 38.5%, giving 58.4% in MLflow); a strict parser scoring cut-offs as `"no answer"` drops accuracy to **38.9% (160/411)**. On the 203 finished rows (`finish_reason = stop`), thinking scored 78.8% vs. 72.9% (+5.9 pts), though post-hoc filtering likely selects simpler items.
 
 > **Key Takeaway:** Full 411-row testing exposed 10-row inflation, showed why a near-guessing exam cannot clear INT8, left 120B with a 37% error rate, and dropped strict-parsed reasoning to 38.9% at 922× token cost.
@@ -213,7 +213,7 @@ Next, we tested concurrency — and caught a classic benchmarking trap in how lo
 
 Short concurrency sweeps hide two traps: repeated prompts let vLLM's Automatic Prefix Caching skip prefill work, and firing all `C` workers at the exact same millisecond lets the opening launch wave alone dominate `p95`.
 
-Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts, `max_tokens = 128`, persistent verified TLS, `--enforce-eager`; full table in `lab_a2_concurrency_v2.json`) looked like a C = 12 knee: FP16 held under 500 ms at C = 12 (439–461 ms) and breached at C = 16 (654–698 ms; INT8 reached 493.6 tok/s yet still hit 546–611 ms). Then the math gave it away: `5%` of `200` is `10` requests, so from `C = 12` up, **the single `t = 0` launch wave alone filled the entire `p95` tail**, and vLLM's average queue metric (`0.0 ms`) could mask that opening burst.
+Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts, `max_tokens = 128`, persistent verified TLS, `--enforce-eager`; full table in `lab_a2_concurrency_v2.json`) looked like a C = 12 knee. FP16 held under 500 ms at C = 12 (439–461 ms) and breached at C = 16 (654–698 ms; INT8 reached 493.6 tok/s yet still hit 546–611 ms). Then the math gave it away: `5%` of `200` is `10` requests, so from `C = 12` up, **the single `t = 0` launch wave alone filled the entire `p95` tail**, and vLLM's average queue metric (`0.0 ms`) could mask that opening burst.
 
 ### Four-Minute Sustained Sweeps + Live Pod CPU (C = 12..24)
 
@@ -236,7 +236,7 @@ Three findings jump off those live readings:
 
 - **Steady state held under 500 ms through C = 24:** Once variable output lengths staggered arrivals in Minutes 2–4, this 8 GB GPU delivered 481.1 tok/s (~52,400 total tok/min, 17.8× single-user decode) at 320–334 ms TTFT p95. All three steady minutes at C = 20 ran slower than C = 24 (388–413 ms); we ran each level once and cannot explain that gap.
 - **Synchronized bursts breached 500 ms everywhere (600–1,112 ms):** When 12–24 users hit Send in the same millisecond, TTFT p95 jumps to 600–1,112 ms. Reporting both metrics prevents under-sizing steady capacity or missing burst spikes.
-- **Live pod CPU ruled out gateway saturation in steady state — Peak KV is the rising wall:** At C = 24, 20-second `oc adm top pods` samples peaked at 2.15 of 8 vCPUs (`llama-32-3b`: 1,102m, `authorino`: 866m, `maas-default-gateway`: 136m, `router-default`: 42m, `limitador`: 4m — coarse 20 s polling does not rule out a first-second launch spike). Instead, FP16's Peak KV cache climbed 38% -> 49% -> 72% -> 77% of 4,208 slots — right where W8A8-INT8 (+24,176 KV slots) pays off once cleared on a domain benchmark.
+- **Live pod CPU ruled out gateway saturation in steady state — Peak KV is the rising wall:** At C = 24, 20-second `oc adm top pods` samples peaked at 2.15 of 8 vCPUs (`llama-32-3b`: 1,102m, `authorino`: 866m, `maas-default-gateway`: 136m, `router-default`: 42m, `limitador`: 4m). Coarse 20 s polling cannot rule out a first-second launch spike. Instead, FP16's Peak KV cache climbed 38% -> 49% -> 72% -> 77% of 4,208 slots — right where W8A8-INT8 (+24,176 KV slots) pays off once cleared on a domain benchmark.
 
 > **Key Takeaway:** Separating launch bursts (600–1,112 ms) from steady state showed our 8 GB GPU held under 500 ms through C = 24 (324 ms avg p95, 481 tok/s, 77% Peak KV, 2.15 cores).
 
@@ -270,7 +270,7 @@ Figure 7 plots the SM clock drop above per-minute decode across all fifteen minu
 
 ### Where Excess Requests Queue Above Capacity
 
-Queuing excess bursts inside a single vLLM pod traps requests behind slow prompts while siblings sit idle. On multi-replica OpenShift AI clusters, overload protection moves outward in layers: Kuadrant/Limitador (GA) sheds over-quota callers at the edge with HTTP 429, llm-d Endpoint Picker (EPP) buffers brief bursts across replicas using live `vllm:num_requests_waiting` and KV metrics, Workload Variant Autoscaler / KEDA (Tech Preview) scales GPU replicas over 30–120 s cold starts, and clients cap retries at 2–3 jittered attempts (or drain batch work from Kafka/Kueue).
+Queuing excess bursts inside a single vLLM pod traps requests behind slow prompts while siblings sit idle. On multi-replica OpenShift AI clusters, overload protection moves outward in layers: Kuadrant/Limitador (GA) sheds over-quota callers at the edge with HTTP 429, while llm-d Endpoint Picker (EPP) buffers brief bursts across replicas using live `vllm:num_requests_waiting` and KV metrics. Workload Variant Autoscaler / KEDA (Tech Preview) then scales GPU replicas across 30–120 s cold starts, and clients cap retries at 2–3 jittered attempts (or drain batch work from Kafka/Kueue).
 
 > **Key Takeaway:** Gold's 20K shared key blacked out in 30.15 s long before the GPU saturated, while our 15-minute 90°C soak held 2,222/2,222 requests flat despite a 23–25% SM clock drop.
 

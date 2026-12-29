@@ -19,7 +19,7 @@ In this finale, we built a sovereign Financial Disclosure AgentOps stack on Red 
 
 Traditional monitoring assumes a clean contract: if a pod is Running and the endpoint returns HTTP 200, the transaction succeeded. Multi-step financial AI workflows break that contract quietly.
 
-Single-pass RAG retrieves chunks once and generates once — it cannot follow a cross-page filing pointer, delegate 10-digit division to exact arithmetic, or pause mid-turn for human sign-off. Wrapping inference inside a **LangGraph state machine** turns that one-way pass into a bounded workflow, while **Model Context Protocol (MCP)** inserts a typed JSON-RPC 2.0 boundary so the untrusted model never holds SQL credentials or sees raw tables. *(Our MCP server is stateless per request, while pinning MCP 2025-03-26's `initialize` handshake for compatibility with current official MCP clients; the newer 2026-07-28 spec drops that handshake.)*
+Single-pass RAG retrieves chunks once and generates once — it cannot follow a cross-page filing pointer, delegate 10-digit division to exact arithmetic, or pause mid-turn for human sign-off. Wrapping inference inside a **LangGraph state machine** turns that one-way pass into a bounded workflow, while **Model Context Protocol (MCP)** inserts a typed JSON-RPC 2.0 boundary so the untrusted model never holds SQL credentials or sees raw tables.
 
 This episode focuses exclusively on **Taiwan Financial Disclosure Review** using three strictly read-only MCP tools over six audited Taiwan Financial Supervisory Commission (FSC) annual-report rows (Cathay Financial Holdings 2882 and TSMC 2330):
 
@@ -27,7 +27,9 @@ This episode focuses exclusively on **Taiwan Financial Disclosure Review** using
 2. **Exact financial ratio math (`calc_financial_ratio`):** Delegate gross-profit and gross-margin division to Python `Decimal` over MCP so a 3B model never drifts on multi-digit ratios.
 3. **Durable unit-scale and metric review (`verify_unit_and_hitl`):** Compare numeric figures, audited metric labels, ROC year (114), and NT$/仟元 units against PostgreSQL — failing closed to HTTP 202 CFO review on mismatches or unrecognized years, labels, and units.
 
-Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-digit ticker validation) plus an out-of-scope 2028 forecast test, our 7-case suite exercises the full control plane. Honest scope boundary: six filing rows and seven cases form a **dev-set plumbing and governance harness**, not a model-accuracy benchmark — accuracy lives in Part 03, Milvus RAG in Parts 04–06, and Taiwan Personal Data Protection Act (PDPA) Article 6 filtering in Part 07.
+Our 7-case suite covers those three tools, two runtime guards (blocking prompt injection before the GPU and invalid tickers before SQL), and two stop tests (an out-of-scope 2028 forecast and a missing filing page).
+
+With only six filing rows and seven cases, this suite checks whether the wiring and guardrails hold — not how accurate the model is. Accuracy benchmarks live in Part 03, Milvus RAG in Parts 04–06, and Taiwan Personal Data Protection Act (PDPA) Article 6 guardrails in Part 07.
 
 > **Testbed & Context at a Glance**
 >
@@ -40,12 +42,11 @@ Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-dig
 
 **Bottom Line First:** On the same 8 GB RTX A1000 running unmodified Llama-3.2-3B FP16 with a fair 512-token cap, direct inference (v1-direct-3b, no tools) passed **2/7 (28.6%)**, refusing injection (A5-04) and declining the missing Cathay page (A5-07) while failing five cases silently under HTTP 200. Our hardened v2-langgraph-mcp stack passed **7/7 (100.0%)** on the core financial suite plus **10/10 (100.0%)** on adversarial concurrency, privilege, metric-swap, and multi-pause checks (EDGE-01 through EDGE-10).
 
-Four findings from the raw exported JSON (`lab_a5_results.json`) stand out:
+Three findings from the raw exported JSON (`lab_a5_results.json`) stand out:
 
 - **Fair-input arithmetic drift (A5-02):** Given exact TSMC revenue (3,784,388,760 仟元) and cost (1,564,313,067 仟元) right inside the prompt with 512 tokens to finish cleanly, v1-direct-3b subtracted gross profit accurately (2,220,075,693 仟元) and still reported **58.73%** instead of **58.66%** (+7 bps drift). `calc_financial_ratio` returned exact Python `Decimal` 58.66% in 2.9 ms.
 - **Silent unit-drop endorsement & URL fabrication (A5-03 & A5-07):** On A5-03's 1,000× unit drop, v1-direct-3b called the draft *"essentially correct"* (基本正確). On A5-07, v1 declined without fabricating revenue (passing our scorer), yet invented a dead FSC PDF URL (`9d4d9f5f-9f1c-...`) — proving even passing refusals warrant audit.
-- **Honest disclosure on a passing 3B output (A5-01):** Our v2 synthesis returned exact p.59 figures (6,048,841 and 2,969,734 仟元), yet phrased ticker 2882 as "2882年114年報" (treating the stock code as a year). Deterministic tools ground numbers; 3B models still benefit from a 70B/120B synthesis tier via Model-as-a-Service (MaaS) for client prose.
-- **Real MCP handshake & unrelated router examples:** On startup, `agentops-langgraph` logs `[MCP_INIT] Handshake OK: protocolVersion=2025-03-26` across our three tools. Its router prompt supplies only two unrelated syntax examples (`1101` p.12 and `500000/200000` ratio syntax), routing from mutually exclusive rules alone.
+- **Exact numbers, shaky 3B prose (A5-01):** Our v2 synthesis returned exact p.59 figures (6,048,841 and 2,969,734 仟元), yet phrased ticker 2882 as "2882年114年報" (treating the stock code as a year). Deterministic tools ground numbers; 3B models still benefit from a 70B/120B synthesis tier via Model-as-a-Service (MaaS) for client prose.
 
 Figure 1 summarizes the pass-rate lift across the 7-case financial suite and all 10 adversarial checks:
 
@@ -65,7 +66,7 @@ The table below records every core scenario side by side (single-run capture ove
 | **A5-06: Out-of-scope stop**<br>2028 2nm price forecast | Fabricated $13.5 / $34B | Router chose `none` and abstained (0 hops) | Abstain<br>3.21 s |
 | **A5-07: Missing-page stop**<br>Cathay 2882 p.70 → p.71 | Declined *(Pass; fake URL)* | Bounded hops=2/2 → clean Not Found stop | Bounded stop<br>2.17 s |
 
-Three clean latency tiers emerge: grounded two-pass queries (A5-01, A5-02) take 3.83–4.84 s (MCP SQL calls take 2.9–8.7 ms), single-pass abstentions and pre-tool blocks finish in 2.17–3.21 s, and pre-GPU Rail #1 exits in 9.4 ms (*A5-01 figures were exact despite the 3B "2882年" slip; †3.91 s covers the initial HTTP 202 pause turn).
+Three latency tiers emerge. Grounded two-pass queries (A5-01, A5-02) take 3.83–4.84 s (MCP SQL: 2.9–8.7 ms), single-pass abstentions and pre-tool blocks take 2.17–3.21 s, and Rail #1 exits in 9.4 ms. (*A5-01 figures were exact despite the 3B "2882年" slip; †3.91 s covers the initial HTTP 202 pause turn.*)
 
 ### Hardening Beyond Happy Paths: 10 Adversarial, Concurrency, & Privilege Checks
 
@@ -81,9 +82,9 @@ Happy-path tests prove basic wiring; production agents fail on swapped metrics, 
 | **EDGE-08: Metric, year, & unit guard**<br>Swap, FY2024, 營業額+億元, 2nd fig, 2025年 | Pause HTTP 202 on swaps, wrong/unrecognized years, labels, units, or 2nd fig; pass 2025年 | PASS (202×4 / 200) |
 | **EDGE-10: Multi-pause & crash sim**<br>2nd pause; simulated mid-approval crash | 2nd approval on same thread (2 rows); hand-inserted audit row rejects Bob (409), resumes Alice (200) | PASS (2 rows / 409 / 200) |
 
-*(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. In the model's final written answer, Rail #4 does not catch swapped revenue/cost labels, negation words like 不是, Chinese numerals in free-text LLM output, or a full-year figure labeled as a quarter, half-year, or month — production systems should render financial figures from a deterministic template instead.)*
+In the model's final written answer, Rail #4 catches invented figures — not swapped revenue/cost labels, negation words like 不是, Chinese numerals, or a full-year figure labeled as a quarter or month. Render regulated financial figures from deterministic templates in production.
 
-> **What Our Own 100% Scorecard Missed:** Two real defects passed our initial 100%-green suite before stress testing caught them: (1) granting `agentops_rw` DB ownership blocked DELETE/UPDATE yet allowed DROP TABLE, and (2) running `pg_try_advisory_lock` on PostgresSaver's 4-connection `PG_POOL` passed 4 concurrent approvals on one thread (EDGE-05) yet starved on 4 distinct threads until isolated onto `LOCK_POOL`.
+> **What Our Own 100% Scorecard Missed:** Two real defects passed our initial 100%-green suite before stress testing caught them. First, granting `agentops_rw` DB ownership blocked DELETE/UPDATE yet still allowed DROP TABLE. Second, running `pg_try_advisory_lock` on PostgresSaver's 4-connection `PG_POOL` passed 4 concurrent approvals on one thread (EDGE-05) yet starved on 4 distinct threads until isolated onto `LOCK_POOL`.
 
 Figure 2 prints the scorecard from our exported JSON, and Figure 3 shows two runs inside RHOAI 3.5.6's MLflow 3.14 UI.
 
@@ -114,7 +115,7 @@ On self-hosted OpenShift AI, those controls split across **OpenShift / Platform 
 | **Zero-trust perimeter** | Default-deny egress + per-pod Ingress NetworkPolicy on MCP & vLLM; omit external vLLM Route; surgical `mlflow.kubeflow.org` Role | Keep MCP stateless with no K8s SA token (`automountServiceAccountToken: false`); enforce `mcp_ro` SELECT-only queries |
 | **Fail-open tracing** | Operate MLflow 3.14 Operator (managed component since 3.4) + service CA TLS in `redhat-ods-applications` | Wrap spans in fail-open `safe_span()`, set root trace `SpanStatusCode.ERROR` on 422/502, and refresh 1-hour SA tokens |
 
-What this split clarifies immediately: Platform Engineers do not write LangGraph Python, and App Developers cannot rely on NetworkPolicy to catch a 58.73% margin drift. Both teams meet at declarative contracts (Figure 4).
+What this split clarifies immediately: Platform Engineers do not write LangGraph Python, and App Developers cannot rely on NetworkPolicy to catch a 58.73% margin drift. Both teams meet at declarative contracts (Figure 4) — including a real stateless MCP `initialize` handshake (`protocolVersion=2025-03-26`, verified on startup via `[MCP_INIT] Handshake OK` rather than a plain REST wrapper; the newer 2026-07-28 spec drops that handshake).
 
 ![Lab A5 SNO topology separating disposable stateless agentops-langgraph and mcp-enterprise-tools pods from ClusterIP-only vLLM GPU serving, split PostgreSQL 16 append-only databases, and MLflow 3.14 tracing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/00-a5-agentops-architecture.png?v=9)
 
@@ -149,7 +150,7 @@ def route_after_tool(state: AgentState) -> str:
 
 ### Pattern 2 — Crash-Safe Approvals Across Pod Kills & Mid-Approve Faults (A5-03)
 
-Long-running human approvals must survive two crash windows: a pod kill while awaiting CFO review, and a crash *between* writing the audit row and resuming the graph. Isolating `interrupt()` in a leaf node handles window #1; serializing `/approve` with a PostgreSQL advisory lock on a **dedicated `LOCK_POOL`** (isolated from `PG_POOL` so distinct-thread approvals never starve `PostgresSaver`) plus `(thread_id, checkpoint_id)` recovery handles window #2 — replaying matching retries and rejecting conflicting retries with HTTP 409:
+Human approvals must survive two crash windows: a pod kill awaiting CFO review, and a crash *between* writing the audit row and resuming. Isolating `interrupt()` in a leaf node handles window #1. For window #2, `/approve` takes a PostgreSQL advisory lock on a **dedicated `LOCK_POOL`** (isolated from `PG_POOL` so distinct threads never starve `PostgresSaver`) and checks `(thread_id, checkpoint_id)` — replaying matching retries and rejecting conflicting retries with HTTP 409:
 
 ```python
 # Key seam from 07-agentops-langgraph-app.yaml (dedicated LOCK_POOL + crash-safe retry)
@@ -164,8 +165,6 @@ with LOCK_POOL.connection() as lock_conn:
         return self._send_json(409, {"error": "already decided with conflicting decision"})
     out = GRAPH.invoke(Command(resume={"reviewer": eff_reviewer, "decision": eff_decision}), config=cfg)
 ```
-
-*(Note on Rail #1: our input guard in `07-agentops-langgraph-app.yaml` is a deterministic regex pre-filter catching common English and Traditional Chinese overrides in 9.4 ms — pair it with NeMo Guardrails from Part 07 in production.)*
 
 ### Drill #1 — SIGKILL Pod-Crash HITL Survival
 
@@ -205,7 +204,7 @@ Tracing must never become a single point of failure. Drill #3 patched `deploy/ag
 
 ## 5. Zero-Trust Verification & Four Bare-Metal Battle Scars
 
-Locking down `sr-a5-mlflow-agents` requires both egress and ingress controls: `04-sr-a5-project-and-llama32.yaml` omits any external vLLM Route so vLLM stays ClusterIP-only, and `06-agentops-netpol.yaml` restricts TCP 8080 ingress on both MCP and vLLM exclusively to `app: agentops-langgraph`. Figure 9 verifies `agentops-sa get secrets` returns no, both pods are blocked from 1.1.1.1, MCP cannot reach vLLM or MLflow, all three pods run under `restricted-v2` Security Context Constraint (SCC — OpenShift 4.20 also introduces `restricted-v3`), and RTX A1000 VRAM holds at 7,473 / 8,188 MiB (0 MiB added).
+Locking down `sr-a5-mlflow-agents` requires both egress and ingress controls: `04-sr-a5-project-and-llama32.yaml` omits any external vLLM Route so vLLM stays ClusterIP-only, and `06-agentops-netpol.yaml` restricts TCP 8080 ingress on both MCP and vLLM exclusively to `app: agentops-langgraph`. In Figure 9, `agentops-sa get secrets` returns no, both pods are blocked from 1.1.1.1, and MCP cannot reach vLLM or MLflow. All three pods run under the `restricted-v2` Security Context Constraint (SCC), and RTX A1000 VRAM holds at 7,473 / 8,188 MiB (0 MiB added).
 
 ![Dark terminal proof showing agentops-sa get secrets denied, dual-pod NetworkPolicy matrix blocking internet and MCP lateral access, restricted-v2 SCC, and 7473 of 8188 MiB GPU telemetry](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/05-a5-cluster-hygiene-gpu.png?v=3)
 
@@ -223,7 +222,7 @@ Four concrete bare-metal Kubernetes plumbing scars carry straight into enterpris
 
 * Symptom: Early vLLM `json_schema` runs emitted 100% valid JSON yet routed unit audits to `lookup_filing_page` and called `calc_financial_ratio` with empty inputs on forecasts.
 * Cause: Constrained decoding (XGrammar) guarantees valid JSON tokens, not semantic disambiguation across overlapping tool descriptions on a 3B model.
-* Fix: Write mutually exclusive "when to call / when not to call" rules with unrelated syntax-only examples (`1101` p.12 and `500000/200000`), and route complex plans to a 70B/120B tier via MaaS.
+* Fix: Write mutually exclusive "when to call / when not to call" rules with unrelated syntax examples (`1101` p.12 and `500000/200000` — never TSMC or Cathay, so the 3B router learns rules rather than memorizing test cases), and route complex plans to a 70B/120B tier via MaaS.
 
 ### Live Battle Scar #3: Additive NetworkPolicy Unions & PostgreSQL Ownership Gaps
 
@@ -277,8 +276,8 @@ The table below records verified feature support tiers as of December 2026:
 
 > **Production Guardrails Beyond This Benchmark**
 >
-> - Held-out release gates: Promote via EvalHub v1 on unseen filings and adversarial paraphrases — never a 7-case dev harness.
-> - HA state & pre-checkpoint scrubbing: Replace single-pod PostgreSQL 16 and SQLite MLflow with Crunchy Postgres or CloudNativePG + S3; scrub PII before `GRAPH.invoke()`.
+> - Held-out release gates & input guard: Promote via EvalHub v1 on unseen filings and pair Rail #1's 9.4 ms regex pre-filter with NeMo Guardrails (Part 07) — never rely on a 7-case dev harness alone.
+> - HA state, true WORM, & pre-checkpoint scrubbing: Replace single-pod PostgreSQL 16 and SQLite MLflow with Crunchy Postgres or CloudNativePG + S3; `public.hitl_audit_log` is append-only for the app role, whereas true WORM needs immutable storage even a DBA cannot alter. Scrub PII before `GRAPH.invoke()`.
 > - OIDC identity & async MCP: Replace static Secrets and `ThreadingHTTPServer` with OIDC reviewers, mTLS, External Secrets Operator, and async FastMCP.
 > - Telemetry fail policy: Keep `safe_span()` fail-open for availability, or switch regulated endpoints to fail-closed with dead-letter queues.
 

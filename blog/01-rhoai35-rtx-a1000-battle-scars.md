@@ -116,7 +116,7 @@ Cause: Node CPU requests sat at **7,494m (99%)**, even with 33 GiB RAM free and 
 
 Fix: Rather than hot-patching Deployments that Operator Lifecycle Manager (OLM) reverts, we applied declarative OLM tuning, pinned our operator CSV, trimmed unused DSC modules, and switched single-GPU predictors to Recreate:
 
-- Placed `optional/00-lean-sno-gitops.yaml` in an SNO-only folder (multi-node clusters keep GitOps on infra nodes) to disable default Argo CD (+1,875m), and pinned `rhods-operator` in `01-rhoai-operator.yaml` to `startingCSV: rhods-operator.3.5.6` with Manual approval and a 100m CPU request (+1,200m across 3 replicas) — reclaiming **3,075m** declaratively (or 3,575m when also removing the idle GitOps operator on a lab SNO). A fresh cluster with Manual approval requires approving the generated `InstallPlan` once.
+- Placed `optional/00-lean-sno-gitops.yaml` in an SNO-only folder (multi-node clusters keep GitOps on infra nodes) to disable default Argo CD (+1,875m). We also pinned `rhods-operator` in `01-rhoai-operator.yaml` to `startingCSV: rhods-operator.3.5.6` with Manual approval and a 100m CPU request (+1,200m across 3 replicas), reclaiming **3,075m** declaratively (3,575m when removing the idle GitOps operator on a lab SNO). A fresh cluster with Manual approval requires approving the generated `InstallPlan` once.
 - Enabled only four modules (dashboard, kserve, ogx, trustyai) as Managed in `02-rhoai-dsc.yaml`, setting the rest (including workbenches, +1,000m) to Removed.
 - Set `requests.cpu: 50m`, `limits.cpu: "4"`, and **`deploymentStrategy: { type: Recreate }`** under `spec.predictor` in `05` and `05b`. In RawDeployment mode, Recreate terminates the old pod before scheduling its replacement — preventing 1-GPU deadlocks declaratively (with brief restart downtime).
 
@@ -212,11 +212,13 @@ The table below summarizes the main metrics from `lab_a1_results.json` (n = 20, 
 
 Two gains stand out, with one condition. First, cutting weight VRAM by 43% (2.59 GiB) added **+2.58 GiB (+24,176 tokens)** to the KV cache — enough KV cache on paper for the upstream 20,000-token context (2.14 GiB), though we tested at 2,048. The **6.75×** ratio is specific to `--gpu-memory-utilization=0.88`, because FP16 starts from a tiny 0.45 GiB floor; raising utilization to ~0.93 narrows the multiple to roughly 4× while keeping the same ~2.58 GiB gain. Second, single-stream decoding is mostly memory-bandwidth-bound on our 192 GB/s GDDR6 bus: every output token reads all model weights, so cutting weight bytes by 43% pushed decode speed to **41.95 tok/s** (+49.7%).
 
-The enterprise condition is equally important: more aggressive quantization (INT8 or 4-bit) only wins in production when output quality stays inside the business's accuracy threshold. Post #03 tests FP16 vs. W8A8-INT8 across 411 Taiwan administrative law questions (30.7% vs. 29.4%, no significant drop detected, though 3B scores near 25% guessing so that exam alone does not clear INT8 for production). Single-user TTFT also varies across our posts (49.3 ms here vs. 80.3 ms in Post #02 and 144.4 ms in Post #03) because each harness used different prompts, gateway layers, and prefix-caching patterns, so do not compare those baselines directly.
+The enterprise condition is equally important: more aggressive quantization (INT8 or 4-bit) only wins in production when output quality stays inside the business's accuracy threshold. Post #03 tests FP16 vs. W8A8-INT8 across 411 Taiwan administrative law questions (30.7% vs. 29.4%, no significant drop detected, though 3B scores near 25% guessing so that exam alone does not clear INT8 for production).
+
+Across this series, single-user TTFT varies (49.3 ms here vs. 80.3 ms in Post #02 and 144.4 ms in Post #03) because each test used different prompts, gateway layers, and prefix caching — so do not compare those baselines directly.
 
 > **Give Each Model Variant Its Own Connection Secret**
 >
-> In `05b-llama-32-3b-int8-isvc.yaml`, we define a dedicated `llama-32-3b-instruct-int8` Secret and point `opendatahub.io/connections` at it. Reusing the FP16 connection causes the RHOAI 3.5 controller to overwrite `storageUri` on a fresh create and silently load FP16; we verified a full delete-and-recreate of `05b` live on the cluster, confirming fresh startup loaded 3.45 GiB of INT8 weights and 3.03 GiB (28,384 tokens) of KV cache.
+> In `05b-llama-32-3b-int8-isvc.yaml`, we define a dedicated `llama-32-3b-instruct-int8` Secret and point `opendatahub.io/connections` at it. Reusing the FP16 connection causes the RHOAI 3.5 controller to overwrite `storageUri` on a fresh create and silently load FP16. We verified a full delete-and-recreate of `05b` live on the cluster, confirming fresh startup loaded 3.45 GiB of INT8 weights and 3.03 GiB (28,384 tokens) of KV cache.
 
 ---
 
@@ -303,7 +305,7 @@ Symptom: Even when loading strictly from a local ModelCar (`/mnt/models`), vLLM 
 
 Cause: OpenShift 4.20 adds `restricted-v3` (`UserNamespaceLevel: RequirePodLevel`, requiring `hostUsers: false`) as its strictest built-in Security Context Constraint (SCC) alongside `restricted-v2`. Because our GPU predictor uses the NVIDIA device plugin without user-namespace isolation, OpenShift admits it under **restricted-v2** (`runAsUser: 1000860000`), mapping `$HOME` to read-only `/`.
 
-Fix & Check: Setting `HF_HOME=/tmp/hf_home` on the `ServingRuntime` cleared the error with zero privilege escalation (paired with `automountServiceAccountToken: false` to keep unused API tokens out of the pod; Authorino timeout tuning in `07-llmd-operators.yaml` activates once auth turns on in Post #02).
+Fix & Check: Setting `HF_HOME=/tmp/hf_home` on the `ServingRuntime` cleared the error with zero privilege escalation, paired with `automountServiceAccountToken: false` to keep unused API tokens out of the pod.
 
 > **Key Takeaway:** Encoding Recreate rollouts, KV-cache bounds, digest-pinned ModelCars, ClusterIP Gateway API routing, and `HF_HOME=/tmp/hf_home` into plain Day-0 YAML turned six setup blockers into a repeatable standup.
 
