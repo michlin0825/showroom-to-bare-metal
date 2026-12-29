@@ -1,10 +1,10 @@
 ---
-title: "Where AI Readiness Checks Break on OpenShift AI 3.5"
+title: "Where AI Readiness Gates Fail on OpenShift AI 3.5"
 published: true
 description: "Live OpenShift AI 3.5.7 EvalHub silent null-verdict bug, Two-CA TLS fix, 411-question Taiwan law eval (3B FP16/INT8 vs 120B thinking), 30.15s Gold 20K quota wall, steady-state vs start-up burst concurrency (C=12..24), and 15-min soak."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=5
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=6
 ---
 
 A green health check and working token limits prove an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
@@ -19,7 +19,7 @@ In this walkthrough, we ran five readiness checks through our Red Hat OpenShift 
 
 Every server ships different silicon, CPU ratios, and gateway quotas, yet readiness sign-off stays identical at every scale. Figure 1 maps the six-stage pipeline behind `https://maas.apps.ai.lab.local/v1` ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)) — from EvalHub and Two-CA trust to MLflow and sustained load:
 
-![EvalHub v1, Two-CA OpenShift TLS Trust, 411-question TMMLU+ Quality Gate, MLflow 3.14, and Steady-State vs Burst Concurrency on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=5)
+![EvalHub v1, Two-CA OpenShift TLS Trust, 411-question TMMLU+ Quality Gate, MLflow 3.14, and Steady-State vs Burst Concurrency on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=6)
 
 *Figure 1: End-to-end EvalHub v1, MLflow 3.14.0, and governed MaaS readiness architecture on OpenShift AI 3.5.7, highlighting the OpenShift Two-CA TLS trust seam.*
 
@@ -219,7 +219,7 @@ Our first `bench-concurrency.py --mode sweep` run (200 unique ~91-token prompts,
 
 With Gold's quota lifted, we ran four 4-minute sustained runs (C = 12, 16, 20, 24; 90 s cool-down; 3,339/3,339 HTTP 200) while sampling `oc adm top pods -A` every 20 s (`lab_a2_steady_c12..24.json`, `lab_a2_steady_cpu.log`). Separating Minute 1 (Burst) from Minutes 2–4 (Steady State) flipped the verdict:
 
-![FP16 sustained 4-minute concurrency chart comparing red dashed start-up burst p95 600 to 1112 ms above 500 ms SLA against green solid steady-state p95 259 to 397 ms below 500 ms through C=24 with blue throughput bars up to 481 tok/s](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=7)
+![FP16 sustained 4-minute concurrency chart comparing red dashed start-up burst p95 600 to 1112 ms above 500 ms SLA against green solid steady-state p95 259 to 397 ms below 500 ms through 24 users with throughput and Peak KV below each tick](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=8)
 
 *Figure 5: FP16 4-minute sustained concurrency comparing start-up burst p95 (Minute 1) against steady-state p95 (Minutes 2–4) and steady throughput.*
 
@@ -244,23 +244,29 @@ Three findings jump off those live readings:
 
 ## 6. Sustained Stress: The 30-Second Quota Wall & 15-Minute Soak
 
-Two multi-minute runs tested what breaks over time: (A) five minutes at C = 16 against our unmodified 20,000 tok/min Gold key, and (B) fifteen minutes at C = 12 with Gold lifted to 500,000 tok/min (`lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`):
+Two multi-minute runs tested sustained stress: five minutes at C = 16 on our unmodified 20K Gold key (`lab_a2_quota_collision.json`) and fifteen minutes at C = 12 with Gold lifted to 500K (`lab_a2_thermal_soak.json`).
 
-![Side-by-side 2-panel chart comparing 5-minute Gold 20K quota collision at C=16 with 6390 HTTP 429 rejections against 15-minute thermal soak at C=12 holding 270.6 to 281.7 tok/s despite 23 to 25 percent SM clock drop at 90C](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09-quota-collision-and-thermal-soak-chart.png?v=3)
+### Shared-Key Quota Wall at 30.15 Seconds
 
-*Figure 6: Sustained bare-metal stress — Panel A shows Gold's 20K key hitting HTTP 429 at 30.15 s; Panel B shows 15 minutes at C = 12 holding 270.6–281.7 tok/s at 90°C.*
+Limitador bills prompt + completion combined (~203–204 tok/req). At C = 16, traffic drained Gold's 20,000 tok/min cap in half a minute — admitting 106 HTTP 200s (21,575 tokens) before rejecting 1,324 calls in Minute 1. Over five minutes, **6,390 of 6,951 calls (91.9%) hit HTTP 429** (561 OK, 0 5xx). Because C = 12 burned ~30,000 tok/min (1.5× Gold) and C = 24 burned ~52,400 tok/min (2.6×), shared keys need quotas sized above target throughput or per-user tokens (Figure 6):
 
-### Panel A: Shared-Key Quota Wall at 30.15 Seconds
+![Five-minute unmodified Gold 20,000 tok/min quota wall chart at 16 users showing HTTP 429 starting at 30.15 seconds and shedding 6,390 of 6,951 requests across Minutes 1 through 5](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09a-quota-collision-chart.png?v=1)
 
-Limitador bills prompt + completion combined (~203–204 tok/req). At C = 16, traffic drained Gold's 20,000 tok/min cap in half a minute — admitting 106 HTTP 200s (21,575 tokens) before rejecting 1,324 calls in Minute 1. Over five minutes, **6,390 of 6,951 calls (91.9%) hit HTTP 429** (561 OK, 0 5xx). Because C = 12 burned ~30,000 tok/min (1.5× Gold) and C = 24 burned ~52,400 tok/min (2.6×), shared keys need quotas sized above target throughput or per-user tokens.
+*Figure 6: Five-minute unmodified Gold 20,000 tok/min quota wall at C = 16, hitting HTTP 429 at 30.15 s and shedding 91.9% of calls.*
 
-### Panel B: 15-Minute Thermal Soak at C = 12 (Quota Lifted)
+### 15-Minute Thermal Soak at C = 12 (Quota Lifted)
 
 After a 90-second cool-down, we ran 15 minutes at C = 12 sampling `nvidia-smi` every 10 s (2,222/2,222 HTTP 200, 0 errors, VRAM flat at 7,475 MiB):
 
 - **Thermal clock drop:** The GPU rose from 67°C (1,507 MHz, 0x04 SW Power Cap) to 90°C in 42 s (peak 91°C), tripping 0x20 SW Thermal Slowdown and cutting per-minute SM clocks 23–25% (1,131–1,164 MHz; 1,135 MHz in Min 15; `power.draw` reports `[N/A]` on ESXi).
 - **Steady latency:** After Minute 1's launch wave (530.2 ms at t = 4.17 s), Minutes 2–15 held 242–299 ms TTFT p95 (265.1 ms overall, steady-state KV 23.3–42.0%, mean 34.4%).
 - **Flat decode:** Throughput held 270.6–281.7 tok/s (~30,000 tok/min) despite the SM drop — consistent with GDDR6 memory-bandwidth-bound decode (memory clock was not logged).
+
+Figure 7 plots the SM clock drop above per-minute decode across all fifteen minutes:
+
+![Stacked 15-minute thermal soak chart at 12 users showing GPU SM clock dropping 23 to 25 percent from 1,507 MHz to 1,135 MHz after hitting 90C while decode throughput stays flat between 270.6 and 281.7 tok/s](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09b-thermal-soak-chart.png?v=1)
+
+*Figure 7: Fifteen-minute C = 12 soak (quota lifted) showing SM clocks down 23–25% at 90°C while decode holds 270.6–281.7 tok/s.*
 
 ### Where Excess Requests Queue Above Capacity
 
@@ -312,5 +318,5 @@ When your team runs pre-launch AI readiness checks, which trap caught you first 
 **Series Navigation:** **[<- Previous: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Sovereign zh-TW RAG Platform ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Where AI Readiness Checks Break on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
+- **Full Retina Edition (GitHub Pages):** [Where AI Readiness Gates Fail on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
 - **Reproducible Code & Manifests:** All YAML manifests (00–07b), EvalHub JSON jobs (08–12), Python harnesses, live pod CPU trace (`lab_a2_steady_cpu.log`), and raw JSON telemetry (`lab_a2_evalhub_gate.json`, `lab_a2_tmmluplus_411.json`, `lab_a2_concurrency_v2.json`, `lab_a2_steady_c12..24.json`, `lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`) live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.

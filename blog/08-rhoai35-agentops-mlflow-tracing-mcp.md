@@ -4,10 +4,10 @@ published: true
 description: "Sovereign Financial AgentOps on Red Hat OpenShift AI 3.5.6: 28.6% to 100.0% across 7 financial dev cases, 10/10 adversarial concurrency and DB-ownership checks, SIGKILL HITL survival, and fail-open GA MLflow 3.14 tracing with 0 MiB added GPU VRAM."
 tags: openshift, ai, devops, kubernetes
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/08-cover.png?v=3
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/08-cover.png?v=4
 ---
 
-Every infrastructure dashboard glows green and every API call returns HTTP 200 OK. Yet Tuesday morning arrives, and an analyst finds a financial assistant handed exact revenue and cost right inside the prompt still reported gross margin as 58.73% instead of 58.66% (+7 bps drift) and approved a 1,000× unit drop as "essentially correct" without raising an alert.
+Every infrastructure dashboard glows green and every API call returns HTTP 200 OK. Yet Tuesday morning arrives, and an analyst finds a financial assistant handed exact revenue and cost right inside the prompt still reported gross margin as 58.73% instead of 58.66% (+7 bps drift) and approved a 1,000× currency-unit error (dollars vs. thousands) as "essentially correct" without raising an alert.
 
 In this finale, we built a sovereign Financial Disclosure AgentOps stack on Red Hat OpenShift AI (RHOAI) 3.5.6 using generally available (GA) MLflow 3.14, LangGraph over PostgreSQL 16, and read-only Model Context Protocol (MCP) tools with 0 MiB added GPU VRAM. Pass rate rose from **28.6% (2/7)** to **100.0% (7/7)** alongside **10/10** adversarial concurrency, schema-ownership, and metric-swap checks, SIGKILL approval survival, and fail-open MLflow tracing.
 
@@ -47,11 +47,11 @@ Four findings from the raw exported JSON (`lab_a5_results.json`) stand out:
 - **Honest disclosure on a passing 3B output (A5-01):** Our v2 synthesis returned exact p.59 figures (6,048,841 and 2,969,734 仟元), yet phrased ticker 2882 as "2882年114年報" (treating the stock code as a year). Deterministic tools ground numbers; 3B models still benefit from a 70B/120B synthesis tier via Model-as-a-Service (MaaS) for client prose.
 - **Real MCP handshake & unrelated router examples:** On startup, `agentops-langgraph` logs `[MCP_INIT] Handshake OK: protocolVersion=2025-03-26` across our three tools. Its router prompt supplies only two unrelated syntax examples (`1101` p.12 and `500000/200000` ratio syntax), routing from mutually exclusive rules alone.
 
-Rather than hiding fast early exits behind an inflated speedup headline, Figure 1 reports v2 latency by path alongside Drill #2's PostgreSQL chaos split.
+Figure 1 summarizes the pass-rate lift across the 7-case financial suite and all 10 adversarial checks:
 
-![Two-panel Lab A5 telemetry chart showing 28.6 percent v1 vs 100 percent v2 across 7 financial cases, 10 of 10 adversarial checks including LOCK_POOL 51 ms burst, and Drill 2 69.3 percent GPU vs 30.4 percent PG16 chaos split](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01-a5-trace-waterfall-eval-chart.png?v=10)
+![Financial AgentOps verification chart showing pass rate jumping from 28.6 percent on direct 3B to 100.0 percent with LangGraph and read-only MCP across 7 financial cases alongside 10 of 10 adversarial checks passing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01a-a5-financial-passrate-chart.png?v=3)
 
-_Figure 1: Exported telemetry from `lab_a5_results.json` — 7-case financial suite, 10/10 adversarial checks, latency by path, and Drill #2's 69.3% GPU vs. 30.4% PG16 split._
+_Figure 1: Pass rates from `lab_a5_results.json` — 28.6% direct 3B vs. 100.0% LangGraph + MCP (7 cases) plus 10/10 adversarial checks._
 
 The table below records every core scenario side by side (single-run capture over `oc port-forward`, n = 1, raw answers committed in `manifests/lab-a5/lab_a5_results.json`).
 
@@ -73,13 +73,13 @@ Happy-path tests prove basic wiring; production agents fail on swapped metrics, 
 
 | Adversarial Check | Expected Behavior | Cluster Result |
 | :--- | :--- | :--- |
-| **EDGE-01 / 02: Unit magnitude**<br>Full-NT$ valid vs. bogus 仟元 | Pass valid full-NT$ (HTTP 200); pause wrong amount wearing 仟元 (HTTP 202) | **PASS** (200 / 202) |
-| **EDGE-03: MCP error & Rail #4**<br>`revenue_ntd_k = 0`; invented 889億元 | Propagate `isError` as HTTP 502 + root ERROR span; verify Rail #4 flags 889億元 | **PASS** (502; Rail #4 fn flagged 889億元) |
-| **EDGE-04 / 07: Strict `/approve`**<br>Missing fields; idle thread | Reject missing decision/reviewer (HTTP 400); reject idle thread (HTTP 409) | **PASS** (400 / 409) |
-| **EDGE-05 / 09: Race & burst**<br>Same-thread race; 4 threads; overwrite | Same-thread [200, 409×3]; 4 distinct threads [200×4] in 51.1 ms (`LOCK_POOL`); overwrite 409 | **PASS** (51.1 ms / 409) |
-| **EDGE-06: Append-only app role**<br>SQL DELETE, UPDATE, DROP | Deny all three for `agentops_rw` via postgres-owned DB/`public` + `lg_state` | **PASS** (all DENIED) |
-| **EDGE-08: Metric, year, & unit guard**<br>Swap, FY2024, 營業額+億元, 2nd fig, 2025年 | Pause HTTP 202 on swaps, wrong/unrecognized years, labels, units, or 2nd fig; pass 2025年 | **PASS** (202×4 / 200) |
-| **EDGE-10: Multi-pause & crash sim**<br>2nd pause; simulated mid-approval crash | 2nd approval on same thread (2 rows); hand-inserted audit row rejects Bob (409), resumes Alice (200) | **PASS** (2 rows / 409 / 200) |
+| **EDGE-01 / 02: Unit magnitude**<br>Full-NT$ valid vs. bogus 仟元 | Pass valid full-NT$ (HTTP 200); pause wrong amount wearing 仟元 (HTTP 202) | PASS (200 / 202) |
+| **EDGE-03: MCP error & Rail #4**<br>`revenue_ntd_k = 0`; invented 889億元 | Propagate `isError` as HTTP 502 + root ERROR span; verify Rail #4 flags 889億元 | PASS (502; Rail #4 flagged 889億元) |
+| **EDGE-04 / 07: Strict `/approve`**<br>Missing fields; idle thread | Reject missing decision/reviewer (HTTP 400); reject idle thread (HTTP 409) | PASS (400 / 409) |
+| **EDGE-05 / 09: Race & burst**<br>Same-thread race; 4 threads; overwrite | Same-thread [200, 409×3]; 4 distinct threads [200×4] in 51.1 ms (`LOCK_POOL`); overwrite 409 | PASS (51.1 ms / 409) |
+| **EDGE-06: Append-only app role**<br>SQL DELETE, UPDATE, DROP | Deny all three for `agentops_rw` via postgres-owned DB/`public` + `lg_state` | PASS (all DENIED) |
+| **EDGE-08: Metric, year, & unit guard**<br>Swap, FY2024, 營業額+億元, 2nd fig, 2025年 | Pause HTTP 202 on swaps, wrong/unrecognized years, labels, units, or 2nd fig; pass 2025年 | PASS (202×4 / 200) |
+| **EDGE-10: Multi-pause & crash sim**<br>2nd pause; simulated mid-approval crash | 2nd approval on same thread (2 rows); hand-inserted audit row rejects Bob (409), resumes Alice (200) | PASS (2 rows / 409 / 200) |
 
 *(Terminology note: `public.hitl_audit_log` is "append-only for the app role" — true WORM requires external immutable storage even a DBA cannot alter. This build does not catch swapped revenue/cost labels, negation words like 不是, Chinese numerals in free-text LLM output, or a full-year figure labeled as a quarter, half-year, or month — production systems should render financial figures from a deterministic template instead.)*
 
@@ -116,7 +116,7 @@ On self-hosted OpenShift AI, those controls split across **OpenShift / Platform 
 
 What this split clarifies immediately: Platform Engineers do not write LangGraph Python, and App Developers cannot rely on NetworkPolicy to catch a 58.73% margin drift. Both teams meet at declarative contracts (Figure 4).
 
-![Lab A5 SNO topology separating disposable stateless agentops-langgraph and mcp-enterprise-tools pods from ClusterIP-only vLLM GPU serving, split PostgreSQL 16 append-only databases, and GA MLflow 3.14 tracing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/00-a5-agentops-architecture.png?v=7)
+![Lab A5 SNO topology separating disposable stateless agentops-langgraph and mcp-enterprise-tools pods from ClusterIP-only vLLM GPU serving, split PostgreSQL 16 append-only databases, and GA MLflow 3.14 tracing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/00-a5-agentops-architecture.png?v=8)
 
 _Figure 4: Lab A5 topology on RHOAI 3.5.6 — disposable stateless Agent/MCP pods separated from ClusterIP-only GPU serving and persistent PostgreSQL 16 / MLflow 3.14 storage._
 
@@ -183,11 +183,17 @@ _Figure 6: MLflow 3.14 resume trace on Pod #2 (prior capture on the same cluster
 
 ### Drill #2 — Labeled PostgreSQL Chaos Span Attribution
 
-Drill #2 sent an explicit `X-Chaos-Pg-Sleep-Sec: 1.85` header (never exposed to the LLM; stripped at production gateways) running `SELECT pg_sleep(1.85)` inside `mcp:lookup_filing_page:chaos_pg_sleep`. In our final JSON run (6,111.6 ms total), MLflow isolated **1,857.6 ms PG16+MCP (30.4%)** from **4,236.5 ms vLLM GPU inference (69.3%)** and **17.5 ms CPU orchestration (0.3%)**. Figure 7 shows all 8 spans in the MLflow 3.14 UI (6.13 s / 1,857.1 ms client / 1,853.53 ms server SQL).
+Drill #2 sent `X-Chaos-Pg-Sleep-Sec: 1.85` (never exposed to the LLM; stripped at production gateways) to run `SELECT pg_sleep(1.85)` inside `mcp:lookup_filing_page:chaos_pg_sleep`. Over 6,111.6 ms total, MLflow isolated **1,857.6 ms PG16+MCP (30.4%)** from **4,236.5 ms vLLM GPU (69.3%)** and **17.5 ms CPU (0.3%)** — contrasted against normal 2.9–8.7 ms MCP SQL in Figure 7:
+
+![MLflow 3.14 chaos span attribution chart contrasting normal 2.9 to 8.7 ms MCP SQL calls against the 1.85 s pg_sleep fault injection splitting 6,111.6 ms into 69.3 percent GPU, 30.4 percent SQL, and 0.3 percent CPU](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01b-a5-mlflow-chaos-span-chart.png?v=3)
+
+_Figure 7: Drill #2 chaos span split vs. normal 2.9–8.7 ms MCP SQL (69.3% GPU, 30.4% SQL, 0.3% CPU)._
+
+Figure 8 shows all 8 spans inside MLflow 3.14 (6.13 s total / 1,857.1 ms client / 1,853.53 ms server SQL):
 
 ![RHOAI 3.5.6 MLflow 3.14 Details and Timeline span tree for 6.13 s Drill 2 chaos trace isolating 1857.1 ms pg_sleep 1.85 SQL span from 4234.2 ms GPU inference](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/02-a5-mlflow-trace-waterfall.png?v=5)
 
-_Figure 7: MLflow 3.14 Drill #2 span tree (6.13 s) — separating 1,857.1 ms `pg_sleep(1.85)` SQL delay from 4,234.2 ms GPU inference._
+_Figure 8: MLflow 3.14 Drill #2 span tree (6.13 s) — separating 1,857.1 ms `pg_sleep(1.85)` SQL delay from 4,234.2 ms GPU inference._
 
 ### Drill #3 — Fail-Open MLflow Outage Resilience
 
@@ -199,11 +205,11 @@ Tracing must never become a single point of failure. Drill #3 patched `deploy/ag
 
 ## 5. Pillar 3 Verification (Zero-Trust Isolation) & Four Bare-Metal Battle Scars
 
-Locking down `sr-a5-mlflow-agents` requires both egress and ingress controls: `04-sr-a5-project-and-llama32.yaml` omits any external vLLM Route so vLLM stays ClusterIP-only, and `06-agentops-netpol.yaml` restricts TCP 8080 ingress on both MCP and vLLM exclusively to `app: agentops-langgraph`. Figure 8 verifies `agentops-sa get secrets` returns no, both pods are blocked from 1.1.1.1, MCP cannot reach vLLM or MLflow, all three pods run under `restricted-v2` Security Context Constraint (SCC — OpenShift 4.20 also introduces `restricted-v3`), and RTX A1000 VRAM holds at 7,473 / 8,188 MiB (0 MiB added).
+Locking down `sr-a5-mlflow-agents` requires both egress and ingress controls: `04-sr-a5-project-and-llama32.yaml` omits any external vLLM Route so vLLM stays ClusterIP-only, and `06-agentops-netpol.yaml` restricts TCP 8080 ingress on both MCP and vLLM exclusively to `app: agentops-langgraph`. Figure 9 verifies `agentops-sa get secrets` returns no, both pods are blocked from 1.1.1.1, MCP cannot reach vLLM or MLflow, all three pods run under `restricted-v2` Security Context Constraint (SCC — OpenShift 4.20 also introduces `restricted-v3`), and RTX A1000 VRAM holds at 7,473 / 8,188 MiB (0 MiB added).
 
 ![Dark terminal proof showing agentops-sa get secrets denied, dual-pod NetworkPolicy matrix blocking internet and MCP lateral access, restricted-v2 SCC, and 7473 of 8188 MiB GPU telemetry](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/05-a5-cluster-hygiene-gpu.png?v=3)
 
-_Figure 8: Pillar 3 verification — surgical RBAC (no), default-deny NetworkPolicy isolation, `restricted-v2` SCC, and 7,473 / 8,188 MiB VRAM (0 MiB added)._
+_Figure 9: Pillar 3 verification — surgical RBAC (no), default-deny NetworkPolicy isolation, `restricted-v2` SCC, and 7,473 / 8,188 MiB VRAM (0 MiB added)._
 
 Four concrete bare-metal Kubernetes plumbing scars carry straight into enterprise runbooks:
 
@@ -237,11 +243,11 @@ Four concrete bare-metal Kubernetes plumbing scars carry straight into enterpris
 
 ## 6. Multi-Node Enterprise Blueprint & Support Tiers (December 2026)
 
-Because our 8 vCPU / 8 GB GPU host already sits near 94% CPU requests running vLLM, PostgreSQL 16, MLflow 3.14, EvalHub, MCP, and LangGraph, standalone NeMo Guardrails (Part 07) and the MaaS Gateway (Part 02) are not co-hosted here. On multi-node OpenShift AI clusters, all eight episodes assemble into one sovereign control plane (Figure 9).
+Because our 8 vCPU / 8 GB GPU host already sits near 94% CPU requests running vLLM, PostgreSQL 16, MLflow 3.14, EvalHub, MCP, and LangGraph, standalone NeMo Guardrails (Part 07) and the MaaS Gateway (Part 02) are not co-hosted here. On multi-node OpenShift AI clusters, all eight episodes assemble into one sovereign control plane (Figure 10).
 
-![Target multi-node RHOAI 3.5 production blueprint showing traffic entering via OpenShift Gateway into stateless LangGraph pods that adaptively orchestrate NeMo Guardrails Checks API, MaaS plus Multi-GPU RAG, and Read-Only MCP plus HA PostgreSQL 16 and GA MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/06-a5-multinode-enterprise-reference.png?v=5)
+![Target multi-node RHOAI 3.5 production blueprint showing traffic entering via OpenShift Gateway into stateless LangGraph pods that adaptively orchestrate NeMo Guardrails Checks API, MaaS plus Multi-GPU RAG, and Read-Only MCP plus HA PostgreSQL 16 and GA MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/06-a5-multinode-enterprise-reference.png?v=6)
 
-_Figure 9: Target multi-node RHOAI 3.5 production blueprint assembling Posts #01–#08 (target enterprise design — not co-hosted on Lab A5's single 8 GB node)._
+_Figure 10: Target multi-node RHOAI 3.5 production blueprint assembling Posts #01–#08 (target enterprise design — not co-hosted on Lab A5's single 8 GB node)._
 
 The table below records verified feature support tiers as of December 2026:
 

@@ -4,7 +4,7 @@ published: true
 description: "Six declarative on-premises OpenShift AI 3.5.6 fixes plus a live FP16 vs. Red Hat W8A8-INT8 benchmark (28.02 to 41.95 tok/s, +2.58 GiB KV cache) through a ClusterIP Gateway API HTTPRoute."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=5
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=6
 ---
 
 Managed cloud AI workshops pair small 3B demo models with 24 GB GPUs, generous vCPU pools, and automatic cloud load balancers. Moving onto fixed on-premises GPU clusters shifts those sizing, scheduling, and ingress decisions onto the platform team.
@@ -46,7 +46,7 @@ Watch one metric trap in Figure 1: the Playground's 70 T/s badge divides *combin
 
 Interactive browser chat enters through OpenShift AI's `data-science-gateway`, hits the `gen-ai-ui` backend, and routes through OGX Playground directly to the predictor on port 8080. OpenAI-compatible API clients take the bottom path through our ClusterIP Gateway API and attached HTTPRoute down to the same KServe vLLM pod and PCIe-passthrough RTX A1000:
 
-![Architecture diagram of Red Hat OpenShift AI 3.5.6 on on-premises ESXi SNO showing interactive OGX Playground and ClusterIP Gateway API HTTPRoute paths onto an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=7)
+![Architecture diagram of Red Hat OpenShift AI 3.5.6 on on-premises ESXi SNO showing interactive OGX Playground and ClusterIP Gateway API HTTPRoute paths onto an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=8)
 
 *Figure 2: Lab A1 topology on on-premises OpenShift 4.20 SNO — separating the interactive OGX Playground path (top) from the ClusterIP Gateway API data plane (bottom).*
 
@@ -172,7 +172,11 @@ GPU KV cache size: 4,208 tokens
 init engine (profile, create kv cache, warmup model) took 7.59 s
 ```
 
-At 112 KiB/token, 0.45 GiB (461 MiB) holds **4,208 KV tokens** — barely 2.05× full 2,048-token concurrent requests inside 7,473 / 8,188 MiB (91.3%). That razor-thin KV pool raises an immediate architectural question.
+At 112 KiB/token, 0.45 GiB (461 MiB) holds **4,208 KV tokens** — barely 2.05× full 2,048-token concurrent requests inside 7,473 / 8,188 MiB (91.3%). Figure 3 maps all three memory layouts against the card's physical 8.0 GiB wall:
+
+![VRAM allocation chart showing upstream 20K FP16 overflowing the 8.0 GiB RTX A1000 ceiling, tuned 2K FP16 leaving 0.45 GiB KV, and Red Hat W8A8-INT8 freeing 3.03 GiB KV cache](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06a-vram-wall-chart.png?v=2)
+
+*Figure 3: Live vLLM 0.24.0 VRAM layout against the 8.0 GiB card ceiling — upstream 20K context breaches pre-flight, while W8A8-INT8 frees 3.03 GiB for KV cache.*
 
 ---
 
@@ -192,9 +196,9 @@ Three quantization formats matter on Red Hat OpenShift AI:
 
 **Test Conditions:** Single-GPU RTX A1000 (8 GB / 50 W), vLLM 0.24.0+rhaiv.16, `--max-model-len=2048 --gpu-memory-utilization=0.88 --enforce-eager`, sequential concurrency (C = 1), temperature 0.0, max_tokens 80, 58–67-token prompts (2 warm-up + 2 passes across 10 technical prompts = 20 measured requests) over persistent `--cacert` HTTPS through our ClusterIP Gateway API. Between runs, we swapped only the digest-pinned weight image from FP16 (`@sha256:86547525...`, `--dtype=half`) to Red Hat's W8A8-INT8 build (`@sha256:e03e3372...`, `--dtype=auto` for compressed-tensors).
 
-![VRAM budget and 20-run FP16 vs. Red Hat W8A8-INT8 A/B chart on an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06-kv-cache-and-vram-math-chart.png?v=8)
+![Controlled 20-request Gateway API A/B column chart comparing FP16 against Red Hat W8A8-INT8 on an 8 GB RTX A1000 showing decode rising from 28.02 to 41.95 tok/s and KV cache jumping from 4,208 to 28,384 tokens](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06b-int8-speed-kv-chart.png?v=1)
 
-*Figure 3: Live vLLM 0.24.0 VRAM allocation (Panel A) and 20-request Gateway API A/B results (Panel B) comparing FP16 against Red Hat W8A8-INT8 on the 8 GB RTX A1000.*
+*Figure 4: Controlled 20-request Gateway API comparison on the 8 GB RTX A1000 showing W8A8-INT8 lifting decode +49.7% (41.95 tok/s) and KV cache 6.75× (28,384 tokens).*
 
 The table below summarizes the main metrics from `lab_a1_results.json` (n = 20, C = 1, 58–67 input tokens, 80 max output tokens):
 
@@ -291,7 +295,7 @@ spec:
 
 Note two operational details. Scoping `allowedRoutes` by `kubernetes.io/metadata.name` prevents cross-namespace route hijacking (Red Hat Jira RHOAIENG-80360; clusters using Red Hat's `maas-gateway-access: "true"` label pair it with `oc label ns redhat-ods-applications maas-gateway-access=true` per RHOAIENG-83207). Also, verified TLS (`--cacert`) terminates at the Gateway; the final intra-cluster hop from Envoy to the predictor runs plain HTTP on port 80.
 
-Check: `Gateway/openshift-ai-inference` flipped to Programmed True, the HTTPRoute reported Accepted True and ResolvedRefs True, and a `--cacert` HTTPS `GET /v1/models` returned HTTP 200 with llama-32-3b-instruct (Figure 7).
+Check: `Gateway/openshift-ai-inference` flipped to Programmed True, the HTTPRoute reported Accepted True and ResolvedRefs True, and a `--cacert` HTTPS `GET /v1/models` returned HTTP 200 with llama-32-3b-instruct (Figure 8).
 
 ### Setup Fix #6: Non-Root PermissionError -> HF_HOME Under restricted-v2 SCC
 
@@ -330,25 +334,25 @@ First, RHOAI 3.5.6 Projects -> Deployments confirmed `llama-32-3b-instruct` Read
 
 ![RHOAI 3.5.6 Projects Deployments tab showing llama-32-3b-instruct Ready on NVIDIA RTX A1000 8GB](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/02-rhoai35-deployments-ready.png)
 
-*Figure 4: RHOAI 3.5.6 Projects -> my-first-model -> Deployments confirming llama-32-3b-instruct Ready on vLLM v0.24.0 bound to the RTX A1000 HardwareProfile.*
+*Figure 5: RHOAI 3.5.6 Projects -> my-first-model -> Deployments confirming llama-32-3b-instruct Ready on vLLM v0.24.0 bound to the RTX A1000 HardwareProfile.*
 
 Opening Settings -> MCP inside Gen AI Playground confirmed zero-secret discovery of our declarative `GitHub-MCP-Server` ConfigMap (calling remote GitHub tools needs a personal access token; Post #08 builds a zero-internet PostgreSQL MCP server):
 
 ![RHOAI 3.5.6 Gen AI Playground MCP tab showing GitHub-MCP-Server discovered](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/03-playground-mcp-settings.png)
 
-*Figure 5: Gen AI Playground Settings -> MCP discovering GitHub-MCP-Server declaratively from ConfigMap gen-ai-aa-mcp-servers alongside interactive streaming.*
+*Figure 6: Gen AI Playground Settings -> MCP discovering GitHub-MCP-Server declaratively from ConfigMap gen-ai-aa-mcp-servers alongside interactive streaming.*
 
-Checking `nvidia-smi` inside the GPU Operator driver pod **during active load** (P0, 100% GPU-Util) validated 7,479 / 8,188 MiB VRAM (VLLM::EngineCore 7,470 MiB) and real thermal rise under the 50 W cap — 72°C mid-burst in Figure 6, climbing to 85°C (INT8) and 90°C (FP16) over sustained bursts (vs. 54–58°C idle P8):
+Checking `nvidia-smi` inside the GPU Operator driver pod **during active load** (P0, 100% GPU-Util) validated 7,479 / 8,188 MiB VRAM (VLLM::EngineCore 7,470 MiB) and real thermal rise under the 50 W cap — 72°C mid-burst in Figure 7, climbing to 85°C (INT8) and 90°C (FP16) over sustained bursts (vs. 54–58°C idle P8):
 
 ![Live active-load nvidia-smi showing 100% GPU-Util, P0 state, 72C mid-burst, and 7,479 of 8,188 MiB VRAM on NVIDIA RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/04-nvidia-smi-vram-60c.png?v=3)
 
-*Figure 6: Live nvidia-smi captured under active 100% GPU-Util (P0, 39% fan, 72°C mid-burst, 50 W cap) holding 7,479 / 8,188 MiB (VLLM::EngineCore 7,470 MiB).*
+*Figure 7: Live nvidia-smi captured under active 100% GPU-Util (P0, 39% fan, 72°C mid-burst, 50 W cap) holding 7,479 / 8,188 MiB (VLLM::EngineCore 7,470 MiB).*
 
-Finally, running `09-bench-a1-baseline.py --verify` confirmed our ClusterIP Gateway (Programmed True), attached HTTPRoute (Accepted True, ResolvedRefs True), `--cacert` HTTPS `GET /v1/models` returning HTTP 200 (llama-32-3b-instruct), and non-root restricted-v2 SCC compliance (`HF_HOME=/tmp/hf_home`, alongside OCP 4.20's built-in restricted-v3):
+Finally, running `09-bench-a1-baseline.py --verify` confirmed our ClusterIP Gateway (Programmed True), attached HTTPRoute (Accepted True, ResolvedRefs True), and `--cacert` HTTPS `GET /v1/models` reply returning HTTP 200 for llama-32-3b-instruct. It also verified non-root restricted-v2 SCC compliance with `HF_HOME=/tmp/hf_home` alongside OpenShift 4.20's built-in restricted-v3 (Figure 8):
 
 ![Terminal verification showing ClusterIP Gateway Programmed True, attached HTTPRoute Accepted True, verified-TLS HTTP 200, and restricted-v2 SCC](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/05-llmd-gateway-clusterip.png?v=4)
 
-*Figure 7: Live end-to-end verification of the ClusterIP Gateway, attached HTTPRoute, --cacert HTTPS 200 /v1/models reply, and restricted-v2 SCC (HF_HOME=/tmp/hf_home).*
+*Figure 8: Live end-to-end verification of the ClusterIP Gateway, attached HTTPRoute, --cacert HTTPS 200 /v1/models reply, and restricted-v2 SCC (HF_HOME=/tmp/hf_home).*
 
 ---
 
