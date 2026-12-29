@@ -33,6 +33,18 @@ spec:
     requests:
       storage: 10Gi
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minio-queue
+  namespace: minio
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -70,7 +82,7 @@ spec:
             - name: MINIO_NOTIFY_WEBHOOK_ENDPOINT_RAG
               value: "http://kfp-s3-webhook.sr-a3-rag-zhtw.svc.cluster.local:8080/webhook"
             - name: MINIO_NOTIFY_WEBHOOK_QUEUE_DIR_RAG
-              value: "/tmp/webhooks"
+              value: "/var/lib/minio-queue"
             - name: MINIO_NOTIFY_WEBHOOK_QUEUE_LIMIT_RAG
               value: "1000"
             - name: MINIO_ROOT_USER
@@ -98,12 +110,17 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: queue
+              mountPath: /var/lib/minio-queue
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: minio
+        - name: queue
+          persistentVolumeClaim:
+            claimName: minio-queue
         - name: tmp
           emptyDir: {}
 ---

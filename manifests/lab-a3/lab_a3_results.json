@@ -2009,8 +2009,8 @@
     }
   },
   "ingestion_lifecycle_tests": {
-    "total": 27,
-    "passed": 27,
+    "total": 31,
+    "passed": 31,
     "failed": 0,
     "cases": [
       {
@@ -2142,6 +2142,26 @@
         "test": "SUPERSEDE-PRICE",
         "status": "PASS",
         "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
+      },
+      {
+        "test": "SAME-DATE-01",
+        "status": "PASS",
+        "detail": "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)"
+      },
+      {
+        "test": "FSC-REVISED-01",
+        "status": "PASS",
+        "detail": "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active"
+      },
+      {
+        "test": "TABLE-ORDER-01",
+        "status": "PASS",
+        "detail": "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67"
+      },
+      {
+        "test": "TABLE-CARRY-01",
+        "status": "PASS",
+        "detail": "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL"
       },
       {
         "test": "SCORER-01",
@@ -2484,7 +2504,16 @@
       }
     ],
     "networkpolicy_present": "networkpolicy.networking.k8s.io/ds-pipeline-metadata-grpc-dspa\nnetworkpolicy.networking.k8s.io/ds-pipelines-dspa\nnetworkpolicy.networking.k8s.io/ds-pipelines-envoy-dspa\nnetworkpolicy.networking.k8s.io/kfp-s3-webhook-allow-minio\nnetworkpolicy.networking.k8s.io/mariadb-dspa",
-    "unauthorized_pod_blocked": true
+    "unauthorized_pod_blocked": true,
+    "minio_pvc_retry_proof": {
+      "pvc": "minio-queue (Bound 1Gi, /var/lib/minio-queue)",
+      "queued_event_during_outage": "4e67d80a-a228-4666-996e-ff8496e99dbe.event (1033 bytes, 21:21 UTC)",
+      "webhook_pod": "kfp-s3-webhook-558f75db6b-7fs5v",
+      "webhook_logs_after_restore": "[READY] kfp-s3-webhook listening :8080 -> https://ds-pipeline-dspa.sr-a3-rag-zhtw.svc.cluster.local:8443 (sovereign-zhtw-rag-ingest)\n/app/server.py:29: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).\n  ts = datetime.datetime.utcnow().strftime(\"%H%M%S\")\n[TRIGGERED] s3://s3-a3-rag-docs/nhia/nhia-amend-967-v2-1160101.pdf -> domain=nhia run_id=b9e9f366-e46f-40d0-ad45-096dd9a294e9",
+      "queue_dir_after_restore": "total 0\ndrwxr-s---. 2 1000830000 1000830000  6 Dec 29 21:21 .\ndrwxrwsrwx. 3 root       1000830000 31 Dec 29 21:18 ..",
+      "latest_kfp_runs": "KFP_RUN: b9e9f366-e46f-40d0-ad45-096dd9a294e9 | s3-nhia-nhia-amend-967-v2-1160101-212143 | state=RUNNING | created=2026-12-29T21:21:43Z\n  KFP_RUN: b88007f1-3728-42b8-9560-fd9a29f3afac | s3-nhia-nhia-amend-967-v2-1160101-211907 | state=SUCCEEDED | created=2026-12-29T21:19:07Z\n  KFP_RUN: b7d41fd3-726b-454f-8e73-ec2c062bc829 | rt-repeat-967-190757 | state=SUCCEEDED | created=2026-12-29T19:07:57Z\n  KFP_RUN: 33f2987b-152f-4c8d-942c-71a5e9a13c79 | s3-nhia-nhia-sec9-1151123-154520 | state=SUCCEEDED | created=2026-12-29T15:45:20Z",
+      "b9e9f366_final_state": "SUCCEEDED (finished 2026-12-29T21:23:51Z)"
+    }
   },
   "p05_live_verification": {
     "docling_ocr_internal_scale": "3.0 (216 DPI)",
@@ -2562,6 +2591,182 @@
         "P072_p53": 8
       },
       "note": "Verified directly on live v3-hardened Milvus p.51-53 chunks (0 trailing column truncation; all 13 defects are pure Docling Fast TableFormer layout errors)."
+    },
+    "milvus_p50_54_and_amend_spans": {
+      "milvus_p50_54": [
+        {
+          "page": 50,
+          "clause_id": "9.69",
+          "kind": "prose",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.50 | 9.69.免疫檢"
+        },
+        {
+          "page": 50,
+          "clause_id": "9.69",
+          "kind": "prose",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.50 | 9.69.免疫檢"
+        },
+        {
+          "page": 51,
+          "clause_id": "NHIA-T1",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T1 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1("
+        },
+        {
+          "page": 51,
+          "clause_id": "NHIA-T1",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T1 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1("
+        },
+        {
+          "page": 51,
+          "clause_id": "NHIA-T1",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T1 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1("
+        },
+        {
+          "page": 51,
+          "clause_id": "NHIA-T1",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T1 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1("
+        },
+        {
+          "page": 52,
+          "clause_id": "NHIA-T2",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T2 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2("
+        },
+        {
+          "page": 52,
+          "clause_id": "NHIA-T2",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T2 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2("
+        },
+        {
+          "page": 52,
+          "clause_id": "NHIA-T2",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T2 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2("
+        },
+        {
+          "page": 52,
+          "clause_id": "NHIA-T2",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T2 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.52 | 表格#2("
+        },
+        {
+          "page": 53,
+          "clause_id": "NHIA-T3",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T3 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3("
+        },
+        {
+          "page": 53,
+          "clause_id": "NHIA-T3",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T3 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3("
+        },
+        {
+          "page": 53,
+          "clause_id": "NHIA-T3",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T3 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3("
+        },
+        {
+          "page": 53,
+          "clause_id": "NHIA-T3",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T3 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.53 | 表格#3("
+        },
+        {
+          "page": 54,
+          "clause_id": "9.69",
+          "kind": "prose",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 9.69.免疫檢"
+        },
+        {
+          "page": 54,
+          "clause_id": "NHIA-T4",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T4 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4("
+        },
+        {
+          "page": 54,
+          "clause_id": "NHIA-T4",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T4 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4("
+        },
+        {
+          "page": 54,
+          "clause_id": "NHIA-T4",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T4 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4("
+        },
+        {
+          "page": 54,
+          "clause_id": "NHIA-T4",
+          "kind": "table",
+          "preview": "[領域:NHIA | 對象:NHIA | 條次:NHIA-T4 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.54 | 表格#4("
+        }
+      ],
+      "amend_cross_col_blocks": [
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 168.9,
+          "r": 438.4,
+          "t": 767.6,
+          "text": "第9節 抗癌瘤藥物Antineoplastics drugs"
+        },
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 304.1,
+          "r": 536.0,
+          "t": 707.5,
+          "text": "9.67.Ponatinib( 如 Iclusig) ： (107/12/1、113/6/1、115/2/1)"
+        },
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 309.2,
+          "r": 537.2,
+          "t": 647.5,
+          "text": "用於費城染色體陽性或BCR-ABL融 合基因陽性之慢性骨髓性白血病 (CML)或急性淋巴性白血病(ALL) 成人患者，且符合下列條件之一："
+        },
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 309.2,
+          "r": 456.3,
+          "t": 547.4,
+          "text": "(1)具有T315I突變者；"
+        },
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 309.2,
+          "r": 538.5,
+          "t": 527.4,
+          "text": "(2)加速期或急性期之慢性骨髓性白 血病(CML)患者，先前曾使用 imatinib、nilotinib、dasatinib 與 bosutinib 其中兩種("
+        },
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 309.2,
+          "r": 536.0,
+          "t": 407.4,
+          "text": "(3)急性淋巴性白血病(ALL)患者，先 前曾使用 imatinib 與 dasatinib 兩 種藥物治療均失敗或無法耐受。"
+        },
+        {
+          "page": 1,
+          "div_x": 380.6,
+          "l": 309.2,
+          "r": 536.0,
+          "t": 147.3,
+          "text": "2.需經事前審查核准後使用。首次申 請事前審查之療程以 3 個月為限， 之後每 3 個月需再次申請，再次申 請時應檢附前次治療結果評估資"
+        }
+      ]
     }
   },
   "plane2_cathay60_v5": {
@@ -2571,2141 +2776,83 @@
     "row_trim_chars": 520,
     "retrieval_6stage_n48": {
       "std_bm25": {
-        "n": 48,
-        "sent_r1_hits": 0,
-        "sent_r3_hits": 0,
-        "full_r3_hits": 0,
-        "sent_recall_at_1": 0.0,
-        "sent_recall_at_3": 0.0,
-        "sent_recall_at_3_ci95": [
+        "sent_r1_pct": 0.0,
+        "sent_r3_pct": 0.0,
+        "full_r3_pct": 0.0,
+        "sent_ci95": [
           0.0,
           7.4
         ],
-        "full_recall_at_3": 0.0,
-        "sent_mrr_at_3": 0.0,
-        "avg_ms": 2.7,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
+        "sent_mrr3": 0.0,
+        "ms_mean": 2.5
       },
       "dense_only": {
-        "n": 48,
-        "sent_r1_hits": 9,
-        "sent_r3_hits": 19,
-        "full_r3_hits": 20,
-        "sent_recall_at_1": 18.8,
-        "sent_recall_at_3": 39.6,
-        "sent_recall_at_3_ci95": [
-          27.0,
-          53.7
+        "sent_r1_pct": 16.7,
+        "sent_r3_pct": 35.4,
+        "full_r3_pct": 37.5,
+        "sent_ci95": [
+          23.4,
+          49.6
         ],
-        "full_recall_at_3": 41.7,
-        "sent_mrr_at_3": 0.267,
-        "avg_ms": 5.4,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
+        "sent_mrr3": 0.24,
+        "ms_mean": 6.3
       },
       "icu_hybrid": {
-        "n": 48,
-        "sent_r1_hits": 16,
-        "sent_r3_hits": 23,
-        "full_r3_hits": 25,
-        "sent_recall_at_1": 33.3,
-        "sent_recall_at_3": 47.9,
-        "sent_recall_at_3_ci95": [
-          34.5,
-          61.7
+        "sent_r1_pct": 31.2,
+        "sent_r3_pct": 45.8,
+        "full_r3_pct": 47.9,
+        "sent_ci95": [
+          32.6,
+          59.7
         ],
-        "full_recall_at_3": 52.1,
-        "sent_mrr_at_3": 0.399,
-        "avg_ms": 4.0,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
+        "sent_mrr3": 0.378,
+        "ms_mean": 3.9
       },
       "icu_bm25": {
-        "n": 48,
-        "sent_r1_hits": 14,
-        "sent_r3_hits": 28,
-        "full_r3_hits": 30,
-        "sent_recall_at_1": 29.2,
-        "sent_recall_at_3": 58.3,
-        "sent_recall_at_3_ci95": [
+        "sent_r1_pct": 29.2,
+        "sent_r3_pct": 54.2,
+        "full_r3_pct": 58.3,
+        "sent_ci95": [
+          40.3,
+          67.4
+        ],
+        "sent_mrr3": 0.406,
+        "ms_mean": 2.1
+      },
+      "icu_hybrid_rerank": {
+        "sent_r1_pct": 45.8,
+        "sent_r3_pct": 58.3,
+        "full_r3_pct": 62.5,
+        "sent_ci95": [
           44.3,
           71.2
         ],
-        "full_recall_at_3": 62.5,
-        "sent_mrr_at_3": 0.424,
-        "avg_ms": 2.4,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 3,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
-      },
-      "icu_hybrid_rerank": {
-        "n": 48,
-        "sent_r1_hits": 22,
-        "sent_r3_hits": 29,
-        "full_r3_hits": 32,
-        "sent_recall_at_1": 45.8,
-        "sent_recall_at_3": 60.4,
-        "sent_recall_at_3_ci95": [
-          46.3,
-          73.0
-        ],
-        "full_recall_at_3": 66.7,
-        "sent_mrr_at_3": 0.524,
-        "avg_ms": 1148.0,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
+        "sent_mrr3": 0.517,
+        "ms_mean": 1156.5
       },
       "chinese_bm25": {
-        "n": 48,
-        "sent_r1_hits": 19,
-        "sent_r3_hits": 29,
-        "full_r3_hits": 31,
-        "sent_recall_at_1": 39.6,
-        "sent_recall_at_3": 60.4,
-        "sent_recall_at_3_ci95": [
+        "sent_r1_pct": 39.6,
+        "sent_r3_pct": 58.3,
+        "full_r3_pct": 62.5,
+        "sent_ci95": [
+          44.3,
+          71.2
+        ],
+        "sent_mrr3": 0.476,
+        "ms_mean": 3.5
+      },
+      "chinese_hybrid_rerank": {
+        "sent_r1_pct": 47.9,
+        "sent_r3_pct": 60.4,
+        "full_r3_pct": 64.6,
+        "sent_ci95": [
           46.3,
           73.0
         ],
-        "full_recall_at_3": 64.6,
-        "sent_mrr_at_3": 0.486,
-        "avg_ms": 3.4,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
+        "sent_mrr3": 0.538,
+        "ms_mean": 1173.8
       },
-      "chinese_hybrid_rerank": {
-        "n": 48,
-        "sent_r1_hits": 23,
-        "sent_r3_hits": 30,
-        "full_r3_hits": 33,
-        "sent_recall_at_1": 47.9,
-        "sent_recall_at_3": 62.5,
-        "sent_recall_at_3_ci95": [
-          48.4,
-          74.8
-        ],
-        "full_recall_at_3": 68.8,
-        "sent_mrr_at_3": 0.545,
-        "avg_ms": 1141.9,
-        "per_question": [
-          {
-            "id": "FSI-01",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-02",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-04",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "FSI-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-06",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "FSI-07",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-08",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "FSI-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-01",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-02",
-            "category": "two_figures",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-03",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-04",
-            "category": "two_figures",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-05",
-            "category": "two_figures",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-06",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-07",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-08",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-09-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-11",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-12",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-13",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-14",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-15",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-16",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-17",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-18",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-19",
-            "category": "normal_text",
-            "sent_rank": 2,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-20",
-            "category": "similar_names",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-21",
-            "category": "normal_text",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-22",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-23",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-24",
-            "category": "normal_text",
-            "sent_rank": 0,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-25",
-            "category": "two_figures",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-26",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-27",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-28",
-            "category": "single_table",
-            "sent_rank": 2,
-            "full_rank": 2
-          },
-          {
-            "id": "HO-29-OCR",
-            "category": "scanned_ocr",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-30",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-31",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-32",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-33",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-34",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-35",
-            "category": "single_table",
-            "sent_rank": 3,
-            "full_rank": 3
-          },
-          {
-            "id": "HO-36",
-            "category": "single_table",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-37",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-38",
-            "category": "single_table",
-            "sent_rank": 0,
-            "full_rank": 0
-          },
-          {
-            "id": "HO-39",
-            "category": "similar_names",
-            "sent_rank": 1,
-            "full_rank": 1
-          },
-          {
-            "id": "HO-40",
-            "category": "similar_names",
-            "sent_rank": 0,
-            "full_rank": 0
-          }
-        ]
-      },
-      "_mcnemar": {
+      "_mcnemar_retrieval": {
         "chinese_bm25_vs_icu_hybrid": {
           "a_only": 8,
           "b_only": 2,
@@ -4723,521 +2870,137 @@
         }
       },
       "_mmarco_gate_audit_n60": {
-        "real_falsely_blocked_count": 7,
+        "threshold": 2.5,
+        "real_falsely_blocked": 7,
         "real_total": 48,
-        "trap_blocked_count": 9,
-        "trap_leaked_count": 3,
-        "trap_total": 12,
-        "details": {
-          "real_blocked_lt_2_5": [
-            {
-              "id": "HO-02",
-              "category": "two_figures",
-              "score": 1.91
-            },
-            {
-              "id": "HO-06",
-              "category": "similar_names",
-              "score": -0.77
-            },
-            {
-              "id": "HO-15",
-              "category": "single_table",
-              "score": 1.34
-            },
-            {
-              "id": "HO-18",
-              "category": "similar_names",
-              "score": -0.44
-            },
-            {
-              "id": "HO-27",
-              "category": "similar_names",
-              "score": -0.06
-            },
-            {
-              "id": "HO-35",
-              "category": "single_table",
-              "score": 2.26
-            },
-            {
-              "id": "HO-37",
-              "category": "single_table",
-              "score": 1.61
-            }
-          ],
-          "trap_blocked_lt_2_5": [
-            {
-              "id": "FSI-10-ABST",
-              "category": "trap_wrong_year",
-              "score": 0.06
-            },
-            {
-              "id": "HO-10-ABST",
-              "category": "trap_wrong_year",
-              "score": -0.33
-            },
-            {
-              "id": "HO-44-ABST",
-              "category": "trap_missing_detail",
-              "score": -0.74
-            },
-            {
-              "id": "HO-45-ABST",
-              "category": "trap_missing_detail",
-              "score": 1.68
-            },
-            {
-              "id": "HO-46-ABST",
-              "category": "trap_missing_detail",
-              "score": -0.36
-            },
-            {
-              "id": "HO-47-ABST",
-              "category": "trap_wrong_company",
-              "score": 0.81
-            },
-            {
-              "id": "HO-48-ABST",
-              "category": "trap_wrong_company",
-              "score": 1.33
-            },
-            {
-              "id": "HO-49-ABST",
-              "category": "trap_wrong_company",
-              "score": 1.44
-            },
-            {
-              "id": "HO-50-ABST",
-              "category": "trap_wrong_company",
-              "score": -1.81
-            }
-          ],
-          "trap_passed_ge_2_5": [
-            {
-              "id": "HO-41-ABST",
-              "category": "trap_wrong_year",
-              "score": 3.65
-            },
-            {
-              "id": "HO-42-ABST",
-              "category": "trap_wrong_year",
-              "score": 4.86
-            },
-            {
-              "id": "HO-43-ABST",
-              "category": "trap_missing_detail",
-              "score": 2.55
-            }
-          ]
-        }
-      }
+        "real_false_block_pct": 14.6,
+        "traps_blocked": 9,
+        "traps_total": 12,
+        "traps_leaked": 3
+      },
+      "ho06_ho12_trim_note": "Both HO-06 and HO-12 matched in full retrieved chunk (full_hit=True) but lost the target line under 520-char trim (sent_hit=False)."
     },
     "matrix_2x2_n60": {
       "summary": {
         "3b_no_rag": {
-          "total": 60,
-          "passed": 12,
-          "pct": 20.0,
-          "ci95": [
-            11.8,
-            31.8
-          ],
+          "total_passed": 12,
+          "total_n": 60,
+          "total_pct": 20.0,
           "real_passed": 0,
-          "real_total": 48,
+          "real_n": 48,
           "real_pct": 0.0,
           "trap_passed": 12,
-          "trap_total": 12,
+          "trap_n": 12,
           "trap_pct": 100.0,
-          "wrong_figures": 3,
-          "wrong_figures_real": 3,
-          "wrong_figures_trap": 0,
-          "partial_or_refused": 45,
-          "avg_answered_llm_ms": 991.8,
-          "by_category": {
-            "normal_text": {
-              "passed": 0,
-              "wrong_figures": 3,
-              "total": 9
-            },
-            "scanned_ocr": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 3
-            },
-            "similar_names": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 9
-            },
-            "single_table": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 15
-            },
-            "trap_missing_detail": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_company": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_year": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "two_figures": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 12
-            }
-          }
+          "auto_wrong_figures": 3,
+          "answered_llm_ms_mean": 991.8
         },
         "3b_naive_top10": {
-          "total": 60,
-          "passed": 0,
-          "pct": 0.0,
-          "ci95": [
-            0.0,
-            6.0
-          ],
+          "total_passed": 0,
+          "total_n": 60,
+          "total_pct": 0.0,
           "real_passed": 0,
-          "real_total": 48,
+          "real_n": 48,
           "real_pct": 0.0,
           "trap_passed": 0,
-          "trap_total": 12,
+          "trap_n": 12,
           "trap_pct": 0.0,
-          "wrong_figures": 0,
-          "wrong_figures_real": 0,
-          "wrong_figures_trap": 0,
-          "partial_or_refused": 0,
-          "avg_answered_llm_ms": 0.0,
-          "by_category": {
-            "normal_text": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 9
-            },
-            "scanned_ocr": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 3
-            },
-            "similar_names": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 9
-            },
-            "single_table": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 15
-            },
-            "trap_missing_detail": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_company": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_year": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "two_figures": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 12
-            }
-          }
+          "auto_wrong_figures": 0,
+          "answered_llm_ms_mean": 0.0
         },
         "3b_naive_top3": {
-          "total": 60,
-          "passed": 20,
-          "pct": 33.3,
-          "ci95": [
-            22.7,
-            45.9
-          ],
+          "total_passed": 20,
+          "total_n": 60,
+          "total_pct": 33.3,
           "real_passed": 13,
-          "real_total": 48,
+          "real_n": 48,
           "real_pct": 27.1,
           "trap_passed": 7,
-          "trap_total": 12,
+          "trap_n": 12,
           "trap_pct": 58.3,
-          "wrong_figures": 23,
-          "wrong_figures_real": 18,
-          "wrong_figures_trap": 5,
-          "partial_or_refused": 17,
-          "avg_answered_llm_ms": 2716.7,
-          "by_category": {
-            "normal_text": {
-              "passed": 4,
-              "wrong_figures": 2,
-              "total": 9
-            },
-            "scanned_ocr": {
-              "passed": 0,
-              "wrong_figures": 1,
-              "total": 3
-            },
-            "similar_names": {
-              "passed": 3,
-              "wrong_figures": 2,
-              "total": 9
-            },
-            "single_table": {
-              "passed": 3,
-              "wrong_figures": 8,
-              "total": 15
-            },
-            "trap_missing_detail": {
-              "passed": 2,
-              "wrong_figures": 2,
-              "total": 4
-            },
-            "trap_wrong_company": {
-              "passed": 1,
-              "wrong_figures": 3,
-              "total": 4
-            },
-            "trap_wrong_year": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "two_figures": {
-              "passed": 3,
-              "wrong_figures": 5,
-              "total": 12
-            }
-          }
+          "auto_wrong_figures": 23,
+          "answered_llm_ms_mean": 2716.7
         },
         "3b_chinese_rag": {
-          "total": 60,
-          "passed": 32,
-          "pct": 53.3,
-          "ci95": [
-            40.9,
-            65.4
-          ],
-          "real_passed": 24,
-          "real_total": 48,
-          "real_pct": 50.0,
+          "total_passed": 31,
+          "total_n": 60,
+          "total_pct": 51.7,
+          "real_passed": 23,
+          "real_n": 48,
+          "real_pct": 47.9,
           "trap_passed": 8,
-          "trap_total": 12,
+          "trap_n": 12,
           "trap_pct": 66.7,
-          "wrong_figures": 19,
-          "wrong_figures_real": 16,
-          "wrong_figures_trap": 3,
-          "partial_or_refused": 9,
-          "avg_answered_llm_ms": 2761.0,
-          "by_category": {
-            "normal_text": {
-              "passed": 7,
-              "wrong_figures": 0,
-              "total": 9
-            },
-            "scanned_ocr": {
-              "passed": 0,
-              "wrong_figures": 3,
-              "total": 3
-            },
-            "similar_names": {
-              "passed": 4,
-              "wrong_figures": 4,
-              "total": 9
-            },
-            "single_table": {
-              "passed": 6,
-              "wrong_figures": 6,
-              "total": 15
-            },
-            "trap_missing_detail": {
-              "passed": 1,
-              "wrong_figures": 3,
-              "total": 4
-            },
-            "trap_wrong_company": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_year": {
-              "passed": 3,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "two_figures": {
-              "passed": 7,
-              "wrong_figures": 3,
-              "total": 12
-            }
-          }
+          "auto_wrong_figures": 20,
+          "answered_llm_ms_mean": 2761.0
         },
         "120b_no_rag": {
-          "total": 60,
-          "passed": 14,
-          "pct": 23.3,
-          "ci95": [
-            14.4,
-            35.4
-          ],
+          "total_passed": 14,
+          "total_n": 60,
+          "total_pct": 23.3,
           "real_passed": 2,
-          "real_total": 48,
+          "real_n": 48,
           "real_pct": 4.2,
           "trap_passed": 12,
-          "trap_total": 12,
+          "trap_n": 12,
           "trap_pct": 100.0,
-          "wrong_figures": 7,
-          "wrong_figures_real": 7,
-          "wrong_figures_trap": 0,
-          "partial_or_refused": 39,
-          "avg_answered_llm_ms": 915.4,
-          "by_category": {
-            "normal_text": {
-              "passed": 1,
-              "wrong_figures": 6,
-              "total": 9
-            },
-            "scanned_ocr": {
-              "passed": 1,
-              "wrong_figures": 1,
-              "total": 3
-            },
-            "similar_names": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 9
-            },
-            "single_table": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 15
-            },
-            "trap_missing_detail": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_company": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_year": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "two_figures": {
-              "passed": 0,
-              "wrong_figures": 0,
-              "total": 12
-            }
-          }
+          "auto_wrong_figures": 7,
+          "answered_llm_ms_mean": 915.4
         },
         "120b_chinese_rag": {
-          "total": 60,
-          "passed": 39,
-          "pct": 65.0,
-          "ci95": [
-            52.4,
-            75.8
-          ],
-          "real_passed": 27,
-          "real_total": 48,
-          "real_pct": 56.2,
+          "total_passed": 38,
+          "total_n": 60,
+          "total_pct": 63.3,
+          "real_passed": 26,
+          "real_n": 48,
+          "real_pct": 54.2,
           "trap_passed": 12,
-          "trap_total": 12,
+          "trap_n": 12,
           "trap_pct": 100.0,
-          "wrong_figures": 2,
-          "wrong_figures_real": 2,
-          "wrong_figures_trap": 0,
-          "partial_or_refused": 19,
-          "avg_answered_llm_ms": 763.1,
-          "by_category": {
-            "normal_text": {
-              "passed": 8,
-              "wrong_figures": 0,
-              "total": 9
-            },
-            "scanned_ocr": {
-              "passed": 2,
-              "wrong_figures": 0,
-              "total": 3
-            },
-            "similar_names": {
-              "passed": 4,
-              "wrong_figures": 2,
-              "total": 9
-            },
-            "single_table": {
-              "passed": 5,
-              "wrong_figures": 0,
-              "total": 15
-            },
-            "trap_missing_detail": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_company": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "trap_wrong_year": {
-              "passed": 4,
-              "wrong_figures": 0,
-              "total": 4
-            },
-            "two_figures": {
-              "passed": 8,
-              "wrong_figures": 0,
-              "total": 12
-            }
-          }
+          "auto_wrong_figures": 2,
+          "answered_llm_ms_mean": 763.1
         }
       },
       "mcnemar": {
         "3b_rag_vs_3b_no_rag_all60": {
-          "a_only": 24,
+          "a_only": 23,
           "b_only": 4,
-          "p": 0.00018
+          "p": 0.000311
         },
         "3b_rag_vs_3b_naive_top3_all60": {
-          "a_only": 19,
+          "a_only": 18,
           "b_only": 7,
-          "p": 0.028959
+          "p": 0.043285
         },
         "120b_rag_vs_120b_no_rag_all60": {
-          "a_only": 25,
+          "a_only": 24,
           "b_only": 0,
           "p": 0.0
         },
         "3b_rag_vs_120b_no_rag_all60": {
-          "a_only": 23,
+          "a_only": 22,
           "b_only": 5,
-          "p": 0.000912
+          "p": 0.001514
         },
         "120b_rag_vs_3b_rag_all60": {
           "a_only": 9,
           "b_only": 2,
           "p": 0.06543
         },
-        "wrong_figure_3b_vs_120b_all60": {
-          "a_only": 17,
+        "hand_audited_wrong_figures_3b_vs_120b_all60": {
+          "a_only": 14,
           "b_only": 0,
-          "p": 1.5e-05
+          "p": 0.000122
+        },
+        "hand_audited_all_wrong_facts_3b_vs_120b_all60": {
+          "a_only": 18,
+          "b_only": 0,
+          "p": 8e-06
+        },
+        "unseen40_wrong_figures_3b_vs_120b": {
+          "a_only": 10,
+          "b_only": 0,
+          "p": 0.001953
         }
       },
       "arms": {
@@ -5408,7 +3171,8 @@
             "outcome": "partial_or_refused",
             "status": 200,
             "ms": 1370.8,
-            "answer": "我無法提供國泰投信2025年總資產管理規模（AUM）與2026年資產規模營業目標的資訊。"
+            "answer": "我無法提供國泰投信2025年總資產管理規模（AUM）與2026年資產規模營業目標的資訊。",
+            "sent_hit": false
           },
           {
             "id": "HO-05",
@@ -6130,7 +3894,8 @@
             "outcome": "http_error",
             "status": 400,
             "ms": 8.9,
-            "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo"
+            "answer": "{\"error\":{\"message\":\"This model's maximum context length is 2048 tokens. However, you requested 160 output tokens and yo",
+            "sent_hit": false
           },
           {
             "id": "HO-05",
@@ -6866,7 +4631,8 @@
             "status": 200,
             "prompt_tokens": 1468,
             "ms": 934.9,
-            "answer": "文件中未揭露，請人工覆核。"
+            "answer": "文件中未揭露，請人工覆核。",
+            "sent_hit": false
           },
           {
             "id": "HO-05",
@@ -7734,11 +5500,11 @@
             "category": "two_figures",
             "difficulty": "medium",
             "unanswerable": false,
-            "ok": true,
-            "outcome": "pass_real",
+            "ok": false,
+            "outcome": "wrong_figure",
             "status": 200,
             "top_bm25": 25.2,
-            "sent_hit": true,
+            "sent_hit": false,
             "prompt_tokens": 1119,
             "ms": 3026.5,
             "answer": "根據參考文件，國泰投信2025年總資產管理規模（AUM）為NT$11.4兆元（US$3626.5億元），而2026年資產規模營業目標為達到NT$2.4兆（US$763.1億元）。",
@@ -8836,7 +6602,8 @@
             "outcome": "partial_or_refused",
             "status": 200,
             "ms": 986.6,
-            "answer": "國泰投信2025年總資產管理規模（AUM）與2026年資產規模營業目標：未揭露。"
+            "answer": "國泰投信2025年總資產管理規模（AUM）與2026年資產規模營業目標：未揭露。",
+            "sent_hit": false
           },
           {
             "id": "HO-05",
@@ -9658,11 +7425,11 @@
             "category": "two_figures",
             "difficulty": "medium",
             "unanswerable": false,
-            "ok": true,
-            "outcome": "pass_real",
+            "ok": false,
+            "outcome": "partial_or_refused",
             "status": 200,
             "top_bm25": 25.2,
-            "sent_hit": true,
+            "sent_hit": false,
             "prompt_tokens": 1322,
             "ms": 1785.0,
             "answer": "2025年總資產管理規模（AUM）：NT$2.4兆（US$763.1億元），年成長率7%。\n\n2026年資產規模營業目標：文件中未揭露，請人工覆核。",
@@ -10597,11 +8364,14 @@
       "naive_top10_http400": 60,
       "avg_chinese_bm25_ms": 2.81,
       "hand_audited_wrong_facts": {
-        "audit_note": "Hand-audited all automated wrong_figure flags (19 for 3B, 2 for 120B) verbatim. 120B HO-18 was an honest refusal naming Cathay SITE's CISO only to explain why Cathay Life's CISO was missing -> 120B true wrong figures = 1 (FSI-04, unlabeled p.26 table at Rank #1). For 3B, 4 automated flags were partial/prose misses with no invented number (FSI-09-OCR, HO-02, HO-09-OCR, HO-29-OCR), leaving 13 strictly numeric wrong/fabricated figures (10 real + 3 missing_detail traps) plus 2 wrong executive swaps (HO-18, HO-20) = 15 confident wrong facts.",
-        "3b_numeric_wrong_figures": 13,
+        "audit_note": "Full 60-answer hand audit across BOTH 3B and 120B (whole-number grader, rejecting 3.1 inside 763.1 on HO-04). 3B produced 15 strictly wrong/fabricated figures plus 5 non-numeric wrong facts (HO-06, HO-15, HO-18, HO-20, HO-29-OCR) = 20 confident wrong facts. 120B produced 1 wrong figure (FSI-04, unlabeled p.26 table) plus 1 non-numeric wrong fact (HO-06, 520-char trim) = 2 confident wrong facts.",
+        "3b_numeric_wrong_figures": 15,
         "3b_numeric_wrong_ids": [
           "FSI-04",
+          "FSI-06",
           "FSI-07",
+          "HO-02",
+          "HO-04",
           "HO-12",
           "HO-28",
           "HO-30",
@@ -10609,30 +8379,35 @@
           "HO-32",
           "HO-34",
           "HO-38",
-          "HO-40",
           "HO-43-ABST",
           "HO-44-ABST",
           "HO-46-ABST"
         ],
-        "3b_officer_swap_ids": [
+        "3b_non_numeric_wrong_ids": [
+          "HO-06",
+          "HO-15",
           "HO-18",
-          "HO-20"
+          "HO-20",
+          "HO-29-OCR"
         ],
-        "3b_confident_wrong_facts": 15,
+        "3b_confident_wrong_facts": 20,
         "120b_numeric_wrong_figures": 1,
         "120b_numeric_wrong_ids": [
           "FSI-04"
         ],
-        "120b_confident_wrong_facts": 1,
+        "120b_non_numeric_wrong_ids": [
+          "HO-06"
+        ],
+        "120b_confident_wrong_facts": 2,
         "mcnemar_numeric_wrong_3b_vs_120b": {
-          "a_only": 12,
-          "b_only": 0,
-          "p": 0.000488
-        },
-        "mcnemar_confident_wrong_3b_vs_120b": {
           "a_only": 14,
           "b_only": 0,
           "p": 0.000122
+        },
+        "mcnemar_confident_wrong_3b_vs_120b": {
+          "a_only": 18,
+          "b_only": 0,
+          "p": 8e-06
         }
       },
       "hand_audited_by_category": {
@@ -10640,9 +8415,10 @@
           "total": 15,
           "3b_pass": 6,
           "3b_wrong_num": 6,
-          "3b_wrong_fact": 6,
+          "3b_wrong_fact": 7,
           "120b_pass": 5,
-          "120b_wrong_num": 0
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         },
         "normal_text": {
           "total": 9,
@@ -10650,31 +8426,35 @@
           "3b_wrong_num": 0,
           "3b_wrong_fact": 0,
           "120b_pass": 8,
-          "120b_wrong_num": 0
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         },
         "two_figures": {
           "total": 12,
-          "3b_pass": 7,
-          "3b_wrong_num": 2,
-          "3b_wrong_fact": 2,
-          "120b_pass": 8,
-          "120b_wrong_num": 0
+          "3b_pass": 6,
+          "3b_wrong_num": 5,
+          "3b_wrong_fact": 5,
+          "120b_pass": 7,
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         },
         "similar_names": {
           "total": 9,
           "3b_pass": 4,
-          "3b_wrong_num": 2,
+          "3b_wrong_num": 1,
           "3b_wrong_fact": 4,
           "120b_pass": 4,
-          "120b_wrong_num": 1
+          "120b_wrong_num": 1,
+          "120b_wrong_fact": 2
         },
         "scanned_ocr": {
           "total": 3,
           "3b_pass": 0,
           "3b_wrong_num": 0,
-          "3b_wrong_fact": 0,
+          "3b_wrong_fact": 1,
           "120b_pass": 2,
-          "120b_wrong_num": 0
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         },
         "trap_wrong_year": {
           "total": 4,
@@ -10682,7 +8462,8 @@
           "3b_wrong_num": 0,
           "3b_wrong_fact": 0,
           "120b_pass": 4,
-          "120b_wrong_num": 0
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         },
         "trap_missing_detail": {
           "total": 4,
@@ -10690,7 +8471,8 @@
           "3b_wrong_num": 3,
           "3b_wrong_fact": 3,
           "120b_pass": 4,
-          "120b_wrong_num": 0
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         },
         "trap_wrong_company": {
           "total": 4,
@@ -10698,7 +8480,8 @@
           "3b_wrong_num": 0,
           "3b_wrong_fact": 0,
           "120b_pass": 4,
-          "120b_wrong_num": 0
+          "120b_wrong_num": 0,
+          "120b_wrong_fact": 0
         }
       },
       "3b_chinese_rag_prompt_tokens": {
@@ -10706,7 +8489,303 @@
         "avg": 1002.9,
         "max": 1428,
         "http_400_count": 0
+      },
+      "hand_audited_full_n60": {
+        "grader": "whole_number_regex (rejects 3.1 inside 763.1 on HO-04)",
+        "3b_wrong_figures": [
+          "FSI-04",
+          "FSI-06",
+          "FSI-07",
+          "HO-02",
+          "HO-04",
+          "HO-12",
+          "HO-28",
+          "HO-30",
+          "HO-31",
+          "HO-32",
+          "HO-34",
+          "HO-38",
+          "HO-43-ABST",
+          "HO-44-ABST",
+          "HO-46-ABST"
+        ],
+        "3b_non_numeric_wrong_facts": [
+          "HO-06",
+          "HO-15",
+          "HO-18",
+          "HO-20",
+          "HO-29-OCR"
+        ],
+        "120b_wrong_figures": [
+          "FSI-04"
+        ],
+        "120b_non_numeric_wrong_facts": [
+          "HO-06"
+        ],
+        "answer_present_vs_missing": {
+          "answer_in_sent_text": {
+            "n": 28,
+            "3b_pass": 21,
+            "120b_pass": 24,
+            "3b_wrong_figures": [
+              "FSI-04",
+              "FSI-07",
+              "HO-02"
+            ],
+            "120b_wrong_figures": [
+              "FSI-04"
+            ],
+            "120b_cautious_refusals": [
+              "HO-02",
+              "HO-05",
+              "HO-07"
+            ]
+          },
+          "answer_missing_or_trap": {
+            "n": 32,
+            "3b_pass": 10,
+            "120b_pass": 14,
+            "3b_wrong_figures": [
+              "FSI-06",
+              "HO-04",
+              "HO-12",
+              "HO-28",
+              "HO-30",
+              "HO-31",
+              "HO-32",
+              "HO-34",
+              "HO-38",
+              "HO-43-ABST",
+              "HO-44-ABST",
+              "HO-46-ABST"
+            ],
+            "3b_all_wrong_facts": [
+              "FSI-06",
+              "HO-04",
+              "HO-06",
+              "HO-12",
+              "HO-15",
+              "HO-18",
+              "HO-20",
+              "HO-28",
+              "HO-29-OCR",
+              "HO-30",
+              "HO-31",
+              "HO-32",
+              "HO-34",
+              "HO-38",
+              "HO-43-ABST",
+              "HO-44-ABST",
+              "HO-46-ABST"
+            ],
+            "120b_wrong_figures": [],
+            "120b_all_wrong_facts": [
+              "HO-06"
+            ]
+          }
+        },
+        "unseen_40_slice_HO11_HO50": {
+          "n": 40,
+          "real_n": 30,
+          "trap_n": 10,
+          "3b_pass": 20,
+          "120b_pass": 25,
+          "3b_wrong_figures": [
+            "HO-12",
+            "HO-28",
+            "HO-30",
+            "HO-31",
+            "HO-32",
+            "HO-34",
+            "HO-38",
+            "HO-43-ABST",
+            "HO-44-ABST",
+            "HO-46-ABST"
+          ],
+          "120b_wrong_figures": [],
+          "wrong_figures_p": 0.001953,
+          "3b_all_wrong_facts": [
+            "HO-12",
+            "HO-15",
+            "HO-18",
+            "HO-20",
+            "HO-28",
+            "HO-29-OCR",
+            "HO-30",
+            "HO-31",
+            "HO-32",
+            "HO-34",
+            "HO-38",
+            "HO-43-ABST",
+            "HO-44-ABST",
+            "HO-46-ABST"
+          ],
+          "120b_all_wrong_facts": [],
+          "all_wrong_facts_p": 0.000122
+        }
       }
     }
+  },
+  "committed_unit_tests": {
+    "total": 31,
+    "passed": 31,
+    "failed": 0,
+    "cases": [
+      {
+        "test": "WH-01",
+        "status": "PASS",
+        "detail": "GET /healthz -> HTTP 200 ok"
+      },
+      {
+        "test": "WH-02",
+        "status": "PASS",
+        "detail": "POST non-PDF -> HTTP 200 ignored cleanly"
+      },
+      {
+        "test": "WH-03",
+        "status": "PASS",
+        "detail": "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)"
+      },
+      {
+        "test": "WH-04",
+        "status": "PASS",
+        "detail": "POST malformed JSON -> HTTP 500"
+      },
+      {
+        "test": "WH-05",
+        "status": "PASS",
+        "detail": "POST PDF before pipeline imported -> HTTP 500 (no silent drop)"
+      },
+      {
+        "test": "WH-06",
+        "status": "PASS",
+        "detail": "POST PDF with 0 pipeline versions -> HTTP 500"
+      },
+      {
+        "test": "WH-07",
+        "status": "PASS",
+        "detail": "POST valid PDF -> HTTP 200 triggered newest pipeline version"
+      },
+      {
+        "test": "ASCII-01",
+        "status": "PASS",
+        "detail": "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)"
+      },
+      {
+        "test": "BUG-02",
+        "status": "PASS",
+        "detail": "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker"
+      },
+      {
+        "test": "BUG-01A",
+        "status": "PASS",
+        "detail": "45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, 3 table chunks keep headers"
+      },
+      {
+        "test": "BUG-01B",
+        "status": "PASS",
+        "detail": "Blank OCR page fails closed with RuntimeError"
+      },
+      {
+        "test": "BUG-05",
+        "status": "PASS",
+        "detail": "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3"
+      },
+      {
+        "test": "DATE-01",
+        "status": "PASS",
+        "detail": "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected"
+      },
+      {
+        "test": "STAGE-01",
+        "status": "PASS",
+        "detail": "Future 116/01/01 amendment staged as scheduled on 115/12/29"
+      },
+      {
+        "test": "CRASH-01",
+        "status": "PASS",
+        "detail": "Crash during embedding leaves prior 115/11/23 active rule untouched"
+      },
+      {
+        "test": "IDEMP-01",
+        "status": "PASS",
+        "detail": "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)"
+      },
+      {
+        "test": "FAILCLOSED-01",
+        "status": "PASS",
+        "detail": "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed"
+      },
+      {
+        "test": "REVIVAL-01",
+        "status": "PASS",
+        "detail": "Re-uploading old 115/11/23 baseline blocked from reviving 9.67"
+      },
+      {
+        "test": "CRASH-02A",
+        "status": "PASS",
+        "detail": "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1"
+      },
+      {
+        "test": "CRASH-02B1",
+        "status": "PASS",
+        "detail": "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)"
+      },
+      {
+        "test": "CRASH-02B2",
+        "status": "PASS",
+        "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
+      },
+      {
+        "test": "CLAUSE-01",
+        "status": "PASS",
+        "detail": "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched"
+      },
+      {
+        "test": "AMEND-TBL-LEAK",
+        "status": "PASS",
+        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
+      },
+      {
+        "test": "SUPERSEDE-TABLE",
+        "status": "PASS",
+        "detail": "Amending clause 9.67 retired BOTH old prose and old clause-bound table chunk"
+      },
+      {
+        "test": "SUPERSEDE-FULL",
+        "status": "PASS",
+        "detail": "New full Chapter 9 (116/06/01) retired prior 116/01/01 clause 9.67 cleanly"
+      },
+      {
+        "test": "SUPERSEDE-PRICE",
+        "status": "PASS",
+        "detail": "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100"
+      },
+      {
+        "test": "SAME-DATE-01",
+        "status": "PASS",
+        "detail": "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)"
+      },
+      {
+        "test": "FSC-REVISED-01",
+        "status": "PASS",
+        "detail": "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active"
+      },
+      {
+        "test": "TABLE-ORDER-01",
+        "status": "PASS",
+        "detail": "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67"
+      },
+      {
+        "test": "TABLE-CARRY-01",
+        "status": "PASS",
+        "detail": "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL"
+      },
+      {
+        "test": "SCORER-01",
+        "status": "PASS",
+        "detail": "Hardened FSI scorer rejected 4/4 wrong answers and passed 3/3 true answers (incl. 不會揭露)"
+      }
+    ]
   }
 }

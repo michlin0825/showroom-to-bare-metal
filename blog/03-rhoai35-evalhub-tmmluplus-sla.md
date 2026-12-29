@@ -306,11 +306,11 @@ Every checkpoint we observed on this single node maps directly onto multi-GPU Op
 
 ## What's Next & Join the Conversation
 
-Even 40× scaling to 120B cleared our 60% screening mark yet still left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without raising the score. That sets up our 3-part Sovereign Enterprise RAG arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane and test whether grounded retrieval helps on private regulatory and financial filings the model has never seen.
+Even 40× scaling to 120B cleared our 60% screening mark yet still left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without raising the score. That sets up our 3-part Sovereign Enterprise RAG arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane and test what happens on private filings when retrieval succeeds versus when search misses.
 
 When your team runs pre-launch AI readiness checks, which trap caught you first — a silent null verdict in CI, a shared-key quota blackout, or a start-up burst skewing your concurrency knee? Let's compare field notes in the comments.
 
-**Series Navigation:** **[<- Previous: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Sovereign zh-TW RAG Platform ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
+**Series Navigation:** **[<- Previous: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Six Silent Bugs That Corrupt Your RAG Index ->](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Where AI Readiness Gates Fail on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)

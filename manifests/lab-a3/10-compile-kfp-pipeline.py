@@ -429,8 +429,11 @@ def docling_parse_normalize(
                     div_x = page_div.get(pno, pg_w * 0.48)
                     bbox_l = float(prov[0].bbox.l)
                     bbox_r = float(getattr(prov[0].bbox, "r", bbox_l))
-                    # Reject right-column AND cross-column spanning blocks
-                    if bbox_l >= div_x or bbox_r > div_x + 12.0:
+                    # Reject right-column blocks; log left-to-right cross-column spans explicitly
+                    if bbox_l >= div_x:
+                        continue
+                    if bbox_r > div_x + 12.0:
+                        print(f"[SKIP-SPAN] p.{pno} x=[{bbox_l:.1f}..{bbox_r:.1f}] div={div_x:.1f} len={len(txt)}")
                         continue
                     if OLD_HDR in re.sub(r"\s+", "", txt):
                         raise RuntimeError(
@@ -504,14 +507,38 @@ def docling_parse_normalize(
     # 3. General FSC Annual Report / NHIA Baseline Chapter
     else:
         t_counter = 0
+        cur_clause = "GENERAL"
+        cur_sec = "\u672c\u6587"
         for d_obj, pmap, was_ocr in doc_runs:
-            cur_clause = "GENERAL"
-            cur_sec = "\u672c\u6587"
             page_buf = {}
             page_clause = {}
+            seen_tables = set()
+
+            def emit_table(tbl_obj, owning_clause):
+                nonlocal t_counter
+                t_counter += 1
+                seen_tables.add(id(tbl_obj))
+                orig_pg = pmap.get(int(tbl_obj.prov[0].page_no), 1) if getattr(tbl_obj, "prov", None) else 1
+                md_tbl = tbl_obj.export_to_markdown(doc=d_obj)
+                if was_ocr:
+                    md_tbl = strip_cjk_ocr_spaces(md_tbl)
+                sec = f"\u8868\u683c#{t_counter}(TableFormer)"
+                if domain == "fsc":
+                    sec += " \u55ae\u4f4d:\u65b0\u53f0\u5e63\u4edf\u5143(\u82e5\u672a\u53e6\u8a3b)"
+                if domain == "nhia":
+                    cid = owning_clause
+                    if cid != "GENERAL" and cid not in supersede_clauses:
+                        supersede_clauses.append(cid)
+                else:
+                    cid = f"{company}-T{t_counter}"
+                add_chunks(md_tbl, orig_pg, sec, cid, effective_date, kind="table")
+
+            # Walk Docling items in reading order so every NHIA table binds to the immediately
+            # preceding clause AND carries across continuation pages (e.g. p.51-53 PD-L1 tables)!
             for item, _lvl in d_obj.iterate_items():
                 label = getattr(item, "label", "")
-                if str(label).lower().endswith("table"):
+                if str(label).lower().endswith("table") or hasattr(item, "export_to_markdown"):
+                    emit_table(item, cur_clause)
                     continue
                 txt = (getattr(item, "text", "") or "").strip()
                 if not txt:
@@ -532,23 +559,15 @@ def docling_parse_normalize(
                 key = (orig_pg, cur_clause, cur_sec, was_ocr)
                 page_buf.setdefault(key, []).append(txt)
 
-            # Bind NHIA tables to the active clause_id on that page so clause updates also retire stale tables!
+            # Fallback for any table object present in d_obj.tables but not yielded by iterate_items()
             for tbl in d_obj.tables:
-                t_counter += 1
-                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if tbl.prov else 1
-                md_tbl = tbl.export_to_markdown(doc=d_obj)
-                if was_ocr:
-                    md_tbl = strip_cjk_ocr_spaces(md_tbl)
-                sec = f"\u8868\u683c#{t_counter}(TableFormer)"
-                if domain == "fsc":
-                    sec += " \u55ae\u4f4d:\u65b0\u53f0\u5e63\u4edf\u5143(\u82e5\u672a\u53e6\u8a3b)"
-                if domain == "nhia":
-                    cid = page_clause.get(orig_pg, "GENERAL")
-                    if cid != "GENERAL" and cid not in supersede_clauses:
-                        supersede_clauses.append(cid)
-                else:
-                    cid = f"{company}-T{t_counter}"
-                add_chunks(md_tbl, orig_pg, sec, cid, effective_date, kind="table")
+                if id(tbl) in seen_tables:
+                    continue
+                orig_pg = pmap.get(int(tbl.prov[0].page_no), 1) if getattr(tbl, "prov", None) else 1
+                # Carry last seen clause from current or prior pages (never drop to GENERAL mid-chapter!)
+                prior_pgs = [p for p in page_clause if p <= orig_pg]
+                fallback_clause = page_clause[max(prior_pgs)] if prior_pgs else cur_clause
+                emit_table(tbl, fallback_clause)
 
             for (pg, cid, sec, item_was_ocr), lines in page_buf.items():
                 add_chunks(
@@ -743,7 +762,7 @@ def embed_milvus_delta_upsert(
             ],
             limit=1000,
         )
-        to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) < new_eff_int]
+        to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) <= new_eff_int]
 
         sup_filt = (
             f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
@@ -755,7 +774,7 @@ def embed_milvus_delta_upsert(
             output_fields=["doc_hash", "page_num", "text", "effective_date_int"],
             limit=1000,
         )
-        older_sup = [r for r in prior_sup if int(r.get("effective_date_int", 0)) < new_eff_int]
+        older_sup = [r for r in prior_sup if int(r.get("effective_date_int", 0)) <= new_eff_int]
 
         if not to_retire:
             if stats.get("is_amendment"):
@@ -792,9 +811,59 @@ def embed_milvus_delta_upsert(
         client.flush(collection_name=collection_name)
         superseded += len(retire_ids)
         print(
-            f"[DELTA] Soft-superseded {len(retire_ids)} older chunks for clause_id={cid} "
+            f"[DELTA] Soft-superseded {len(retire_ids)} older/same-date chunks for clause_id={cid} "
             f"(inserted {len(updated)} new archive rows before deleting active IDs)"
         )
+
+    # Step 3b (Restated FSC Annual Report Replacement, Insert-Before-Delete):
+    # Re-uploading a revised FSC filing at the same source_file (different doc_hash)
+    # archives the prior draft as 'superseded' without disturbing sibling filings (e.g. CPA scan).
+    if stats["domain_profile"] == "fsc" and stats.get("source_file") and rows:
+        comp = chunks[0].get("company_code", "")
+        src_f = stats["source_file"]
+        fsc_filt = (
+            f'domain == "fsc" and company_code == "{comp}" and source_file == "{src_f}" '
+            f'and status == "active" and doc_hash != "{stats["doc_hash"]}"'
+        )
+        old_fsc = client.query(
+            collection_name=collection_name,
+            filter=fsc_filt,
+            output_fields=[
+                "id", "text", "dense_vec", "domain", "company_code", "clause_id",
+                "fiscal_year", "effective_date", "effective_date_int",
+                "doc_hash", "source_file", "page_num", "chunk_kind", "status",
+            ],
+            limit=4000,
+        )
+        if old_fsc:
+            sup_fsc = client.query(
+                collection_name=collection_name,
+                filter=(
+                    f'domain == "fsc" and company_code == "{comp}" and source_file == "{src_f}" '
+                    f'and status == "superseded" and doc_hash != "{stats["doc_hash"]}"'
+                ),
+                output_fields=["doc_hash", "page_num", "text"],
+                limit=4000,
+            )
+            seen_fsc = {(r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", "")) for r in sup_fsc}
+            fsc_arch, fsc_ids = [], []
+            for r in old_fsc:
+                fsc_ids.append(r["id"])
+                k = (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
+                if k not in seen_fsc:
+                    cr = dict(r)
+                    cr.pop("id", None)
+                    cr["status"] = "superseded"
+                    fsc_arch.append(cr)
+            for i in range(0, len(fsc_arch), 100):
+                client.insert(collection_name=collection_name, data=fsc_arch[i : i + 100])
+            if fsc_arch:
+                client.flush(collection_name=collection_name)
+            client.delete(collection_name=collection_name, ids=fsc_ids)
+            client.flush(collection_name=collection_name)
+            superseded += len(fsc_ids)
+            print(f"[FSC-REVISED] Soft-superseded {len(fsc_ids)} prior draft chunks for {src_f}")
+
     if scheduled_chunks > 0:
         print(
             f"[STAGED] Future chunks eff > as_of={eff_today_roc}: "

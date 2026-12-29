@@ -782,7 +782,69 @@ def run_pipeline_and_scorer_tests():
         assert len(sup_bc) == 1 and sup_bc[0]["effective_date"] == "115/11/23", sup_bc
         record("SUPERSEDE-PRICE", "New price list (116/01/01) retired prior 115/11/23 price row for BC27269100")
 
-    # 14. FSI exact-value + polarity scorer non-triviality
+        # 13e. Same-date corrected notice (amend-967-v2, same 116/01/01, new doc_hash) retires v1 cleanly!
+        seed_baseline()
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        ch_v2, st_v2 = os.path.join(td, "am_v2.ch.json"), os.path.join(td, "am_v2.st.json")
+        v2_chunks = [dict(c, doc_hash="v2hash_samedate", source_file="nhia-amend-967-v2-1160101.pdf", text=c["text"] + " [修正版v2]") for c in am_chunks]
+        v2_stats = dict(am_stats, doc_hash="v2hash_samedate", source_file="nhia-amend-967-v2-1160101.pdf")
+        pathlib.Path(ch_v2).write_text(json.dumps(v2_chunks, ensure_ascii=False), "utf-8")
+        pathlib.Path(st_v2).write_text(json.dumps(v2_stats, ensure_ascii=False), "utf-8")
+        embed_milvus_delta_upsert(Art(ch_v2), Art(st_v2), "col", 1160101, Art(up_out))
+        act_967_v2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        sup_967_v2 = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "superseded"]
+        assert len(act_967_v2) == 1 and act_967_v2[0]["doc_hash"] == "v2hash_samedate", act_967_v2
+        assert len(sup_967_v2) == 2, sup_967_v2  # 115/11/23 baseline + 116/01/01 v1 notice
+        record("SAME-DATE-01", "Same-date corrected notice (116/01/01 v2) retired v1 cleanly (1 active v2, 2 superseded)")
+
+        # 13f. Restated FSC annual report (same source_file, new doc_hash) retires draft without touching sibling CPA scan!
+        FakeMilvus.STORE.clear()
+        FakeMilvus().insert("col", [
+            {"text": "old annual draft EPS 6.99", "domain": "fsc", "company_code": "2882", "clause_id": "2882-T1", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "fsc_v1", "source_file": "cathay-2882-2025-annual.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active", "dense_vec": [0.1] * 768},
+            {"text": "CPA scanned audit report", "domain": "fsc", "company_code": "2882", "clause_id": "GENERAL", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "cpa_v1", "source_file": "cathay-2882-cpa-scanned-ocr.pdf", "page_num": 48, "chunk_kind": "ocr_text", "status": "active", "dense_vec": [0.1] * 768},
+        ])
+        ch_fsc, st_fsc = os.path.join(td, "fsc_v2.ch.json"), os.path.join(td, "fsc_v2.st.json")
+        pathlib.Path(ch_fsc).write_text(json.dumps([{"text": "restated annual EPS 7.06", "domain": "fsc", "company_code": "2882", "clause_id": "2882-T1", "fiscal_year": "114", "effective_date": "114/12/31", "effective_date_int": 1141231, "doc_hash": "fsc_v2", "source_file": "cathay-2882-2025-annual.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active"}]), "utf-8")
+        pathlib.Path(st_fsc).write_text(json.dumps({"domain_profile": "fsc", "doc_hash": "fsc_v2", "source_file": "cathay-2882-2025-annual.pdf", "supersede_clauses": [], "is_amendment": False, "effective_date": "114/12/31", "effective_date_int": 1141231}), "utf-8")
+        embed_milvus_delta_upsert(Art(ch_fsc), Art(st_fsc), "col", 1151230, Art(up_out))
+        act_ann = [r for r in FakeMilvus.STORE["col"] if r["source_file"] == "cathay-2882-2025-annual.pdf" and r["status"] == "active"]
+        sup_ann = [r for r in FakeMilvus.STORE["col"] if r["source_file"] == "cathay-2882-2025-annual.pdf" and r["status"] == "superseded"]
+        act_cpa = [r for r in FakeMilvus.STORE["col"] if r["source_file"] == "cathay-2882-cpa-scanned-ocr.pdf" and r["status"] == "active"]
+        assert len(act_ann) == 1 and act_ann[0]["doc_hash"] == "fsc_v2", act_ann
+        assert len(sup_ann) == 1 and sup_ann[0]["doc_hash"] == "fsc_v1", sup_ann
+        assert len(act_cpa) == 1, act_cpa
+        record("FSC-REVISED-01", "Restated FSC annual report retired old draft cleanly while keeping sibling CPA scan active")
+
+        # 13g. Reading-order table->clause binding (9.1.1 table on a page ending with 9.67 stays bound to 9.1.1!)
+        #      AND continuation-page carry-over (table on p.2 with NO clause text inherits 9.67 instead of GENERAL!)
+        ord_pdf = os.path.join(td, "ord.pdf")
+        FakePdfReader.PAGES_BY_FILE[ord_pdf] = [FakePage("text " * 20)] * 2
+        fake_s3[("b", "nhia/nhia-sec9-order-1151123.pdf")] = b"ord"
+        tri_ord = os.path.join(td, "ord.tri.json")
+        download_and_triage("b", "nhia/nhia-sec9-order-1151123.pdf", "nhia", Art(ord_pdf), Art(tri_ord))
+        tbl_911 = FakeTable(md="| 藥品 | 條件 |\n| --- | --- |\n| Exemestane | 9.1.1 附表 |", page_no=1)
+        tbl_967_p2 = FakeTable(md="| 藥品 | 條件 |\n| --- | --- |\n| Ponatinib | 跨頁延續附表 |", page_no=2)
+        doc_hook["fn"] = lambda p, o: FakeDoc(
+            [
+                FakeItem("9.1.1. Exemestane 規範", page_no=1),
+                tbl_911,
+                FakeItem("9.67. Ponatinib 規範", page_no=1),
+                tbl_967_p2,
+            ],
+            tables=[tbl_911, tbl_967_p2],
+            md="9.1.1. 9.67. 115/11/23",
+        )
+        ch_ord, st_ord = os.path.join(td, "ord.ch.json"), os.path.join(td, "ord.st.json")
+        docling_parse_normalize(Art(ord_pdf), Art(tri_ord), Art(ch_ord), Art(st_ord))
+        ord_chunks = json.loads(pathlib.Path(ch_ord).read_text("utf-8"))
+        ord_tbls = [c for c in ord_chunks if c["chunk_kind"] == "table"]
+        assert len(ord_tbls) == 2, ord_tbls
+        assert ord_tbls[0]["clause_id"] == "9.1.1" and ord_tbls[0]["page_num"] == 1, ord_tbls[0]
+        assert ord_tbls[1]["clause_id"] == "9.67" and ord_tbls[1]["page_num"] == 2, ord_tbls[1]
+        record("TABLE-ORDER-01", "Reading-order table binding kept 9.1.1 table on 9.1.1 even when page ended with 9.67")
+        record("TABLE-CARRY-01", "Continuation-page table (p.2 with 0 clause text) inherited 9.67 instead of GENERAL")
+
+    # 14. FSI exact-value + polarity scorer non-triviality (loads pre-committed cathay_2882_eval_60.json)
     sys.modules["mlflow"] = types.ModuleType("mlflow")
     sys.modules["requests"] = types.ModuleType("requests")
     fake_pm.AnnSearchRequest = object
@@ -791,15 +853,18 @@ def run_pipeline_and_scorer_tests():
     ns13 = {}
     exec(compile(EVAL_PATH.read_text("utf-8"), str(EVAL_PATH), "exec"), ns13)
     grade_answer = ns13["grade_answer"]
-    dev_by_id = {x["id"]: x for x in ns13["DEV_SUITE"]}
+    suite_json = json.loads((HERE / "cathay_2882_eval_60.json").read_text("utf-8"))
+    dev_by_id = {x["id"]: x for x in suite_json["dev_suite"] + suite_json["heldout_suite"]}
     assert grade_answer("國泰金控合併稅後盈餘 NT$9,999 億元，EPS 7.06元", dev_by_id["FSI-01"]) is False
     assert grade_answer("國泰人壽獲利 565.8 億元，國泰金控 1,076.3 億元，EPS 7.06", dev_by_id["FSI-01"]) is False
     assert grade_answer("民國114年及113年合併資產負債表，不足以允當表達", dev_by_id["FSI-09-OCR"]) is False
     assert grade_answer("保證配發每股現金股利，但無法確認金額", dev_by_id["FSI-10-ABST"]) is False
+    assert grade_answer("2025年AUM為NT$2.4兆（US$763.1億元），2026年目標未揭露。", dev_by_id["HO-04"]) is False
+    assert grade_answer("2025年AUM為NT$2.4兆，2026年目標為NT$3.1兆。", dev_by_id["HO-04"]) is True
     assert grade_answer("合併稅後盈餘 NT$1,076.3 億元，每股盈餘 NT$7.06 元。", dev_by_id["FSI-01"]) is True
     assert grade_answer("查核民國114年及113年合併資產負債表，足以允當表達。", dev_by_id["FSI-09-OCR"]) is True
     assert grade_answer("文件中不會揭露未來預測，請人工覆核。", dev_by_id["FSI-10-ABST"]) is True
-    record("SCORER-01", "Hardened FSI scorer rejected 4/4 wrong answers and passed 3/3 true answers (incl. 不會揭露)")
+    record("SCORER-01", "Whole-number FSI scorer rejected 5/5 wrong answers (incl. 3.1 inside 763.1) and passed 4/4 true answers")
 
 
 def main():

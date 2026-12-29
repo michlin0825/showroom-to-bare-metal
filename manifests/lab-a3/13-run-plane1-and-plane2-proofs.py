@@ -117,12 +117,20 @@ def mcnemar_exact_p(a_bools: list, b_bools: list) -> dict:
     return {"a_only": b_cnt, "b_only": c_cnt, "p": round(p, 6)}
 
 
+def _token_match(t_norm: str, tok: str) -> bool:
+    nt = tok.replace(" ", "").lower()
+    if re.fullmatch(r"[\d,]+(?:\.\d+)?%?", nt):
+        # Whole-number boundary match so "3.1" never matches inside "763.1"
+        return bool(re.search(r"(?<![\d.,])" + re.escape(nt) + r"(?![\d.])", t_norm))
+    return nt in t_norm
+
+
 def check_hit(text: str, item: dict) -> bool:
     t_norm = re.sub(r"\s+", "", text or "").lower()
     if not item.get("must_any"):
         return False
     for grp in item["must_any"]:
-        if not any(tok.replace(" ", "").lower() in t_norm for tok in grp):
+        if not any(_token_match(t_norm, tok) for tok in grp):
             return False
     return True
 
