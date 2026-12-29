@@ -1,7 +1,7 @@
 ---
 title: "Debugging Silent HTTP 200 Failures in Enterprise AI Agents: MLflow 3.14 Tracing, LangGraph, & MCP on OpenShift AI 3.5"
 published: true
-description: "Sovereign Financial AgentOps on Red Hat OpenShift AI 3.5.6: 28.6% to 100.0% across 7 financial dev cases, 10/10 adversarial concurrency and DB-ownership checks, SIGKILL HITL survival, and fail-open GA MLflow 3.14 tracing with 0 MiB added GPU VRAM."
+description: "Sovereign Financial AgentOps on Red Hat OpenShift AI 3.5.6: 28.6% to 100.0% across 7 financial dev cases, 10/10 adversarial concurrency and DB-ownership checks, SIGKILL HITL survival, and fail-open MLflow 3.14 tracing with 0 MiB added GPU VRAM."
 tags: openshift, ai, devops, kubernetes
 series: "Showroom to Bare Metal"
 cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/08-cover.png?v=4
@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 Every infrastructure dashboard glows green and every API call returns HTTP 200 OK. Yet Tuesday morning arrives, and an analyst finds a financial assistant handed exact revenue and cost right inside the prompt still reported gross margin as 58.73% instead of 58.66% (+7 bps drift) and approved a 1,000× currency-unit error (dollars vs. thousands) as "essentially correct" without raising an alert.
 
-In this finale, we built a sovereign Financial Disclosure AgentOps stack on Red Hat OpenShift AI (RHOAI) 3.5.6 using generally available (GA) MLflow 3.14, LangGraph over PostgreSQL 16, and read-only Model Context Protocol (MCP) tools with 0 MiB added GPU VRAM. Pass rate rose from **28.6% (2/7)** to **100.0% (7/7)** alongside **10/10** adversarial concurrency, schema-ownership, and metric-swap checks, SIGKILL approval survival, and fail-open MLflow tracing.
+In this finale, we built a sovereign Financial Disclosure AgentOps stack on Red Hat OpenShift AI (RHOAI) 3.5.6 using MLflow 3.14 (managed component since 3.4), LangGraph over PostgreSQL 16, and read-only Model Context Protocol (MCP) tools with 0 MiB added GPU VRAM. Pass rate rose from **28.6% (2/7)** to **100.0% (7/7)** alongside **10/10** adversarial concurrency, schema-ownership, and metric-swap checks, SIGKILL approval survival, and fail-open MLflow tracing.
 
 *(Part 08 — closing the eight-part on-premises OpenShift AI 3.5 arc of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series, written to stand completely on its own.)*
 
@@ -32,7 +32,7 @@ Paired with two runtime rails (pre-GPU injection pre-filtering and pre-SQL 4-dig
 > **Testbed & Context at a Glance**
 >
 > - Hardware: ~$3,000 Minisforum MS-01 on-premises Single-Node OpenShift (SNO) host on ESXi with PCIe GPU passthrough (8 vCPU / 7,500m allocatable, 52 GB RAM, 1× 8 GB NVIDIA RTX A1000 / 50 W, OpenShift 4.20.43, RHOAI 3.5.6) — proving patterns that carry unchanged onto multi-GPU clusters.
-> - Cluster Layout: `agentops-langgraph`, `mcp-enterprise-tools`, and `llama-32-3b-instruct-predictor` run ClusterIP-only (no external Routes) in `sr-a5-mlflow-agents`, connecting over scoped NetworkPolicy rules to shared PostgreSQL 16 and GA MLflow 3.14 in `redhat-ods-applications` (offline image built in `sr-a5-builds`).
+> - Cluster Layout: `agentops-langgraph`, `mcp-enterprise-tools`, and `llama-32-3b-instruct-predictor` run ClusterIP-only (no external Routes) in `sr-a5-mlflow-agents`, connecting over scoped NetworkPolicy rules to shared PostgreSQL 16 and embedded MLflow 3.14 in `redhat-ods-applications` (offline image built in `sr-a5-builds`).
 
 ---
 
@@ -49,7 +49,7 @@ Four findings from the raw exported JSON (`lab_a5_results.json`) stand out:
 
 Figure 1 summarizes the pass-rate lift across the 7-case financial suite and all 10 adversarial checks:
 
-![Financial AgentOps verification chart showing pass rate jumping from 28.6 percent on direct 3B to 100.0 percent with LangGraph and read-only MCP across 7 financial cases alongside 10 of 10 adversarial checks passing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01a-a5-financial-passrate-chart.png?v=3)
+![Financial AgentOps verification chart showing pass rate jumping from 28.6 percent on direct 3B to 100.0 percent with LangGraph and read-only MCP across 7 financial cases alongside 10 of 10 adversarial checks passing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/01a-a5-financial-passrate-chart.png?v=4)
 
 _Figure 1: Pass rates from `lab_a5_results.json` — 28.6% direct 3B vs. 100.0% LangGraph + MCP (7 cases) plus 10/10 adversarial checks._
 
@@ -112,11 +112,11 @@ On self-hosted OpenShift AI, those controls split across **OpenShift / Platform 
 | **Tool contract & rails** | Serve vLLM ClusterIP-only on GPU profile; pre-bake offline worker image in `sr-a5-builds` | Run MCP 2025-03-26 handshake; propagate `isError` as HTTP 502; enforce Rails #1–#4 (HTTP 422 on ungrounded prose) |
 | **Durable HITL & audit** | Split PG16 DBs (`agentops_state` vs. `agentops_data`); own DB & `public.hitl_audit_log` as postgres (app INSERT/SELECT only) | Isolate `interrupt()` in a leaf node (`lg_state` checkpoints); lock `/approve` with advisory lock + `(thread_id, checkpoint_id)` |
 | **Zero-trust perimeter** | Default-deny egress + per-pod Ingress NetworkPolicy on MCP & vLLM; omit external vLLM Route; surgical `mlflow.kubeflow.org` Role | Keep MCP stateless with no K8s SA token (`automountServiceAccountToken: false`); enforce `mcp_ro` SELECT-only queries |
-| **Fail-open tracing** | Operate GA MLflow 3.14 Operator + service CA TLS in `redhat-ods-applications` | Wrap spans in fail-open `safe_span()`, set root trace `SpanStatusCode.ERROR` on 422/502, and refresh 1-hour SA tokens |
+| **Fail-open tracing** | Operate MLflow 3.14 Operator (managed component since 3.4) + service CA TLS in `redhat-ods-applications` | Wrap spans in fail-open `safe_span()`, set root trace `SpanStatusCode.ERROR` on 422/502, and refresh 1-hour SA tokens |
 
 What this split clarifies immediately: Platform Engineers do not write LangGraph Python, and App Developers cannot rely on NetworkPolicy to catch a 58.73% margin drift. Both teams meet at declarative contracts (Figure 4).
 
-![Lab A5 SNO topology separating disposable stateless agentops-langgraph and mcp-enterprise-tools pods from ClusterIP-only vLLM GPU serving, split PostgreSQL 16 append-only databases, and GA MLflow 3.14 tracing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/00-a5-agentops-architecture.png?v=8)
+![Lab A5 SNO topology separating disposable stateless agentops-langgraph and mcp-enterprise-tools pods from ClusterIP-only vLLM GPU serving, split PostgreSQL 16 append-only databases, and MLflow 3.14 tracing](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/00-a5-agentops-architecture.png?v=9)
 
 _Figure 4: Lab A5 topology on RHOAI 3.5.6 — disposable stateless Agent/MCP pods separated from ClusterIP-only GPU serving and persistent PostgreSQL 16 / MLflow 3.14 storage._
 
@@ -245,7 +245,7 @@ Four concrete bare-metal Kubernetes plumbing scars carry straight into enterpris
 
 Because our 8 vCPU / 8 GB GPU host already sits near 94% CPU requests running vLLM, PostgreSQL 16, MLflow 3.14, EvalHub, MCP, and LangGraph, standalone NeMo Guardrails (Part 07) and the MaaS Gateway (Part 02) are not co-hosted here. On multi-node OpenShift AI clusters, all eight episodes assemble into one sovereign control plane (Figure 10).
 
-![Target multi-node RHOAI 3.5 production blueprint showing traffic entering via OpenShift Gateway into stateless LangGraph pods that adaptively orchestrate NeMo Guardrails Checks API, MaaS plus Multi-GPU RAG, and Read-Only MCP plus HA PostgreSQL 16 and GA MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/06-a5-multinode-enterprise-reference.png?v=6)
+![Target multi-node RHOAI 3.5 production blueprint showing traffic entering via OpenShift Gateway into stateless LangGraph pods that adaptively orchestrate NeMo Guardrails Checks API, MaaS plus Multi-GPU RAG, and Read-Only MCP plus HA PostgreSQL 16 and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a5/06-a5-multinode-enterprise-reference.png?v=7)
 
 _Figure 10: Target multi-node RHOAI 3.5 production blueprint assembling Posts #01–#08 (target enterprise design — not co-hosted on Lab A5's single 8 GB node)._
 
@@ -253,7 +253,8 @@ The table below records verified feature support tiers as of December 2026:
 
 | Platform Component | Status (Dec 2026) | Role in Sovereign AgentOps |
 | :--- | :---: | :--- |
-| **RHOAI 3.5.6 MLflow 3.14, EvalHub v1, KServe + vLLM, NetworkPolicy** | GA | Running across Lab A5 today with full Red Hat SLA |
+| **RHOAI 3.5.6 EvalHub v1, KServe + vLLM, NetworkPolicy** | GA | Running across Lab A5 today with full Red Hat SLA |
+| **RHOAI 3.5.6 MLflow 3.14** (`mlflowoperator`) | Managed since 3.4 | Embedded tracing & eval ledger (SQLite PVC in lab; HA PG + S3 in prod) |
 | **Red Hat AI 3.6 Managed MCP Gateway** | GA *(rolling out)* | Announced Dec 8, 2026; centralizes MCP policy on this boundary (verify channel availability before upgrading from 3.5.6) |
 | **Red Hat AI 3.6 OpenShell** | Technology Preview | Announced Dec 8, 2026; adds sandboxed execution & delegated credentials |
 | **Amazon Bedrock AgentCore** *(vs. Agents Classic)* | GA *(Classic: maint. Jul 30, 2026)* | Strategic AWS benchmark; Agents Classic closed to new customers (90-min max idle TTL) |

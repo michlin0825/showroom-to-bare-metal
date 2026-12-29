@@ -9,23 +9,23 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 A green health check and working token limits prove an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
 
-In this walkthrough, we ran five readiness checks through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and four broke: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model still missed **37%** of Taiwan law questions, and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
+In this walkthrough, we ran five readiness gates through our Red Hat OpenShift AI (RHOAI) 3.5.7 gateway on an 8 GB ESXi testbed — and four failed: an EvalHub catalog mismatch dropped verdicts to **null**, our 20,000 tok/min Gold key blacked out in **30.15 s**, a 120B cloud model still missed **37%** of Taiwan law questions, and synchronized launch waves broke 500 ms at every level even though steady-state traffic held under 500 ms through C = 24.
 
 *(Part 03 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series — written to stand completely on its own.)*
 
 ---
 
-## 1. Five Readiness Checks & Headline Results
+## 1. Five Readiness Gates & Headline Results
 
-Every server ships different silicon, CPU ratios, and gateway quotas, yet readiness sign-off stays identical at every scale. Figure 1 maps the six-stage pipeline behind `https://maas.apps.ai.lab.local/v1` ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)) — from EvalHub and Two-CA trust to MLflow and sustained load:
+Every server ships different silicon, CPU ratios, and gateway quotas, yet readiness sign-off stays identical at every scale. Figure 1 shows how EvalHub, the two CAs, the MaaS gateway ([Post #02](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)), and MLflow connect:
 
-![EvalHub v1, Two-CA OpenShift TLS Trust, 411-question TMMLU+ Quality Gate, MLflow 3.14, and Steady-State vs Burst Concurrency on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=6)
+![EvalHub v1, Two-CA OpenShift TLS Trust, 411-question TMMLU+ Quality Gate, and MLflow 3.14 wired into MaaS on RHOAI 3.5.7](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-evalhub-mlflow-twoca-arch.png?v=7)
 
 *Figure 1: End-to-end EvalHub v1, MLflow 3.14.0, and governed MaaS readiness architecture on OpenShift AI 3.5.7, highlighting the OpenShift Two-CA TLS trust seam.*
 
-Running five live readiness checks across that pipeline broke four and held one:
+Running five live readiness gates across that setup failed four and held one:
 
-| Check | What Happened | Why It Matters |
+| Gate | What Happened | Why It Matters |
 | :--- | :--- | :--- |
 | **EvalHub Gate** | `arc_easy` failed 0.65 (0.633); `leaderboard_mmlu_pro` returned `test: null`; `guidellm` hit 27.23 tok/s per-stream | A safety gate that silently skips a benchmark on a catalog mismatch is a release hazard. |
 | **Taiwan Law (411 Qs)** | 3B scored 30.7% (FP16) vs 29.4% (INT8); 120B reached 63.0% (Off) vs 38.9% strict / 58.4% fallback (On) | Near-guessing 3B can't clear INT8; 120B leaves a 37% gap and reasoning burned 922× tokens. |
@@ -264,7 +264,7 @@ After a 90-second cool-down, we ran 15 minutes at C = 12 sampling `nvidia-smi` e
 
 Figure 7 plots the SM clock drop above per-minute decode across all fifteen minutes:
 
-![Stacked 15-minute thermal soak chart at 12 users showing GPU SM clock dropping 23 to 25 percent from 1,507 MHz to 1,135 MHz after hitting 90C while decode throughput stays flat between 270.6 and 281.7 tok/s](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09b-thermal-soak-chart.png?v=1)
+![Stacked 15-minute thermal soak chart at 12 users showing GPU SM clock dropping 23 to 25 percent from 1,507 MHz to 1,135 MHz after hitting 90C while decode throughput stays flat between 270.6 and 281.7 tok/s](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/09b-thermal-soak-chart.png?v=2)
 
 *Figure 7: Fifteen-minute C = 12 soak (quota lifted) showing SM clocks down 23–25% at 90°C while decode holds 270.6–281.7 tok/s.*
 

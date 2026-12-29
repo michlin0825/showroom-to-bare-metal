@@ -46,7 +46,7 @@ Watch one metric trap in Figure 1: the Playground's 70 T/s badge divides *combin
 
 Interactive browser chat enters through OpenShift AI's `data-science-gateway`, hits the `gen-ai-ui` backend, and routes through OGX Playground directly to the predictor on port 8080. OpenAI-compatible API clients take the bottom path through our ClusterIP Gateway API and attached HTTPRoute down to the same KServe vLLM pod and PCIe-passthrough RTX A1000:
 
-![Architecture diagram of Red Hat OpenShift AI 3.5.6 on on-premises ESXi SNO showing interactive OGX Playground and ClusterIP Gateway API HTTPRoute paths onto an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=8)
+![Architecture diagram of Red Hat OpenShift AI 3.5.6 on on-premises ESXi SNO showing interactive OGX Playground and ClusterIP Gateway API HTTPRoute paths onto an 8 GB RTX A1000](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/00-architecture-diagram.png?v=9)
 
 *Figure 2: Lab A1 topology on on-premises OpenShift 4.20 SNO — separating the interactive OGX Playground path (top) from the ClusterIP Gateway API data plane (bottom).*
 
@@ -174,9 +174,9 @@ init engine (profile, create kv cache, warmup model) took 7.59 s
 
 At 112 KiB/token, 0.45 GiB (461 MiB) holds **4,208 KV tokens** — barely 2.05× full 2,048-token concurrent requests inside 7,473 / 8,188 MiB (91.3%). Figure 3 maps all three memory layouts against the card's physical 8.0 GiB wall:
 
-![VRAM allocation chart showing upstream 20K FP16 overflowing the 8.0 GiB RTX A1000 ceiling, tuned 2K FP16 leaving 0.45 GiB KV, and Red Hat W8A8-INT8 freeing 3.03 GiB KV cache](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06a-vram-wall-chart.png?v=2)
+![VRAM allocation chart showing upstream 20K FP16 exceeding the 8.0 GiB RTX A1000 ceiling, tuned 2K FP16 leaving 0.45 GiB KV, and Red Hat W8A8-INT8 freeing +2.58 GiB for 3.03 GiB total KV cache](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a1/06a-vram-wall-chart.png?v=3)
 
-*Figure 3: Live vLLM 0.24.0 VRAM layout against the 8.0 GiB card ceiling — upstream 20K context breaches pre-flight, while W8A8-INT8 frees 3.03 GiB for KV cache.*
+*Figure 3: Live vLLM 0.24.0 VRAM layout against the 8.0 GiB card ceiling — upstream 20K context breaches pre-flight, while W8A8-INT8 frees +2.58 GiB (3.03 GiB total KV).*
 
 ---
 

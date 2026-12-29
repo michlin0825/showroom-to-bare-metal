@@ -43,7 +43,7 @@ Here is the finished subscription view inside the RHOAI 3.5 console that we buil
 
 Classic OpenShift Routes handle TLS and path forwarding, whereas AI governance must inspect JSON request bodies (`{"model": "..."}`), count streaming Server-Sent Events (SSE) tokens, and inject cluster-owned external keys on egress. OpenShift AI 3.5 therefore uses Kubernetes **Gateway API** (Gateway plus HTTPRoute) backed by Envoy and Istio: platform teams own one Gateway in `openshift-ingress`, while ML teams onboard models via HTTPRoutes without touching cluster ingress. Unlike [Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)'s plain ClusterIP Gateway API front door, this build deploys the full MaaS gateway (`maas-default-gateway`), llm-d LLMInferenceService, Kuadrant policies, and Service CA `hostssl` TLS to PostgreSQL 16.
 
-![Hybrid MaaS Governance Architecture on On-Premises OpenShift 4.20 SNO and RHOAI 3.5.7 showing scoped keys, CVE-2026-13717 Gateway Selector, Kuadrant plus IPP stream-usage, pinned local 3B vLLM, external NIM 120B, and hostssl PostgreSQL 16](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=8)
+![Hybrid MaaS Governance Architecture on On-Premises OpenShift 4.20 SNO and RHOAI 3.5.7 showing scoped keys, CVE-2026-13717 Gateway Selector, Kuadrant plus IPP stream-usage, pinned local 3B vLLM, external NIM 120B, and hostssl PostgreSQL 16](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/00-architecture-diagram.png?v=9)
 
 *Figure 2: End-to-end hybrid MaaS pipeline on OpenShift 4.20 SNO pairing maas-default-gateway (CVE-2026-13717 Selector), Authorino, Limitador, IPP, pinned local 3B vLLM, external NIM 120B, and hostssl TLS PostgreSQL 16.*
 
@@ -305,7 +305,7 @@ The cluster verification output below confirms all three hardened control-plane 
 
 ## 7. Real-Load Experiments: Early-Disconnect Gap & Three-Way Latency Test
 
-Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request JSON to `lab_a2_results.json`) across three tests: **Early Client Disconnect** (10× Free streams closed after 20 chunks, repeated with a live `RateLimitPolicy`), **Completed Streaming & External 120B** (max_tokens = 1500 with `finish_reason: "stop"`), and a **Three-Way Latency Test** comparing Solo, Edge-Only Flood (0 Free 200s), and Window-Reset Flood across 15 Gold calls with 4 separate-process Free workers.
+Six sequential `curl` calls prove wiring, not contention resilience or adversarial streaming behavior. We ran `bench-noisy-neighbor.py` (logging timestamped per-request JSON to `lab_a2_results.json`) across three tests: **Early Client Disconnect** (10× Free streams closed after 20 chunks, repeated separately with a live `RateLimitPolicy`), **Completed Streaming & External 120B** (max_tokens = 1500 with `finish_reason: "stop"`), and a **Three-Way Latency Test** comparing Solo, Edge-Only Flood (0 Free 200s), and Window-Reset Flood across 15 Gold calls with 4 separate-process Free workers.
 
 Here is the monochrome scorecard printed directly from `lab_a2_results.json`:
 
@@ -332,11 +332,11 @@ Three findings:
 2. **Isolating +17.8 ms (Authorino at 2,777m CPU, Not GPU):** In Arm 2, zero Free calls reached vLLM (0 × 200, 649 × 429 at 78.2 ms p50), yet Gold median TTFT rose **+17.8 ms** (80.3 -> 98.1 ms), ruling out the GPU queue. In a separate 33-second flood (4 × 200, 962 × 429; `lab_a2_evidence_extras.json`), `oc adm top pod` pointed to Authorino as the likely cause: **Authorino surged 4m -> 2,777m** (2.78 vCPUs, 37% of our host), while Envoy hit 102m, Router 81m, and Limitador 6m — because every call runs Authorino auth/CEL before Limitador rejects it. Production places Authorino and Envoy HA replicas on dedicated infra nodes with auth caching.
 3. **Why Four Requests Slipped Through (And GPU Overlap):** In Arm 3, timestamps logged all 4 Free workers passing the empty window at t = 0.09 s, followed by 605 consecutive HTTP 429s (size buckets with concurrency × max_tokens headroom for post-response debiting). During that 2–3 s GPU overlap, Gold Call #1 (t = 0.60 s) hit **165.8 ms** (+59–68 ms above Call #1 in Solo 106.5 ms and Edge-Only 98.1 ms) and Call #2 (t = 2.21 s) hit **148.7 ms**, before Call #3 (t = 3.76 s) returned to **96.5 ms** (p50 101.2 ms). Hardware isolation requires dedicated GPU pools or MIG slices.
 
-Figure 7 pairs that three-way Gold latency shift against the separate-run pod CPU trace so the causal link stands out immediately:
+Figure 7 puts the latency shift next to pod CPU from a separate run:
 
-![Two-panel cause-and-effect chart pairing Gold median TTFT rising from 80.3 ms solo to 98.1 ms edge-only and 101.2 ms window-reset against separate-run pod CPU showing Authorino surging to 2,777m while Envoy hits 102m and Limitador 6m](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-maas-flood-authorino-cpu-chart.png?v=3)
+![Two-panel chart pairing Gold median TTFT rising from 80.3 ms solo to 98.1 ms edge-only and 101.2 ms window-reset alongside separate-run pod CPU (4 admitted, 962 rejected) showing Authorino surging to 2,777m while Envoy hits 102m and Limitador 6m](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/05-maas-flood-authorino-cpu-chart.png?v=4)
 
-*Figure 7: Three-way Gold median TTFT under Free flood (left) paired with separate-run pod CPU showing Authorino at 2,777m rather than GPU queues (right).*
+*Figure 7: Three-way Gold median TTFT under Free flood (left) alongside separate-run pod CPU (4 admitted, 962 rejected) pointing to Authorino at 2,777m (right).*
 
 > **Production Guardrails Beyond This Benchmark**
 >
