@@ -660,16 +660,15 @@ def embed_milvus_delta_upsert(
     vecs = model.encode(texts, batch_size=32, normalize_embeddings=True).tolist() if texts else []
     embed_sec = round(time.time() - t0, 2)
 
-    # Idempotency guard: clear prior rows of this exact doc_hash ONLY after embeddings succeeded
+    # Step 2 (Crash-Safety Window A): Embed & INSERT new rows FIRST, then delete old doc_hash IDs!
+    # Milvus auto_id assigns fresh PKs so old active rows stay visible until insert+flush succeeds.
     existing_same = client.query(
         collection_name=collection_name,
         filter=f'doc_hash == "{stats["doc_hash"]}"',
         output_fields=["id"],
         limit=16000,
     )
-    if existing_same:
-        client.delete(collection_name=collection_name, ids=[r["id"] for r in existing_same])
-        print(f"[IDEMPOTENT] Replaced {len(existing_same)} prior chunks for doc_hash={stats['doc_hash']}")
+    old_same_ids = [r["id"] for r in existing_same]
 
     rows = []
     for c, v in zip(chunks, vecs):
@@ -681,8 +680,14 @@ def embed_milvus_delta_upsert(
     if rows:
         client.flush(collection_name=collection_name)
 
-    # Step 3 (Bug #04-4 + #04-5 + #05-1): Retire strictly older active versions AFTER insert succeeds,
-    # ONLY when the new amendment is already in force (new_eff_int <= eff_today_roc)!
+    if old_same_ids:
+        client.delete(collection_name=collection_name, ids=old_same_ids)
+        client.flush(collection_name=collection_name)
+        print(f"[IDEMPOTENT] Replaced {len(old_same_ids)} prior chunks for doc_hash={stats['doc_hash']} (insert-before-delete)")
+
+    # Step 3 (Crash-Safety Window B + Repeat Amendment Idempotency):
+    # Insert superseded audit copies FIRST, then delete old active rows.
+    # On repeat amendment delivery or post-crash retry, treat already-superseded clauses as idempotent success.
     superseded = 0
     new_eff_int = int(stats.get("effective_date_int", 0))
     if new_eff_int <= eff_today_roc:
@@ -702,22 +707,57 @@ def embed_milvus_delta_upsert(
                 limit=1000,
             )
             to_retire = [r for r in old_rows if int(r.get("effective_date_int", 0)) < new_eff_int]
-            if stats.get("is_amendment") and not to_retire:
-                raise RuntimeError(
-                    f"Amendment '{stats['source_file']}' targeted clause_id='{cid}' (eff={new_eff_int}) "
-                    "but retired 0 prior active rows. Failing closed to prevent sub-clause regex mismatch."
-                )
-            if to_retire:
-                client.delete(collection_name=collection_name, ids=[r["id"] for r in to_retire])
-                updated = []
-                for r in to_retire:
-                    r.pop("id", None)
-                    r["status"] = "superseded"
-                    updated.append(r)
+
+            sup_filt = (
+                f'domain == "{stats["domain_profile"]}" and clause_id == "{cid}" '
+                f'and status == "superseded" and doc_hash != "{stats["doc_hash"]}"'
+            )
+            prior_sup = client.query(
+                collection_name=collection_name,
+                filter=sup_filt,
+                output_fields=["doc_hash", "page_num", "text", "effective_date_int"],
+                limit=1000,
+            )
+            older_sup = [r for r in prior_sup if int(r.get("effective_date_int", 0)) < new_eff_int]
+
+            if not to_retire:
+                if stats.get("is_amendment"):
+                    if older_sup:
+                        print(
+                            f"[IDEMPOTENT-AMEND] Clause {cid} already superseded "
+                            f"({len(older_sup)} prior archived chunks); repeat delivery succeeded."
+                        )
+                    else:
+                        raise RuntimeError(
+                            f"Amendment '{stats['source_file']}' targeted clause_id='{cid}' (eff={new_eff_int}) "
+                            "and found 0 prior active or superseded rows. Failing closed on regex mismatch."
+                        )
+                continue
+
+            existing_sup_keys = {
+                (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
+                for r in older_sup
+            }
+            updated = []
+            retire_ids = []
+            for r in to_retire:
+                retire_ids.append(r["id"])
+                key = (r.get("doc_hash"), int(r.get("page_num", 0)), r.get("text", ""))
+                if key not in existing_sup_keys:
+                    copy_row = dict(r)
+                    copy_row.pop("id", None)
+                    copy_row["status"] = "superseded"
+                    updated.append(copy_row)
+            if updated:
                 client.insert(collection_name=collection_name, data=updated)
                 client.flush(collection_name=collection_name)
-                superseded += len(updated)
-                print(f"[DELTA] Soft-superseded {len(updated)} older chunks for clause_id={cid}")
+            client.delete(collection_name=collection_name, ids=retire_ids)
+            client.flush(collection_name=collection_name)
+            superseded += len(retire_ids)
+            print(
+                f"[DELTA] Soft-superseded {len(retire_ids)} older chunks for clause_id={cid} "
+                f"(inserted {len(updated)} new archive rows before deleting active IDs)"
+            )
     else:
         print(
             f"[STAGED] Future amendment eff={new_eff_int} > as_of={eff_today_roc}: "

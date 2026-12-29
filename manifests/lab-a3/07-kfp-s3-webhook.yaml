@@ -36,9 +36,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: kfp-s3-webhook-mlflow-writer
+  name: pipeline-runner-mlflow-writer
   namespace: sr-a3-rag-zhtw
 subjects:
+  - kind: ServiceAccount
+    name: pipeline-runner-dspa
+    namespace: sr-a3-rag-zhtw
   - kind: ServiceAccount
     name: kfp-s3-webhook
     namespace: sr-a3-rag-zhtw
@@ -46,6 +49,29 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: rag-mlflow-writer
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kfp-s3-webhook-allow-minio
+  namespace: sr-a3-rag-zhtw
+spec:
+  podSelector:
+    matchLabels:
+      app: kfp-s3-webhook
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: minio
+        - podSelector:
+            matchLabels:
+              app: rag-runner
+      ports:
+        - protocol: TCP
+          port: 8080
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -74,10 +100,11 @@ data:
         pipes = kfp_req("/apis/v2beta1/pipelines?page_size=50").get("pipelines", [])
         match = next((p for p in pipes if p.get("display_name") == PIPE_NAME), None)
         if not match:
-            print(f"[EVENT] Received s3://{bucket}/{key} (pipeline '{PIPE_NAME}' not imported yet)", flush=True)
-            return {"status": "recorded_no_pipeline"}
+            raise RuntimeError(f"Pipeline '{PIPE_NAME}' not imported yet in DSPA")
         pid = match["pipeline_id"]
         vers = kfp_req(f"/apis/v2beta1/pipelines/{pid}/versions?page_size=10&sort_by=created_at%20desc").get("pipeline_versions", [])
+        if not vers:
+            raise RuntimeError(f"Pipeline '{PIPE_NAME}' (id={pid}) has no uploaded versions")
         vid = vers[0]["pipeline_version_id"]
         prefix = key.split("/")[0].lower() if "/" in key else "fsc"
         domain = prefix if prefix in ("fsc", "nhia") else "fsc"

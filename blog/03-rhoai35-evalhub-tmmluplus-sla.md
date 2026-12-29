@@ -306,7 +306,7 @@ Every checkpoint we observed on this single node maps directly onto multi-GPU Op
 
 ## What's Next & Join the Conversation
 
-Even 40× scaling to 120B cleared our 60% screening mark yet still left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without raising the score. That sets up our 3-part Sovereign Enterprise RAG arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane to test whether grounded retrieval closes that gap.
+Even 40× scaling to 120B cleared our 60% screening mark yet still left 37.0% of Taiwan's 411 administrative law questions wrong — and reasoning burned 922× more tokens without raising the score. That sets up our 3-part Sovereign Enterprise RAG arc — starting in **[Post #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)**, where we build a UBI 9 Docling, Milvus 2.5, and Kubeflow Pipelines (KFP v2) ingestion plane and test whether grounded retrieval helps on private regulatory and financial filings the model has never seen.
 
 When your team runs pre-launch AI readiness checks, which trap caught you first — a silent null verdict in CI, a shared-key quota blackout, or a start-up burst skewing your concurrency knee? Let's compare field notes in the comments.
 

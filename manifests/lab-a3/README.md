@@ -2,7 +2,7 @@
 
 Modular, declarative, zero-secret manifests, evaluation harnesses, and committed telemetry adapted from Red Hat Summit 2026's **[rhpds/intelligent-apps-python-rag-showroom](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[rhpds/lb1768-intelligent-apps-rag-automation](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)**, hardened on **OpenShift 4.20 SNO (ESXi 8 GPU passthrough) + Red Hat OpenShift AI 3.5.6 (`eus-3.5`) + Milvus 2.5.27 + 1× NVIDIA RTX A1000 (8 GB / 50 W)**.
 
-- **Part 04 (Ingestion Control Plane — Purely Infra):** [Building a Sovereign RAG Ingestion Plane on OpenShift AI 3.5](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) · [Markdown source](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
+- **Part 04 (Ingestion Control Plane — Purely Infra):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) · [Markdown source](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
 - **Part 05 (Document Parsing & Temporal Lifecycle — Healthcare NHIA):** [Taming Healthcare PDFs for Sovereign RAG: Docling, OCR, & Temporal Versioning](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) · [Markdown source](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)
 - **Part 06 (Online Retrieval & 8 GB Serving Physics — FSI Cathay 2882):** [Retrieval Precision Before Parameter Scale on OpenShift AI 3.5](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) · [Markdown source](../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)
 
@@ -27,7 +27,7 @@ Modular, declarative, zero-secret manifests, evaluation harnesses, and committed
 - **Plane 1A Ingestion Control Plane (`#04`):**
   - **Granite 278M CPU 3-Arm Micro-Bench (8 vCPU):** `bfloat16/512` = 46.11 s -> `float32/512` = 9.76 s (**4.73×**) -> `float32/384` = 6.96 s (**1.40×** / **6.63× combined**).
   - **Live 4-Filing Concurrent Burst (284 pages total):** `cathay-2882` (82p, 15.4 min / 608.8 s Docling), `tsmc-2330` (92p, 18.2 min / 646.3 s Docling), `nhia-sec9` (109p, 9.3 min / 273.9 s Docling — 2.02× slower than 135.7 s solo), `cathay-cpa` (1p scan, 3.9 min / 88.1 s Docling); peak 6.41 cores across two concurrent `rag-worker` pods.
-  - **6 Lifecycle Bugs Fixed:** Per-page 0-byte OCR fallback, dynamic S3-path issuer/year extraction, effective-date revival guard, insert-before-retire crash safety, multi-clause notice splitting, and webhook HTTP 500 error propagation.
+  - **6 Silent Data-Integrity Bugs Fixed (`22/22` in `15-test-ingestion-lifecycle.py` + live repeat-amendment `SUCCEEDED`):** Per-page 0-byte OCR fallback, dynamic S3-path issuer/year extraction, effective-date revival guard, insert-before-delete on both same-`doc_hash` and soft-superseding windows, idempotent repeat amendment delivery, multi-clause notice splitting, and webhook HTTP 500 on missing pipeline/versions or DSPA errors (`NetworkPolicy` isolated).
 - **Plane 1B Healthcare Parsing & Temporal Lifecycle (`#05` — NHIA Ch. 9):**
   - **Scanned NHIA Page 1 OCR Physics:** 200 DPI = 31.14% full CER / 17.80% digit CER -> 300 DPI = **16.28% full CER (-47.7%) / 12.71% digit CER**.
   - **100-Cell Hand-Audited NHIA PD-L1 TableFormer Matrix:** **84 / 100 clean cells** across 10 rows (16 corrupted cells across P013, P044, P051, P072).
@@ -58,4 +58,5 @@ Modular, declarative, zero-secret manifests, evaluation harnesses, and committed
 | `11-s3-upload-and-check.py` | S3 corpus upload, KFP v2 run status, and Milvus active/scheduled/superseded inspection CLI |
 | `13-run-plane1-and-plane2-proofs.py` | Complete Plane 2 Cathay 2882 benchmark harness (6-stage Milvus comparison, 2×2 3B/120B matrix, Naive top-3/top-10, 3-arm Granite & rerank micro-benches, MLflow 3.14 logging) |
 | `14-demo-c7-delta-and-c1-diff.py` | Live NHIA Clause 9.67 temporal delta + OCR/parser diff verifier |
-| `lab_a3_results.json` | Committed raw metrics, 100-cell NHIA TableFormer audit, 6-stage retrieval table, and all 20 verbatim Dev + Held-Out answers |
+| `15-test-ingestion-lifecycle.py` | Standalone 22-case adversarial test harness covering all 6 silent data-integrity bugs, missing-pipeline HTTP 500, repeat amendment delivery, and mid-write crash injection + retry |
+| `lab_a3_results.json` | Committed raw metrics, 22/22 test receipt, live Dual-SA RBAC/NetPol/repeat-delivery receipt, 100-cell NHIA audit, 6-stage retrieval table, and all 20 verbatim Cathay 2882 answers |

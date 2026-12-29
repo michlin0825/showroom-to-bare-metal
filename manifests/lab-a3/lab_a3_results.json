@@ -2006,5 +2006,458 @@
         }
       ]
     }
+  },
+  "ingestion_lifecycle_tests": {
+    "total": 22,
+    "passed": 22,
+    "failed": 0,
+    "cases": [
+      {
+        "test": "WH-01",
+        "status": "PASS",
+        "detail": "GET /healthz -> HTTP 200 ok"
+      },
+      {
+        "test": "WH-02",
+        "status": "PASS",
+        "detail": "POST non-PDF -> HTTP 200 ignored cleanly"
+      },
+      {
+        "test": "WH-03",
+        "status": "PASS",
+        "detail": "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)"
+      },
+      {
+        "test": "WH-04",
+        "status": "PASS",
+        "detail": "POST malformed JSON -> HTTP 500"
+      },
+      {
+        "test": "WH-05",
+        "status": "PASS",
+        "detail": "POST PDF before pipeline imported -> HTTP 500 (no silent drop)"
+      },
+      {
+        "test": "WH-06",
+        "status": "PASS",
+        "detail": "POST PDF with 0 pipeline versions -> HTTP 500"
+      },
+      {
+        "test": "WH-07",
+        "status": "PASS",
+        "detail": "POST valid PDF -> HTTP 200 triggered newest pipeline version"
+      },
+      {
+        "test": "ASCII-01",
+        "status": "PASS",
+        "detail": "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)"
+      },
+      {
+        "test": "BUG-02",
+        "status": "PASS",
+        "detail": "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker"
+      },
+      {
+        "test": "BUG-01A",
+        "status": "PASS",
+        "detail": "45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, 3 table chunks keep headers"
+      },
+      {
+        "test": "BUG-01B",
+        "status": "PASS",
+        "detail": "Blank OCR page fails closed with RuntimeError"
+      },
+      {
+        "test": "BUG-05",
+        "status": "PASS",
+        "detail": "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3"
+      },
+      {
+        "test": "DATE-01",
+        "status": "PASS",
+        "detail": "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected"
+      },
+      {
+        "test": "STAGE-01",
+        "status": "PASS",
+        "detail": "Future 116/01/01 amendment staged as scheduled on 115/12/29"
+      },
+      {
+        "test": "CRASH-01",
+        "status": "PASS",
+        "detail": "Crash during embedding leaves prior 115/11/23 active rule untouched"
+      },
+      {
+        "test": "IDEMP-01",
+        "status": "PASS",
+        "detail": "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)"
+      },
+      {
+        "test": "FAILCLOSED-01",
+        "status": "PASS",
+        "detail": "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed"
+      },
+      {
+        "test": "REVIVAL-01",
+        "status": "PASS",
+        "detail": "Re-uploading old 115/11/23 baseline blocked from reviving 9.67"
+      },
+      {
+        "test": "CRASH-02A",
+        "status": "PASS",
+        "detail": "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1"
+      },
+      {
+        "test": "CRASH-02B1",
+        "status": "PASS",
+        "detail": "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)"
+      },
+      {
+        "test": "CRASH-02B2",
+        "status": "PASS",
+        "detail": "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly"
+      },
+      {
+        "test": "SCORER-01",
+        "status": "PASS",
+        "detail": "Hardened FSI scorer rejected 4/4 wrong answers and passed 3/3 true answers (incl. 不會揭露)"
+      }
+    ]
+  },
+  "p04_live_verification": {
+    "webhook_get": 200,
+    "webhook_bad_post": 500,
+    "repeat_amendment_run_id": "b7d41fd3-726b-454f-8e73-ec2c062bc829",
+    "repeat_amendment_state": "SUCCEEDED",
+    "repeat_amendment_elapsed_sec": 140.2,
+    "clause_967_after_repeat": [
+      [
+        "115/11/23",
+        "superseded",
+        "nhia-sec9-1151123.pdf",
+        44
+      ],
+      [
+        "115/11/23",
+        "superseded",
+        "nhia-sec9-1151123.pdf",
+        45
+      ],
+      [
+        "116/01/01",
+        "active",
+        "nhia-amend-967-v2-1160101.pdf",
+        1
+      ],
+      [
+        "116/01/01",
+        "active",
+        "nhia-amend-967-v2-1160101.pdf",
+        2
+      ]
+    ],
+    "rbac": {
+      "kfp-s3-webhook": {
+        "get_secrets": "no",
+        "list_secrets": "no",
+        "delete_pods": "no",
+        "create_mlflow_experiments": "yes"
+      },
+      "pipeline-runner-dspa": {
+        "get_secrets": "yes",
+        "list_secrets": "yes",
+        "delete_pods": "yes",
+        "create_mlflow_experiments": "yes"
+      }
+    },
+    "rolebindings": [
+      {
+        "binding": "kfp-s3-webhook-dspa",
+        "role": "ds-pipeline-user-access-dspa",
+        "subjects": [
+          "kfp-s3-webhook"
+        ]
+      },
+      {
+        "binding": "pipeline-runner-dspa",
+        "role": "pipeline-runner-dspa",
+        "subjects": [
+          "pipeline-runner-dspa"
+        ]
+      },
+      {
+        "binding": "pipeline-runner-mlflow-writer",
+        "role": "rag-mlflow-writer",
+        "subjects": [
+          "pipeline-runner-dspa",
+          "kfp-s3-webhook"
+        ]
+      }
+    ],
+    "pipeline_runner_role_rules": [
+      {
+        "apiGroups": [
+          ""
+        ],
+        "resources": [
+          "secrets"
+        ],
+        "verbs": [
+          "get",
+          "list"
+        ]
+      },
+      {
+        "apiGroups": [
+          ""
+        ],
+        "resources": [
+          "configmaps"
+        ],
+        "verbs": [
+          "get",
+          "watch",
+          "list"
+        ]
+      },
+      {
+        "apiGroups": [
+          ""
+        ],
+        "resources": [
+          "persistentvolumes",
+          "persistentvolumeclaims"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch",
+          "create",
+          "update",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "snapshot.storage.k8s.io"
+        ],
+        "resources": [
+          "volumesnapshots"
+        ],
+        "verbs": [
+          "create",
+          "delete",
+          "get"
+        ]
+      },
+      {
+        "apiGroups": [
+          "argoproj.io"
+        ],
+        "resources": [
+          "workflowtaskresults"
+        ],
+        "verbs": [
+          "create",
+          "patch"
+        ]
+      },
+      {
+        "apiGroups": [
+          "argoproj.io"
+        ],
+        "resources": [
+          "workflows"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch",
+          "update",
+          "patch"
+        ]
+      },
+      {
+        "apiGroups": [
+          ""
+        ],
+        "resources": [
+          "pods",
+          "pods/log",
+          "services"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch",
+          "create",
+          "update",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "",
+          "apps",
+          "extensions"
+        ],
+        "resources": [
+          "deployments",
+          "replicasets"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch",
+          "create",
+          "update",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "kubeflow.org"
+        ],
+        "resources": [
+          "scheduledworkflows",
+          "scheduledworkflows/finalizers"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch",
+          "create",
+          "update",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "batch"
+        ],
+        "resources": [
+          "jobs"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch",
+          "create",
+          "update",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "ray.io"
+        ],
+        "resources": [
+          "rayclusters",
+          "rayjobs",
+          "rayservices"
+        ],
+        "verbs": [
+          "create",
+          "get",
+          "list",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "workload.codeflare.dev"
+        ],
+        "resources": [
+          "appwrappers",
+          "appwrappers/finalizers",
+          "appwrappers/status"
+        ],
+        "verbs": [
+          "create",
+          "delete",
+          "deletecollection",
+          "get",
+          "list",
+          "patch",
+          "update",
+          "watch"
+        ]
+      },
+      {
+        "apiGroups": [
+          "networking.k8s.io"
+        ],
+        "resources": [
+          "ingresses"
+        ],
+        "verbs": [
+          "get",
+          "list"
+        ]
+      },
+      {
+        "apiGroups": [
+          "route.openshift.io"
+        ],
+        "resources": [
+          "routes"
+        ],
+        "verbs": [
+          "get",
+          "list"
+        ]
+      },
+      {
+        "apiGroups": [
+          "serving.kserve.io"
+        ],
+        "resources": [
+          "inferenceservices"
+        ],
+        "verbs": [
+          "create",
+          "get",
+          "list",
+          "patch",
+          "delete"
+        ]
+      },
+      {
+        "apiGroups": [
+          "mlflow.kubeflow.org"
+        ],
+        "resources": [
+          "experiments"
+        ],
+        "verbs": [
+          "create",
+          "get",
+          "list",
+          "update"
+        ]
+      },
+      {
+        "apiGroups": [
+          "mlflow.kubeflow.org"
+        ],
+        "resources": [
+          "runs"
+        ],
+        "verbs": [
+          "create",
+          "get",
+          "update",
+          "list"
+        ]
+      }
+    ],
+    "networkpolicy_present": "networkpolicy.networking.k8s.io/ds-pipeline-metadata-grpc-dspa\nnetworkpolicy.networking.k8s.io/ds-pipelines-dspa\nnetworkpolicy.networking.k8s.io/ds-pipelines-envoy-dspa\nnetworkpolicy.networking.k8s.io/kfp-s3-webhook-allow-minio\nnetworkpolicy.networking.k8s.io/mariadb-dspa",
+    "unauthorized_pod_blocked": true
   }
 }

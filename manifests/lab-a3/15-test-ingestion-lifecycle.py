@@ -1,0 +1,722 @@
+#!/usr/bin/env python3
+"""Lab A3 — Reproducible Adversarial Test Suite for Ingestion Control Plane & Lifecycle.
+
+Executes directly against the real manifest code in this directory using in-memory stand-ins
+(no cluster required; zero secrets):
+  - `07-kfp-s3-webhook.yaml` (literal `server.py` ConfigMap)
+  - `10-compile-kfp-pipeline.py` (literal `@dsl.component` functions)
+  - `13-run-plane1-and-plane2-proofs.py` (literal `grade_answer` scorer)
+
+Covers all 6 silent data-integrity bugs plus all Red-Team crash-injection & retry scenarios:
+  1. Webhook: /healthz 200, non-PDF 200, DSPA unreachable 500, malformed JSON 500,
+              missing pipeline -> HTTP 500, missing pipeline version -> HTTP 500, valid PDF -> 200.
+  2. Pure 7-bit ASCII guard across `@dsl.component` bodies (MariaDB latin1 protection).
+  3. Dynamic 4-digit FSC ticker & fiscal year extraction (2317/2454 + fail on missing ticker).
+  4. Per-page 0-byte OCR fallback (45/92 scanned), inter-CJK space strip, 21-char KPI line,
+     repeated Markdown table headers, and fail-closed 0-char OCR error.
+  5. Multi-clause NHIA split (9.1.1 + 9.67), 9.5 g/dL lab-value guard, dynamic header cut,
+     real page number preservation, per-row price-sheet effective date, undated rejection.
+  6. Future-date staging (`as_of=1151229`), embed crash safety, repeat amendment delivery
+     idempotency, fail-closed bogus sub-clause (`9.999`), Revival Guard, and crash-injection
+     mid-write on BOTH same-`doc_hash` re-ingest AND multi-clause soft-superseding + safe retry.
+  7. FSI exact-value + polarity scorer non-triviality (rejects 4/4 wrong answers).
+"""
+import ast
+import http.client
+import http.server
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import types
+from dataclasses import dataclass
+
+HERE = pathlib.Path(__file__).resolve().parent
+PIPE_PATH = HERE / "10-compile-kfp-pipeline.py"
+WEBHOOK_PATH = HERE / "07-kfp-s3-webhook.yaml"
+EVAL_PATH = HERE / "13-run-plane1-and-plane2-proofs.py"
+
+RESULTS = []
+
+
+def record(name: str, detail: str):
+    RESULTS.append({"test": name, "status": "PASS", "detail": detail})
+    print(f"PASS [{name}]: {detail}")
+
+
+# ==============================================================================
+# PART A — LITERAL WEBHOOK TESTS (`07-kfp-s3-webhook.yaml`)
+# ==============================================================================
+def run_webhook_tests():
+    lines = WEBHOOK_PATH.read_text(encoding="utf-8").splitlines()
+    start = next(i for i, l in enumerate(lines) if l.strip() == "server.py: |") + 1
+    code_lines = []
+    for l in lines[start:]:
+        if l.startswith("---") or (l and not l.startswith("    ")):
+            break
+        code_lines.append(l[4:] if l.startswith("    ") else l)
+    raw_src = "\n".join(code_lines)
+
+    # Stand-in HTTP DSPA server for controlled missing-pipeline / empty-versions / valid-run tests
+    dspa_state = {"pipelines": [], "versions": [], "runs_created": []}
+
+    class MockDSPA(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/apis/v2beta1/pipelines?"):
+                body = {"pipelines": dspa_state["pipelines"]}
+            elif "/versions?" in self.path:
+                body = {"pipeline_versions": dspa_state["versions"]}
+            else:
+                body = {}
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(body).encode())
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            req = json.loads(self.rfile.read(n).decode() or "{}")
+            dspa_state["runs_created"].append(req)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"run_id": "mock-run-001"}).encode())
+
+        def log_message(self, fmt, *args):
+            pass
+
+    dspa_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockDSPA)
+    dspa_port = dspa_srv.server_address[1]
+    t_dspa = threading.Thread(target=dspa_srv.serve_forever, daemon=True)
+    t_dspa.start()
+
+    with tempfile.TemporaryDirectory() as td:
+        tok_file = pathlib.Path(td) / "token"
+        tok_file.write_text("dummy-sa-token", encoding="utf-8")
+        # Patch only bind port, token path, and skip TLS context for local HTTP mock DSPA
+        patched = (
+            raw_src
+            .replace('("0.0.0.0", 8080)', '("127.0.0.1", 18089)')
+            .replace('"/var/run/secrets/kubernetes.io/serviceaccount/token"', repr(str(tok_file)))
+            .replace('ctx = ssl.create_default_context(cafile=CA)', 'ctx = None')
+        )
+        script_path = pathlib.Path(td) / "webhook_under_test.py"
+        script_path.write_text(patched, encoding="utf-8")
+
+        def run_client_suite(endpoint: str):
+            env = os.environ.copy()
+            env["KFP_ENDPOINT"] = endpoint
+            env["KFP_PIPELINE_NAME"] = "sovereign-zhtw-rag-ingest"
+            proc = subprocess.Popen(
+                [sys.executable, str(script_path)],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+                time.sleep(0.7)
+                return proc
+            except Exception:
+                proc.terminate()
+                raise
+
+        pdf_event = json.dumps({"Records": [{"s3": {"bucket": {"name": "s3-a3-rag-docs"}, "object": {"key": "fsc/cathay-2882-2025.pdf"}}}]})
+        txt_event = json.dumps({"Records": [{"s3": {"bucket": {"name": "s3-a3-rag-docs"}, "object": {"key": "fsc/readme.txt"}}}]})
+
+        # Sub-suite 1: DSPA unreachable -> HTTP 500
+        p1 = run_client_suite("http://127.0.0.1:19999")
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", 18089, timeout=5)
+            c.request("GET", "/healthz")
+            r = c.getresponse(); b = r.read().decode()
+            assert r.status == 200 and b.strip() == "ok"
+            record("WH-01", "GET /healthz -> HTTP 200 ok")
+
+            c.request("POST", "/webhook", body=txt_event, headers={"Content-Type": "application/json"})
+            r = c.getresponse(); b = json.loads(r.read().decode())
+            assert r.status == 200 and b == {"results": []}
+            record("WH-02", "POST non-PDF -> HTTP 200 ignored cleanly")
+
+            c.request("POST", "/webhook", body=pdf_event, headers={"Content-Type": "application/json"})
+            r = c.getresponse(); b = json.loads(r.read().decode())
+            assert r.status == 500 and "error" in b
+            record("WH-03", "POST PDF with unreachable DSPA -> HTTP 500 (MinIO retries)")
+
+            c.request("POST", "/webhook", body="{bad-json", headers={"Content-Type": "application/json"})
+            r = c.getresponse(); b = json.loads(r.read().decode())
+            assert r.status == 500 and "error" in b
+            record("WH-04", "POST malformed JSON -> HTTP 500")
+        finally:
+            p1.terminate()
+            p1.wait(timeout=5)
+
+        # Sub-suite 2: Live mock DSPA — missing pipeline, missing versions, valid trigger
+        p2 = run_client_suite(f"http://127.0.0.1:{dspa_port}")
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", 18089, timeout=5)
+
+            # Missing pipeline MUST return HTTP 500 (never silent HTTP 200!)
+            dspa_state["pipelines"] = []
+            c.request("POST", "/webhook", body=pdf_event, headers={"Content-Type": "application/json"})
+            r = c.getresponse(); b = json.loads(r.read().decode())
+            assert r.status == 500 and "not imported yet" in b.get("error", ""), (r.status, b)
+            record("WH-05", "POST PDF before pipeline imported -> HTTP 500 (no silent drop)")
+
+            # Pipeline exists but 0 versions MUST return HTTP 500
+            dspa_state["pipelines"] = [{"display_name": "sovereign-zhtw-rag-ingest", "pipeline_id": "pid-1"}]
+            dspa_state["versions"] = []
+            c.request("POST", "/webhook", body=pdf_event, headers={"Content-Type": "application/json"})
+            r = c.getresponse(); b = json.loads(r.read().decode())
+            assert r.status == 500 and "no uploaded versions" in b.get("error", ""), (r.status, b)
+            record("WH-06", "POST PDF with 0 pipeline versions -> HTTP 500")
+
+            # Pipeline + version ready -> triggers newest version and returns HTTP 200
+            dspa_state["versions"] = [{"pipeline_version_id": "ver-newest"}]
+            c.request("POST", "/webhook", body=pdf_event, headers={"Content-Type": "application/json"})
+            r = c.getresponse(); b = json.loads(r.read().decode())
+            assert r.status == 200 and b["results"][0]["run_id"] == "mock-run-001", (r.status, b)
+            assert dspa_state["runs_created"][0]["pipeline_version_reference"]["pipeline_version_id"] == "ver-newest"
+            record("WH-07", "POST valid PDF -> HTTP 200 triggered newest pipeline version")
+        finally:
+            p2.terminate()
+            p2.wait(timeout=5)
+    dspa_srv.shutdown()
+
+
+# ==============================================================================
+# PART B — LITERAL PIPELINE, CRASH-INJECTION, & SCORER TESTS
+# ==============================================================================
+def run_pipeline_and_scorer_tests():
+    pipe_src = PIPE_PATH.read_text(encoding="utf-8")
+    non_ascii = [i for i, l in enumerate(pipe_src.splitlines(), 1) if i > 20 and any(ord(c) > 127 for c in l)]
+    assert not non_ascii, f"Non-ASCII inside @dsl.component lines: {non_ascii}"
+    record("ASCII-01", "Zero non-ASCII bytes in @dsl.component bodies (MariaDB latin1 safe)")
+
+    ast.parse(pipe_src)
+    fake_kfp = types.ModuleType("kfp")
+    fake_dsl = types.ModuleType("kfp.dsl")
+    fake_dsl.component = lambda **kw: (lambda fn: fn)
+    fake_dsl.pipeline = lambda **kw: (lambda fn: fn)
+    for cls_name in ("Dataset", "Input", "Metrics", "Output"):
+        setattr(fake_dsl, cls_name, type(cls_name, (), {"__class_getitem__": classmethod(lambda cls, x: cls)}))
+    fake_kfp.dsl = fake_dsl
+    fake_kfp.compiler = types.SimpleNamespace(Compiler=object)
+    sys.modules["kfp"] = fake_kfp
+    sys.modules["kfp.dsl"] = fake_dsl
+
+    ns = {}
+    exec(compile(pipe_src, str(PIPE_PATH), "exec"), ns)
+    download_and_triage = ns["download_and_triage"]
+    docling_parse_normalize = ns["docling_parse_normalize"]
+    embed_milvus_delta_upsert = ns["embed_milvus_delta_upsert"]
+
+    class Art:
+        def __init__(self, path):
+            self.path = path
+
+    class FakePage:
+        def __init__(self, text):
+            self._text = text
+
+        def extract_text(self):
+            return self._text
+
+    class FakePdfReader:
+        PAGES_BY_FILE = {}
+
+        def __init__(self, path):
+            self.pages = self.PAGES_BY_FILE[path]
+
+    class FakePdfWriter:
+        def __init__(self):
+            self._pages = []
+
+        def add_page(self, pg):
+            self._pages.append(pg)
+
+        def write(self, fh):
+            FakePdfReader.PAGES_BY_FILE[fh.name] = list(self._pages)
+            fh.write(b"%PDF-fake")
+
+    fake_pypdf = types.ModuleType("pypdf")
+    fake_pypdf.PdfReader = FakePdfReader
+    fake_pypdf.PdfWriter = FakePdfWriter
+    sys.modules["pypdf"] = fake_pypdf
+
+    fake_boto3 = types.ModuleType("boto3")
+    fake_s3 = {}
+
+    class FakeS3Client:
+        def download_file(self, bucket, key, dst):
+            pathlib.Path(dst).write_bytes(fake_s3[(bucket, key)])
+
+    fake_boto3.client = lambda *a, **kw: FakeS3Client()
+    sys.modules["boto3"] = fake_boto3
+
+    @dataclass
+    class BBox:
+        l: float
+        r: float = 200.0
+
+    @dataclass
+    class Prov:
+        page_no: int
+        bbox: BBox = None
+
+    class FakeItem:
+        def __init__(self, text, page_no=1, l=40.0, r=200.0, label="text"):
+            self.text = text
+            self.label = label
+            self.prov = [Prov(page_no=page_no, bbox=BBox(l=l, r=r))]
+
+    class FakeDF:
+        def __init__(self, cols, rows):
+            self.columns = cols
+            self._rows = rows
+            self.shape = (len(rows), len(cols))
+
+        @property
+        def iloc(self):
+            outer = self
+
+            class _ILoc:
+                def __getitem__(self, idx):
+                    if isinstance(idx, tuple):
+                        _, col_i = idx
+                        return types.SimpleNamespace(tolist=lambda: [r[col_i] for r in outer._rows])
+                    return outer._rows[idx]
+
+            return _ILoc()
+
+        def iterrows(self):
+            for i, r in enumerate(self._rows):
+                class _Row:
+                    def __init__(self, vals):
+                        self._v = vals
+
+                    @property
+                    def iloc(self):
+                        return self._v
+
+                yield i, _Row(r)
+
+    class FakeTable:
+        def __init__(self, md="", page_no=1, df=None):
+            self._md = md
+            self._df = df
+            self.prov = [Prov(page_no=page_no, bbox=BBox(l=40, r=500))]
+
+        def export_to_markdown(self, doc=None):
+            return self._md
+
+        def export_to_dataframe(self, doc=None):
+            return self._df
+
+    class FakeDoc:
+        def __init__(self, items, tables=None, md="", page_w=595.0):
+            self._items = items
+            self.tables = tables or []
+            self._md = md
+            self.pages = {i: types.SimpleNamespace(size=types.SimpleNamespace(width=page_w)) for i in range(1, 200)}
+
+        def export_to_markdown(self):
+            return self._md
+
+        def iterate_items(self):
+            for it in self._items:
+                yield it, 0
+
+    ocr_calls = []
+    doc_hook = {"fn": None}
+
+    class FakeConverter:
+        def __init__(self, format_options=None):
+            self.opts = list(format_options.values())[0].pipeline_options
+
+        def convert(self, path):
+            ocr_calls.append((path, self.opts.do_ocr, len(FakePdfReader.PAGES_BY_FILE.get(path, []))))
+            return types.SimpleNamespace(document=doc_hook["fn"](path, self.opts.do_ocr))
+
+    class FakeOpts:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+            self.table_structure_options = types.SimpleNamespace(mode=None)
+
+    fake_docling = types.ModuleType("docling")
+    fake_dm = types.ModuleType("docling.datamodel")
+    fake_bm = types.ModuleType("docling.datamodel.base_models")
+    fake_bm.InputFormat = types.SimpleNamespace(PDF="pdf")
+    fake_po = types.ModuleType("docling.datamodel.pipeline_options")
+    fake_po.PdfPipelineOptions = FakeOpts
+    fake_po.TableFormerMode = types.SimpleNamespace(FAST="fast", ACCURATE="accurate")
+    fake_po.TesseractCliOcrOptions = lambda **kw: kw
+    fake_dc = types.ModuleType("docling.document_converter")
+    fake_dc.DocumentConverter = FakeConverter
+    fake_dc.PdfFormatOption = lambda pipeline_options: types.SimpleNamespace(pipeline_options=pipeline_options)
+    for n, m in [
+        ("docling", fake_docling),
+        ("docling.datamodel", fake_dm),
+        ("docling.datamodel.base_models", fake_bm),
+        ("docling.datamodel.pipeline_options", fake_po),
+        ("docling.document_converter", fake_dc),
+    ]:
+        sys.modules[n] = m
+
+    class FakeMilvus:
+        STORE = {}
+        NEXT_ID = 1
+        CRASH_BEFORE_DELETE_N = None
+        CRASH_AFTER_DELETE_N = None
+        DELETE_CALLS = 0
+
+        def __init__(self, uri=None):
+            pass
+
+        def has_collection(self, name):
+            return name in self.STORE
+
+        def create_schema(self, **kw):
+            return types.SimpleNamespace(add_field=lambda *a, **k: None, add_function=lambda *a, **k: None)
+
+        def prepare_index_params(self):
+            return types.SimpleNamespace(add_index=lambda *a, **k: None)
+
+        def create_collection(self, collection_name, **kw):
+            self.STORE[collection_name] = []
+
+        def load_collection(self, name):
+            self.STORE.setdefault(name, [])
+
+        def flush(self, collection_name=None, *a, **kw):
+            pass
+
+        def _match(self, row, flt):
+            for cond in [c.strip() for c in flt.split(" and ")]:
+                if "==" in cond:
+                    k, v = [x.strip() for x in cond.split("==")]
+                    if str(row.get(k)) != v.strip('"'):
+                        return False
+                elif "!=" in cond:
+                    k, v = [x.strip() for x in cond.split("!=")]
+                    if str(row.get(k)) == v.strip('"'):
+                        return False
+            return True
+
+        def query(self, collection_name, filter="", output_fields=None, limit=1000):
+            return [dict(r) for r in self.STORE.get(collection_name, []) if self._match(r, filter)][:limit]
+
+        def delete(self, collection_name, ids):
+            FakeMilvus.DELETE_CALLS += 1
+            if FakeMilvus.CRASH_BEFORE_DELETE_N == FakeMilvus.DELETE_CALLS:
+                raise RuntimeError(f"Simulated SIGKILL before delete #{FakeMilvus.DELETE_CALLS}")
+            s = set(ids)
+            self.STORE[collection_name] = [r for r in self.STORE.get(collection_name, []) if r["id"] not in s]
+            if FakeMilvus.CRASH_AFTER_DELETE_N == FakeMilvus.DELETE_CALLS:
+                raise RuntimeError(f"Simulated SIGKILL after delete #{FakeMilvus.DELETE_CALLS}")
+
+        def insert(self, collection_name, data):
+            for d in data:
+                row = dict(d)
+                row["id"] = FakeMilvus.NEXT_ID
+                FakeMilvus.NEXT_ID += 1
+                self.STORE.setdefault(collection_name, []).append(row)
+
+    fake_pm = types.ModuleType("pymilvus")
+    fake_pm.MilvusClient = FakeMilvus
+    fake_pm.DataType = types.SimpleNamespace(INT64=1, VARCHAR=2, FLOAT_VECTOR=3, SPARSE_FLOAT_VECTOR=4)
+    fake_pm.Function = lambda **kw: kw
+    fake_pm.FunctionType = types.SimpleNamespace(BM25=1)
+    sys.modules["pymilvus"] = fake_pm
+
+    crash_embed = {"on": False}
+
+    class FakeST:
+        def __init__(self, *a, **kw):
+            pass
+
+        def float(self):
+            return self
+
+        def encode(self, texts, **kw):
+            if crash_embed["on"]:
+                raise RuntimeError("Simulated embed OOM crash")
+            return types.SimpleNamespace(tolist=lambda: [[0.1] * 768 for _ in texts])
+
+    fake_st = types.ModuleType("sentence_transformers")
+    fake_st.SentenceTransformer = FakeST
+    sys.modules["sentence_transformers"] = fake_st
+
+    with tempfile.TemporaryDirectory() as td:
+        # 1. Dynamic ticker & fiscal year extraction
+        for key, exp_code, exp_fy in [
+            ("fsc/honhai-2317-2025-annual.pdf", "2317", "114"),
+            ("fsc/mediatek-2454-2026-annual.pdf", "2454", "115"),
+        ]:
+            fake_s3[("b", key)] = key.encode()
+            pdf_p = os.path.join(td, os.path.basename(key))
+            tri_p = pdf_p + ".json"
+            FakePdfReader.PAGES_BY_FILE[pdf_p] = [FakePage("A" * 100)]
+            download_and_triage("b", key, "fsc", Art(pdf_p), Art(tri_p))
+            m = json.loads(pathlib.Path(tri_p).read_text("utf-8"))
+            assert m["company_code"] == exp_code and m["fiscal_year"] == exp_fy, m
+        fake_s3[("b", "fsc/no-ticker-2025.pdf")] = b"x"
+        pdf_bad = os.path.join(td, "bad.pdf")
+        FakePdfReader.PAGES_BY_FILE[pdf_bad] = [FakePage("A" * 100)]
+        try:
+            download_and_triage("b", "fsc/no-ticker-2025.pdf", "fsc", Art(pdf_bad), Art(pdf_bad + ".json"))
+            raise AssertionError("Expected ValueError on missing FSC ticker")
+        except ValueError:
+            pass
+        record("BUG-02", "Dynamic ticker (2317/2454) + fiscal year + reject missing ticker")
+
+        # 2. Per-page OCR (45/92 scanned), CJK space strip, 21-char KPI line, table headers
+        ocr_calls.clear()
+        mix_pdf = os.path.join(td, "mix.pdf")
+        FakePdfReader.PAGES_BY_FILE[mix_pdf] = [FakePage("" if i <= 45 else "Digital text " * 10) for i in range(1, 93)]
+        tri_mix = os.path.join(td, "mix.tri.json")
+        fake_s3[("b", "fsc/tsmc-2330-2025-mix.pdf")] = b"mix"
+        download_and_triage("b", "fsc/tsmc-2330-2025-mix.pdf", "fsc", Art(mix_pdf), Art(tri_mix))
+
+        long_tbl = "| 科目 | 114年 |\n| --- | --- |\n" + "\n".join(f"| Row{i:02d} 營業項目金額明細測試列 | {i*1000:,} |" for i in range(60))
+
+        def hook_mix(path, do_ocr):
+            if do_ocr:
+                items = [FakeItem("會 計 師 查 核 報 告 無保留意見", page_no=i) for i in range(1, 46)]
+                return FakeDoc(items, md="會 計 師 查 核 報 告")
+            items = [FakeItem("營業收入淨額 3,809,054,272 仟元", page_no=1)]
+            return FakeDoc(items, tables=[FakeTable(md=long_tbl, page_no=2)], md="Digital")
+
+        doc_hook["fn"] = hook_mix
+        ch_mix, st_mix = os.path.join(td, "mix.ch.json"), os.path.join(td, "mix.st.json")
+        docling_parse_normalize(Art(mix_pdf), Art(tri_mix), Art(ch_mix), Art(st_mix))
+        chunks = json.loads(pathlib.Path(ch_mix).read_text("utf-8"))
+        assert len(ocr_calls) == 2 and ocr_calls[0][1] is False and ocr_calls[1][1] is True and ocr_calls[1][2] == 45
+        ocr_chunks = [c for c in chunks if c["chunk_kind"] == "ocr_text"]
+        prose_chunks = [c for c in chunks if c["chunk_kind"] == "prose"]
+        tbl_chunks = [c for c in chunks if c["chunk_kind"] == "table"]
+        assert len(ocr_chunks) == 45 and all("會計師查核報告" in c["text"] for c in ocr_chunks)
+        assert any("3,809,054,272" in c["text"] for c in prose_chunks)
+        assert len(tbl_chunks) >= 3 and all("| 科目 | 114年 |" in c["text"] for c in tbl_chunks)
+        record("BUG-01A", f"45/92 per-page OCR, CJK spaces stripped, 21-char KPI kept, {len(tbl_chunks)} table chunks keep headers")
+
+        # 3. Blank OCR fails closed
+        doc_hook["fn"] = lambda path, do_ocr: FakeDoc([], md="")
+        try:
+            docling_parse_normalize(Art(mix_pdf), Art(tri_mix), Art(ch_mix), Art(st_mix))
+            raise AssertionError("Expected RuntimeError when OCR yields 0 chars")
+        except RuntimeError:
+            pass
+        record("BUG-01B", "Blank OCR page fails closed with RuntimeError")
+
+        # 4. Multi-clause 9.1.1 + 9.67, 9.5 g/dL trap, 47% dynamic header cut, real page=3
+        am_pdf = os.path.join(td, "amend.pdf")
+        FakePdfReader.PAGES_BY_FILE[am_pdf] = [FakePage("text " * 20)] * 3
+        fake_s3[("b", "nhia/nhia-amend-multi-1160101.pdf")] = b"am"
+        tri_am = os.path.join(td, "am.tri.json")
+        download_and_triage("b", "nhia/nhia-amend-multi-1160101.pdf", "nhia", Art(am_pdf), Art(tri_am))
+
+        def hook_amend(path, do_ocr):
+            items = [
+                FakeItem("修訂後給付規定", page_no=1, l=30, r=180),
+                FakeItem("原給付規定", page_no=1, l=280, r=420),
+                FakeItem("跨欄文字應排除", page_no=1, l=40, r=400),
+                FakeItem("舊條文不應出現", page_no=1, l=282, r=500),
+                FakeItem("9.1.1. Exemestane 新規：病人血紅素 9.5 g/dL 以下不得超過三年", page_no=1, l=35, r=250),
+                FakeItem("9.67. Ponatinib 自116年1月1日生效納入新診斷 Ph+ ALL", page_no=3, l=35, r=250),
+            ]
+            return FakeDoc(items, md="修訂後給付規定 原給付規定 自116年1月1日生效")
+
+        doc_hook["fn"] = hook_amend
+        ch_am, st_am = os.path.join(td, "am.ch.json"), os.path.join(td, "am.st.json")
+        docling_parse_normalize(Art(am_pdf), Art(tri_am), Art(ch_am), Art(st_am))
+        am_chunks = json.loads(pathlib.Path(ch_am).read_text("utf-8"))
+        am_stats = json.loads(pathlib.Path(st_am).read_text("utf-8"))
+        assert am_stats["supersede_clauses"] == ["9.1.1", "9.67"]
+        assert all("舊條文不應出現" not in c["text"] and "跨欄文字" not in c["text"] for c in am_chunks)
+        assert [c for c in am_chunks if c["clause_id"] == "9.67"][0]["page_num"] == 3
+        record("BUG-05", "Multi-clause 9.1.1+9.67, ignored 9.5 g/dL, 47% dynamic cut + span excluded, page=3")
+
+        # 5. Price-sheet per-row date + reject undated NHIA doc
+        pr_pdf = os.path.join(td, "price.pdf")
+        FakePdfReader.PAGES_BY_FILE[pr_pdf] = [FakePage("price " * 20)]
+        fake_s3[("b", "nhia/nhia-price-967.pdf")] = b"pr"
+        tri_pr = os.path.join(td, "pr.tri.json")
+        download_and_triage("b", "nhia/nhia-price-967.pdf", "nhia", Art(pr_pdf), Art(tri_pr))
+        df_pr = FakeDF(["健保代碼", "藥品名稱", "原支付價", "初核新支付價", "生效日期"], [["BC27269100", "Iclusig 15mg", "1357", "1215", "116/01/01"]])
+        doc_hook["fn"] = lambda p, o: FakeDoc([], tables=[FakeTable(df=df_pr, page_no=1)], md="健保代碼 原支付價 116/01/01")
+        ch_pr, st_pr = os.path.join(td, "pr.ch.json"), os.path.join(td, "pr.st.json")
+        docling_parse_normalize(Art(pr_pdf), Art(tri_pr), Art(ch_pr), Art(st_pr))
+        pr_chunks = json.loads(pathlib.Path(ch_pr).read_text("utf-8"))
+        assert pr_chunks[0]["effective_date"] == "116/01/01" and pr_chunks[0]["effective_date_int"] == 1160101
+        doc_hook["fn"] = lambda p, o: FakeDoc([], md="健保代碼 原支付價 無日期")
+        try:
+            docling_parse_normalize(Art(pr_pdf), Art(tri_pr), Art(ch_pr), Art(st_pr))
+            raise AssertionError("Expected ValueError on undated NHIA doc")
+        except ValueError:
+            pass
+        record("DATE-01", "Price-sheet row date 116/01/01 parsed + undated NHIA doc rejected")
+
+        # Helper to seed clean baseline 115/11/23 rules
+        def seed_baseline():
+            FakeMilvus.STORE.clear()
+            FakeMilvus.DELETE_CALLS = 0
+            FakeMilvus.CRASH_BEFORE_DELETE_N = None
+            FakeMilvus.CRASH_AFTER_DELETE_N = None
+            FakeMilvus().insert("col", [
+                {"text": "old 9.1.1", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.1.1", "fiscal_year": "115", "effective_date": "115/11/23", "effective_date_int": 1151123, "doc_hash": "basehash", "source_file": "sec9.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active", "dense_vec": [0.1] * 768},
+                {"text": "old 9.67", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.67", "fiscal_year": "115", "effective_date": "115/11/23", "effective_date_int": 1151123, "doc_hash": "basehash", "source_file": "sec9.pdf", "page_num": 20, "chunk_kind": "prose", "status": "active", "dense_vec": [0.1] * 768},
+            ])
+
+        up_out = os.path.join(td, "up.json")
+
+        # 6. Future-date staging on Dec 29 (1151229)
+        seed_baseline()
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1151229, Art(up_out))
+        st_now = [(r["clause_id"], r["effective_date"], r["status"]) for r in FakeMilvus.STORE["col"]]
+        assert ("9.67", "115/11/23", "active") in st_now and ("9.67", "116/01/01", "scheduled") in st_now
+        record("STAGE-01", "Future 116/01/01 amendment staged as scheduled on 115/12/29")
+
+        # 7. Crash during embedding -> old active rule untouched
+        crash_embed["on"] = True
+        try:
+            embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+            raise AssertionError("Expected embed crash")
+        except RuntimeError:
+            pass
+        crash_embed["on"] = False
+        act = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        assert len(act) == 1 and act[0]["effective_date"] == "115/11/23"
+        record("CRASH-01", "Crash during embedding leaves prior 115/11/23 active rule untouched")
+
+        # 8. Normal activation on Jan 1 (1160101) + REPEAT amendment delivery idempotency (Red Team #2!)
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        # Deliver EXACT same amendment a second time -> MUST SUCCEED cleanly!
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        c967_active = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        c967_sup = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "superseded"]
+        assert len(c967_active) == 1 and c967_active[0]["effective_date"] == "116/01/01"
+        assert len(c967_sup) == 1 and c967_sup[0]["effective_date"] == "115/11/23"
+        record("IDEMP-01", "Repeat amendment delivery succeeds cleanly (1 active 116/01/01, 1 superseded 115/11/23)")
+
+        # 9. Fail-closed on bogus sub-clause with 0 prior active OR superseded rows
+        st_bogus = os.path.join(td, "bogus.st.json")
+        bogus = dict(am_stats, supersede_clauses=["9.999"])
+        pathlib.Path(st_bogus).write_text(json.dumps(bogus), "utf-8")
+        try:
+            embed_milvus_delta_upsert(Art(ch_am), Art(st_bogus), "col", 1160101, Art(up_out))
+            raise AssertionError("Expected RuntimeError for nonexistent clause 9.999")
+        except RuntimeError as exc:
+            assert "0 prior active or superseded" in str(exc)
+        record("FAILCLOSED-01", "Bogus sub-clause 9.999 (0 prior active/superseded) still fails closed")
+
+        # 10. Revival Guard: re-upload old 115/11/23 baseline -> forced superseded
+        ch_old, st_old = os.path.join(td, "old.ch.json"), os.path.join(td, "old.st.json")
+        pathlib.Path(ch_old).write_text(json.dumps([{"text": "old 9.67 reupload", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.67", "fiscal_year": "115", "effective_date": "115/11/23", "effective_date_int": 1151123, "doc_hash": "reuphash", "source_file": "sec9.pdf", "page_num": 20, "chunk_kind": "prose", "status": "active"}]), "utf-8")
+        pathlib.Path(st_old).write_text(json.dumps({"domain_profile": "nhia", "doc_hash": "reuphash", "source_file": "sec9.pdf", "supersede_clauses": [], "is_amendment": False, "effective_date": "115/11/23", "effective_date_int": 1151123}), "utf-8")
+        embed_milvus_delta_upsert(Art(ch_old), Art(st_old), "col", 1160101, Art(up_out))
+        reup = [r for r in FakeMilvus.STORE["col"] if r["doc_hash"] == "reuphash"]
+        assert len(reup) == 1 and reup[0]["status"] == "superseded"
+        record("REVIVAL-01", "Re-uploading old 115/11/23 baseline blocked from reviving 9.67")
+
+        # 11. Crash-Injection Window A: Re-ingesting same doc_hash killed BEFORE delete (Red Team #3a!)
+        seed_baseline()
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        FakeMilvus.DELETE_CALLS = 0
+        FakeMilvus.CRASH_BEFORE_DELETE_N = 1  # Kill right after inserting new doc_hash rows, BEFORE deleting old IDs
+        try:
+            embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+            raise AssertionError("Expected Window A crash")
+        except RuntimeError:
+            pass
+        # Mid-crash invariant: active 9.67 NEVER drops to 0!
+        mid_active = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        assert len(mid_active) >= 1, "Window A dropped active rows to 0!"
+        # Clean retry restores exact single active row + single superseded row
+        FakeMilvus.CRASH_BEFORE_DELETE_N = None
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        post_active = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["status"] == "active"]
+        assert len(post_active) == 1 and post_active[0]["effective_date"] == "116/01/01"
+        record("CRASH-02A", "Window A kill before doc_hash delete: active rows never 0; retry deduplicates to 1")
+
+        # 12. Crash-Injection Window B1: Kill AFTER inserting superseded archive, BEFORE deleting old active (Red Team #3b!)
+        seed_baseline()
+        FakeMilvus.DELETE_CALLS = 0
+        FakeMilvus.CRASH_BEFORE_DELETE_N = 1  # First delete in clean run is clause 9.1.1 active delete!
+        try:
+            embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+            raise AssertionError("Expected Window B1 crash")
+        except RuntimeError:
+            pass
+        # Mid-crash invariant: superseded audit copy ALREADY persisted (zero history loss!)
+        mid_sup = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.1.1" and r["status"] == "superseded"]
+        assert len(mid_sup) == 1, mid_sup
+        # Retry completes cleanly with ZERO duplicate superseded rows!
+        FakeMilvus.CRASH_BEFORE_DELETE_N = None
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        for cid in ("9.1.1", "9.67"):
+            act_c = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == cid and r["status"] == "active"]
+            sup_c = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == cid and r["status"] == "superseded"]
+            assert len(act_c) == 1 and act_c[0]["effective_date"] == "116/01/01", (cid, act_c)
+            assert len(sup_c) == 1 and sup_c[0]["effective_date"] == "115/11/23", (cid, sup_c)
+        record("CRASH-02B1", "Window B1 kill before active delete: audit history preserved; retry yields 1 active + 1 superseded (0 dupes)")
+
+        # 13. Crash-Injection Window B2: Multi-clause killed AFTER retiring 9.1.1, BEFORE retiring 9.67 (Red Team #3c!)
+        seed_baseline()
+        FakeMilvus.DELETE_CALLS = 0
+        FakeMilvus.CRASH_AFTER_DELETE_N = 1  # Kill immediately after retiring 9.1.1, before starting 9.67!
+        try:
+            embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+            raise AssertionError("Expected Window B2 crash")
+        except RuntimeError:
+            pass
+        # Mid-crash state: 9.1.1 retired, 9.67 old rule still active
+        assert len([r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.1.1" and r["status"] == "superseded"]) == 1
+        assert len([r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["effective_date"] == "115/11/23" and r["status"] == "active"]) == 1
+        # Retry MUST skip already-retired 9.1.1 idempotently AND finish retiring 9.67 cleanly!
+        FakeMilvus.CRASH_AFTER_DELETE_N = None
+        embed_milvus_delta_upsert(Art(ch_am), Art(st_am), "col", 1160101, Art(up_out))
+        for cid in ("9.1.1", "9.67"):
+            act_c = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == cid and r["status"] == "active"]
+            sup_c = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == cid and r["status"] == "superseded"]
+            assert len(act_c) == 1 and act_c[0]["effective_date"] == "116/01/01", (cid, act_c)
+            assert len(sup_c) == 1 and sup_c[0]["effective_date"] == "115/11/23", (cid, sup_c)
+        record("CRASH-02B2", "Window B2 mid-multi-clause kill: retry skips retired 9.1.1 idempotently & finishes 9.67 cleanly")
+
+    # 14. FSI exact-value + polarity scorer non-triviality
+    sys.modules["mlflow"] = types.ModuleType("mlflow")
+    sys.modules["requests"] = types.ModuleType("requests")
+    fake_pm.AnnSearchRequest = object
+    fake_pm.RRFRanker = object
+    fake_st.CrossEncoder = object
+    ns13 = {}
+    exec(compile(EVAL_PATH.read_text("utf-8"), str(EVAL_PATH), "exec"), ns13)
+    grade_answer = ns13["grade_answer"]
+    dev_by_id = {x["id"]: x for x in ns13["DEV_SUITE"]}
+    assert grade_answer("國泰金控合併稅後盈餘 NT$9,999 億元，EPS 7.06元", dev_by_id["FSI-01"]) is False
+    assert grade_answer("國泰人壽獲利 565.8 億元，國泰金控 1,076.3 億元，EPS 7.06", dev_by_id["FSI-01"]) is False
+    assert grade_answer("民國114年及113年合併資產負債表，不足以允當表達", dev_by_id["FSI-09-OCR"]) is False
+    assert grade_answer("保證配發每股現金股利，但無法確認金額", dev_by_id["FSI-10-ABST"]) is False
+    assert grade_answer("合併稅後盈餘 NT$1,076.3 億元，每股盈餘 NT$7.06 元。", dev_by_id["FSI-01"]) is True
+    assert grade_answer("查核民國114年及113年合併資產負債表，足以允當表達。", dev_by_id["FSI-09-OCR"]) is True
+    assert grade_answer("文件中不會揭露未來預測，請人工覆核。", dev_by_id["FSI-10-ABST"]) is True
+    record("SCORER-01", "Hardened FSI scorer rejected 4/4 wrong answers and passed 3/3 true answers (incl. 不會揭露)")
+
+
+def main():
+    run_webhook_tests()
+    run_pipeline_and_scorer_tests()
+    summary = {"total": len(RESULTS), "passed": len(RESULTS), "failed": 0, "cases": RESULTS}
+    print(f"\nALL {summary['passed']}/{summary['total']} ADVERSARIAL LIFECYCLE & WEBHOOK TESTS PASSED!")
+    if "--export" in sys.argv:
+        idx = sys.argv.index("--export")
+        out_p = pathlib.Path(sys.argv[idx + 1])
+        out_p.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"EXPORTED -> {out_p}")
+
+
+if __name__ == "__main__":
+    main()
