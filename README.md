@@ -23,7 +23,7 @@ This repository holds the companion manifests, test suites, and Retina [GitHub P
 
 ## Security & Credential Hygiene
 
-- **No secrets in Git:** Pull secrets, passwords, API tokens, and AWS account IDs stay out of manifests and load from git-ignored `secrets.env` or `terraform.tfvars` files generated from `*.example` templates.
+- **No production secrets in Git:** Real credentials (Red Hat pull secrets, NGC/Hugging Face API tokens, cluster admin tokens) stay out of Git and are injected at apply time via `oc create secret` or untracked local env files; isolated lab-internal services (`postgres`, `minio`, local HITL demo token) use explicitly labeled throwaway values (`*-lab-internal`) that must be replaced via External Secrets Operator in production.
 - **Private lab domains:** Example routes such as `apps.ai.lab.local` are non-routable lab hostnames; swap in your own cluster domain before applying.
 - **Pre-commit secret guard:** Install [`scripts/pre-commit-secret-guard.sh`](scripts/pre-commit-secret-guard.sh) into `.git/hooks/pre-commit` to block accidental secret commits automatically.
 

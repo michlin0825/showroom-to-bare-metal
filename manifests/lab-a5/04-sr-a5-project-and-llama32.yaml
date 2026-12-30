@@ -1,6 +1,6 @@
 # Lab A5 — Production AgentOps Project (sr-a5-mlflow-agents) + Llama-3.2-3B-Instruct
 # Same 100% Non-PRC Red Hat OCI ModelCar as Labs A1–A4 (0 MiB extra GPU VRAM for AgentOps!)
-# Verified against live RHOAI 3.5.6 v0.24.0 vllm-cuda-rhel9 digest & 8 GB VRAM KV math.
+# Verified against live RHOAI 3.5.7 v0.24.0 vllm-cuda-rhel9 digest & 8 GB VRAM KV math.
 ---
 apiVersion: v1
 kind: Namespace
@@ -11,6 +11,15 @@ metadata:
     showroom.lab.local/id: "a5"
   annotations:
     openshift.io/display-name: "Lab A5 - Production AgentOps & MLflow Tracing"
+---
+# Injected OpenShift Service CA bundle for automountServiceAccountToken: false pods (mcp-enterprise-tools)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openshift-service-ca
+  namespace: sr-a5-mlflow-agents
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
 ---
 apiVersion: serving.kserve.io/v1alpha1
 kind: ServingRuntime
@@ -73,6 +82,9 @@ metadata:
 spec:
   predictor:
     automountServiceAccountToken: false
+    # Single-GPU SNO: Recreate terminates old pod first so updates never deadlock on 1 GPU
+    deploymentStrategy:
+      type: Recreate
     minReplicas: 1
     maxReplicas: 1
     model:
@@ -80,7 +92,7 @@ spec:
         name: vLLM
       name: ""
       runtime: llama-32-3b-instruct
-      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:86547525f5ec2f1641215b7ee4bb1a591952ff7098b75461dfaae0477c46fbc4
       args:
         - --dtype=half
         - --max-model-len=2048

@@ -481,6 +481,9 @@ spec:
             - name: code
               mountPath: /app
               readOnly: true
+            - name: service-ca
+              mountPath: /etc/pg-ca
+              readOnly: true
           resources:
             requests:
               cpu: 25m
@@ -505,6 +508,9 @@ spec:
         - name: code
           configMap:
             name: mcp-enterprise-tools-code
+        - name: service-ca
+          configMap:
+            name: openshift-service-ca
 ---
 apiVersion: v1
 kind: Service

@@ -1,5 +1,5 @@
 # Lab A5 (Production AgentOps & MLflow 3.14 Tracing) — Lean 8 vCPU DataScienceCluster
-# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.6:
+# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.7:
 #   - dashboard, kserve, trustyai (EvalHub GA), mlflowoperator (MLflow 3.14 GA) = Managed
 #   - All 13 unused components (including TP mcplifecycleoperator & ogx) Removed
 #     to stay safely under 7500m allocatable CPU on 8 vCPU bare-metal SNO.

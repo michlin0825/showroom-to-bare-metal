@@ -13,7 +13,7 @@ metadata:
   namespace: sr-a5-mlflow-agents
 type: Opaque
 stringData:
-  DATABASE_URL: "postgresql://mcp_ro:mcp-ro-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/agentops_data"
+  DATABASE_URL: "postgresql://mcp_ro:mcp-ro-lab-internal@postgres.redhat-ods-applications.svc:5432/agentops_data?sslmode=verify-full&sslrootcert=/etc/pg-ca/service-ca.crt"
 ---
 apiVersion: v1
 kind: Secret
@@ -22,7 +22,7 @@ metadata:
   namespace: sr-a5-mlflow-agents
 type: Opaque
 stringData:
-  DATABASE_URL: "postgresql://agentops_rw:agentops-rw-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/agentops_state"
+  DATABASE_URL: "postgresql://agentops_rw:agentops-rw-lab-internal@postgres.redhat-ods-applications.svc:5432/agentops_state?sslmode=verify-full&sslrootcert=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
 ---
 apiVersion: v1
 kind: Secret
@@ -52,13 +52,17 @@ spec:
       restartPolicy: Never
       containers:
         - name: pg-init
-          image: registry.redhat.io/rhel9/postgresql-16:latest
+          image: registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84
           imagePullPolicy: IfNotPresent
           env:
             - name: PGHOST
-              value: "postgres.redhat-ods-applications.svc.cluster.local"
+              value: "postgres.redhat-ods-applications.svc"
             - name: PGPORT
               value: "5432"
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/pg-ca/service-ca.crt"
             - name: PGUSER
               value: "postgres"
             - name: PGPASSWORD
@@ -66,6 +70,10 @@ spec:
                 secretKeyRef:
                   name: postgres-creds
                   key: POSTGRESQL_ADMIN_PASSWORD
+          volumeMounts:
+            - name: service-ca
+              mountPath: /etc/pg-ca
+              readOnly: true
           command:
             - /bin/bash
             - -euo
@@ -197,3 +205,7 @@ spec:
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
+      volumes:
+        - name: service-ca
+          configMap:
+            name: openshift-service-ca

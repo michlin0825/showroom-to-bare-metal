@@ -463,7 +463,7 @@ def run_bugfix_and_edge_suite(agent_url: str) -> Dict[str, Any]:
     )
     r4_out = json.loads(oc_cmd(["exec", "-n", NS, "deploy/agentops-langgraph", "--", "python3", "-c", r4_py]))
     ok3 = (c3 == 502) and (b3.get("block_reason") == "MCP_TOOL_ERROR") and bool(r4_out.get("invented"))
-    checks.append({"id": "EDGE-03", "check": f"MCP isError -> HTTP 502 + ERROR span; Rail #4 flags invented {r4_out.get('invented')}", "http": f"{c3}/422", "passed": ok3})
+    checks.append({"id": "EDGE-03", "check": f"MCP isError -> HTTP 502 + ERROR span; Rail #4 flags invented {r4_out.get('invented')}", "http": c3, "passed": ok3})
 
     # EDGE-04: Valid token with omitted reviewer or decision must return HTTP 400 (no default APPROVE!)
     tid2 = str(b2.get("thread_id", "thr-missing"))
@@ -777,7 +777,7 @@ def run_netpol_egress_matrix() -> Dict[str, Any]:
 
 
 def log_mlflow_summary(v1: Dict[str, Any], v2: Dict[str, Any], drill1: Dict[str, Any], drill2: Dict[str, Any]) -> None:
-    """Log side-by-side organic v1 vs v2 summary runs into RHOAI 3.5.6 GA MLflow 3.14 via stdin."""
+    """Log side-by-side organic v1 vs v2 summary runs into RHOAI 3.5.7 GA MLflow 3.14 via stdin."""
     payload = json.dumps({"v1": v1, "v2": v2, "drill1": drill1, "drill2": drill2})
     py = (
         "import json, os, pathlib, sys, mlflow\n"

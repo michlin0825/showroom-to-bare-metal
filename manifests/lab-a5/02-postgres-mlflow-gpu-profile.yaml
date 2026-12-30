@@ -30,6 +30,36 @@ spec:
     requests:
       storage: 5Gi
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openshift-service-ca
+  namespace: redhat-ods-applications
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-tls-conf
+  namespace: redhat-ods-applications
+  labels:
+    app: postgres
+data:
+  tls.conf: |
+    ssl = on
+    ssl_cert_file = '/var/run/pg-tls/tls.crt'
+    ssl_key_file = '/var/run/pg-tls/tls.key'
+    hba_file = '/etc/pg-hba/pg_hba.conf'
+  pg_hba.conf: |
+    # Local Unix socket for OpenShift readinessProbe (/usr/libexec/check-container)
+    local   all             all                                     trust
+    # Reject all unencrypted TCP clients; require TLS (hostssl) on pod network
+    hostnossl all           all             0.0.0.0/0               reject
+    hostnossl all           all             ::/0                    reject
+    hostssl all             all             0.0.0.0/0               scram-sha-256
+    hostssl all             all             ::/0                    scram-sha-256
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,6 +69,8 @@ metadata:
     app: postgres
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: postgres
@@ -47,9 +79,22 @@ spec:
       labels:
         app: postgres
     spec:
+      initContainers:
+        - name: copy-tls-cert
+          image: registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84
+          command:
+            - /bin/sh
+            - -c
+            - cp /etc/pg-tls-src/tls.crt /etc/pg-tls-src/tls.key /var/run/pg-tls/ && chmod 600 /var/run/pg-tls/tls.key
+          volumeMounts:
+            - name: tls-src
+              mountPath: /etc/pg-tls-src
+              readOnly: true
+            - name: tls-run
+              mountPath: /var/run/pg-tls
       containers:
         - name: postgres
-          image: registry.redhat.io/rhel9/postgresql-16:latest
+          image: registry.redhat.io/rhel9/postgresql-16@sha256:7ca670792af1f7e1666bc30dae31a67e688a21a7454fe58cd4aa564349362a84
           env:
             - name: POSTGRESQL_USER
               valueFrom:
@@ -76,6 +121,15 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/pgsql/data
+            - name: tls-run
+              mountPath: /var/run/pg-tls
+              readOnly: true
+            - name: tls-conf
+              mountPath: /opt/app-root/src/postgresql-cfg
+              readOnly: true
+            - name: pg-hba
+              mountPath: /etc/pg-hba
+              readOnly: true
           resources:
             requests:
               cpu: 25m
@@ -92,6 +146,23 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: postgres-data
+        - name: tls-src
+          secret:
+            secretName: postgres-tls
+        - name: tls-run
+          emptyDir: {}
+        - name: tls-conf
+          configMap:
+            name: postgres-tls-conf
+            items:
+              - key: tls.conf
+                path: tls.conf
+        - name: pg-hba
+          configMap:
+            name: postgres-tls-conf
+            items:
+              - key: pg_hba.conf
+                path: pg_hba.conf
 ---
 apiVersion: v1
 kind: Service
@@ -100,6 +171,8 @@ metadata:
   namespace: redhat-ods-applications
   labels:
     app: postgres
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: postgres-tls
 spec:
   selector:
     app: postgres
@@ -114,9 +187,9 @@ metadata:
   namespace: redhat-ods-applications
 type: Opaque
 stringData:
-  db-url: "postgresql://evalhub:evalhub-lab-internal@postgres.redhat-ods-applications.svc.cluster.local:5432/evalhub"
+  db-url: "postgresql://evalhub:evalhub-lab-internal@postgres.redhat-ods-applications.svc:5432/evalhub?sslmode=verify-full&sslrootcert=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
 ---
-# RHOAI 3.5.6 MLflow 3.14 CR (SQLite SQL backend supports full MLflow 3 Span Tracing)
+# RHOAI 3.5.7 MLflow 3.14 CR (SQLite SQL backend supports full MLflow 3 Span Tracing)
 apiVersion: mlflow.opendatahub.io/v1
 kind: MLflow
 metadata:
