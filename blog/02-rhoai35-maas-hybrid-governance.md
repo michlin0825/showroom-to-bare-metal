@@ -48,7 +48,7 @@ With the scorecard upfront, let's trace how Gateway API wires those enforcement 
 
 ---
 
-## 2. Plain-English Architecture: Why Gateway API & How a Request Travels
+## 2. Why Gateway API and How a Request Travels
 
 Classic OpenShift Routes forward paths and TLS, whereas AI governance must inspect JSON bodies, count streaming Server-Sent Events (SSE) tokens, and inject external API keys on egress. OpenShift AI 3.5 therefore uses Kubernetes **Gateway API** backed by Envoy and Istio so platform teams own one maas-default-gateway in `openshift-ingress` while ML teams attach models via HTTPRoutes. Compared with [Post #01](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)'s plain ClusterIP front door, this build deploys MaaS, llm-d, Kuadrant gateway policies — shipped as Red Hat Connectivity Link, or RHCL — and Service CA `hostssl` TLS to PostgreSQL 16.
 
@@ -88,7 +88,7 @@ Checking support tiers and schemas before applying manifests prevents silent fie
 
 ---
 
-## 4. Hardening On-Premises Ingress, CVE-2026-13717, & PostgreSQL hostssl TLS
+## 4. Hardening Ingress, CVE-2026-13717, & PostgreSQL TLS
 
 Running RHOAI, Kuadrant, MaaS, and PostgreSQL on 8 vCPUs with 7,500m allocatable pushes default requests past 95%. We keep reusable patterns — five DataScienceCluster modules and one shared gateway — while lowering lab CPU requests to 25m–50m to reclaim over 1.1 vCPU; production keeps HA defaults.
 
@@ -222,7 +222,7 @@ Both subscriptions reconciled to Ready in the admin governance console — Free 
 
 ---
 
-## 6. Two External-Routing Surprises: Secret Filtering & Upstream EOL Swaps
+## 6. External Routing: Secret Filtering & EOL Model Swaps
 
 ### Surprise #1: Green Control Plane, HTTP 500 Data Plane
 
@@ -279,7 +279,7 @@ The verification output below confirms all three hardened control-plane seams at
 
 ---
 
-## 7. Real-Load Experiments: Early-Disconnect Gap & Three-Way Latency Test
+## 7. Load Tests: Early Disconnects & Three-Way Latency
 
 Six `curl` checks prove wiring, not contention or adversarial streaming. Using `bench-noisy-neighbor.py` (`lab_a2_results.json`, verified TLS, 15 Gold calls, max_tokens = 40, temp = 0.0, 4 Free workers), we measured Time-to-First-Token, or TTFT, across three arms. Solo runs Gold alone; Edge-Only starts after Free's cap is exhausted so zero Free calls reach vLLM; Window-Reset starts on a fresh 1-minute bucket so four Free workers race onto the GPU together.
 

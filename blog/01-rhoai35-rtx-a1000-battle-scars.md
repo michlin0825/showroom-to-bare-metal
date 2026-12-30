@@ -340,7 +340,7 @@ Every fix proven on this node carries onto multi-GPU OpenShift AI clusters once 
 2. **Pin CSVs, digests, and connections:** Set `startingCSV` with Manual approval, `@sha256:...` digests on `storageUri`, and a separate connection Secret per variant.
 3. **Budget KV cache, then quantize for silicon:** Compute 2 × layers × kv_heads × head_dim × bytes; pick W8A8-INT8 on Ampere or FP8 on Ada and Hopper+.
 4. **Set Recreate on single-GPU predictors:** Use `deploymentStrategy: { type: Recreate }` in RawDeployment so updates never deadlock on `nvidia.com/gpu: 1`.
-5. **Prove the Gateway API end-to-end:** Attach an HTTPRoute and verify a `--cacert` HTTPS 200 reply rather than stopping at Gateway Programmed True.
+5. **Prove the Gateway API end-to-end:** Attach an HTTPRoute and verify a `--cacert` HTTPS 200 reply rather than stopping once the Gateway reports ready.
 
 ---
 

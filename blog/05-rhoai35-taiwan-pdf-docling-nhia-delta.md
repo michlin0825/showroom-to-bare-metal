@@ -44,7 +44,7 @@ Separating verified controls from unbuilt production safeguards upfront keeps th
 
 ---
 
-## 2. Auditing 100 Clinical Cells: Where Fast TableFormer Silently Breaks
+## 2. Auditing 100 Cells: Where Fast TableFormer Breaks
 
 Most RAG walkthroughs stop checking quality the moment a parser emits valid Markdown pipes. To verify whether Docling's table extraction held up on real clinical eligibility rules, we inspected **10 rows across 10 columns (100 cells total)** directly inside live Milvus chunks from the NHIA Chapter 9 PD-L1 immune-checkpoint biomarker matrix (`nhia-sec9-1151123.pdf`, pages 51–53, `lab_a3_results.json`). Because `10-compile-kfp-pipeline.py` switches to `TableFormerMode.FAST` on documents over 20 pages to protect CPU throughput, this 109-page bulletin ran in fast mode.
 
@@ -182,7 +182,7 @@ _Figure 4: Live Milvus 2.5 temporal lifecycle for Clause 9.67 — future staging
 
 ---
 
-## 6. Why Clean Parsing Still Misses: Dual-Writing Metadata for Search and Filters
+## 6. Why Clean Parsing Misses: Dual-Writing Metadata
 
 Even after Stage 2 binds pages 51–54 to `clause_id = 9.69`, one vector-database gotcha catches many teams off guard: **scalar metadata columns (`clause_id`, `status`, `effective_date_int`) are invisible to both BM25 keyword search and dense embeddings** unless the application passes an explicit `filter=`.
 

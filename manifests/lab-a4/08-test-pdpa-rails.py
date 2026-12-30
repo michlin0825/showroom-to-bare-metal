@@ -87,6 +87,7 @@ def load_actions_module(src: str):
 
 
 async def run_all_tests() -> None:
+    os.environ.setdefault("PDPA_AUDIT_HMAC_KEY", "unit-test-only-ephemeral-hmac-key-32b")
     src = extract_actions_from_yaml(YAML_PATH)
     mod, raw_var = load_actions_module(src)
 
@@ -216,6 +217,26 @@ async def run_all_tests() -> None:
     ok("RAW-REQ-REWRITE-SYS", "A123456789" not in joined_rw and "0912-345-678" not in joined_rw, joined_rw)
     ok("RAW-REQ-REWRITE-TURN1", "lin.mei@example.tw" not in joined_rw and "[EMAIL]" in joined_rw, joined_rw)
 
+    # 8b. OpenAI multimodal list-of-parts content array rewritten in place
+    tok = raw_var.set([
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "證號 A123456789 與手機 0912-345-678"},
+                {"type": "image_url", "image_url": {"url": "https://example.invalid/x.png"}},
+            ],
+        },
+    ])
+    await mod.mask_taiwan_pii_input({"user_message": "查詢"})
+    rewritten_parts = raw_var.get()
+    raw_var.reset(tok)
+    joined_parts = json.dumps(rewritten_parts, ensure_ascii=False)
+    ok(
+        "RAW-REQ-REWRITE-LIST-PARTS",
+        "A123456789" not in joined_parts and "0912-345-678" not in joined_parts and "[TW_ID]" in joined_parts and "image_url" in joined_parts,
+        joined_parts,
+    )
+
     # 9. G7 Bidirectional Output Scrubber (echoed PII masked + leaked Art. 6 blocked; clean text untouched)
     out_pii = await mod.verify_and_scrub_output({
         "user_message": "查詢",
@@ -235,7 +256,21 @@ async def run_all_tests() -> None:
     })
     ok("G7-OUTPUT-CLEAN-NO-CLINICAL-FP", "35%" in out_clean.return_value and "A123456788" in out_clean.return_value, out_clean.return_value)
 
-    # 10. Keyed HMAC-SHA256 sensitivity + ZERO raw PII in captured audit logs
+    # 10. Keyed HMAC-SHA256 sensitivity, fail-closed missing-key check, default profile check, & ZERO raw PII in logs
+    prev_key = os.environ.pop("PDPA_AUDIT_HMAC_KEY", None)
+    failed_closed = False
+    try:
+        mod._hmac16("A123456789")
+    except RuntimeError:
+        failed_closed = True
+    finally:
+        if prev_key is not None:
+            os.environ["PDPA_AUDIT_HMAC_KEY"] = prev_key
+    ok("G8-HMAC-FAIL-CLOSED", failed_closed, "expected RuntimeError when PDPA_AUDIT_HMAC_KEY is unset")
+
+    yaml_text = YAML_PATH.read_text(encoding="utf-8")
+    ok("CR-DEFAULT-CASCADE", bool(re.search(r"name:\s*pdpa-cascade\s+configMaps:\s+-\s*nemo-pdpa-cascade\s+default:\s*true", yaml_text)), "pdpa-cascade must be default: true")
+
     os.environ["PDPA_AUDIT_HMAC_KEY"] = "key-alpha-1111"
     h1 = mod._hmac16("A123456789")
     os.environ["PDPA_AUDIT_HMAC_KEY"] = "key-beta-2222"

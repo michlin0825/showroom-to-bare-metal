@@ -34,7 +34,7 @@ _Figure 1: Unified Query & Serving Pipeline on RHOAI 3.5.7 — scalar company pr
 
 ---
 
-## 2. Same Retrieved Pages, Different Failure Modes: Refusal vs. Guessing
+## 2. Same Pages, Different Failures: Refusal vs. Guessing
 
 Aggregate pass rates hide the failure mode that actually breaks regulated banking deployments: **how a model behaves when retrieved chunks are incomplete or miss the answer**. In real 82-page financial holding reports, top-3 chunks routinely place sibling subsidiaries side by side, omit a subsidiary title from a table, trim a bottom line, or land on a real page that omits the requested ratio.
 
@@ -101,7 +101,7 @@ Because `chinese` BM25 matched hybrid reranking at 3.5 ms without false blocks, 
 
 ---
 
-## 4. Stratified 60-Question Matrix: When Search Misses, Small Models Invent
+## 4. 60-Question Matrix: When Search Misses, Models Invent
 
 We committed all 60 stratified Cathay 2882 questions (`cathay_2882_eval_60.json`) before this run — 20 carried over from our first run and **40 brand-new unseen questions (`HO-11..HO-50`: 30 real + 10 traps)**. We later fixed a substring-number grading bug so `"3.1"` cannot match `"763.1"` and regraded every saved answer uniformly, requiring explicit refusal wording so a bare `"無"` — *"none"* — fails for every model.
 

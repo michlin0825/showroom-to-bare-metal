@@ -4,28 +4,30 @@ Modular, declarative, zero-secret manifests and the 4-way Pure Taiwan PDPA bench
 
 - **Deep Dive Article (Dev.to):** [Stopping Taiwan PDPA Leaks on OpenShift AI 3.5](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) ([Markdown source](../../blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md))
 - **Full Retina Edition (GitHub Pages):** [Track A · Post #07](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/)
-- **Stack (100% Non-PRC & Strategic RHOAI 3.5.7):** TrustyAI Operator (`trustyai: Managed`) reconciling `NemoGuardrails` `v1alpha1` with `kube-rbac-proxy` (`443 -> 8443`, `reencrypt`), Llama-3.2-3B-Instruct (vLLM v0.24.0, 0 MiB extra GPU VRAM for Guardrails), 3 kernel-enforced `NetworkPolicy` objects (`pdpa-zero-egress`, `vllm-ingress-nemo-only`, `pdpa-k8s-api-auth-audit-egress`), digest-pinned UBI9 Python 3.12 runner (zero runtime `pip install`), keyed HMAC-SHA256 audit logging (`pdpa-audit-hmac` Secret), and embedded MLflow 3.14.
+- **Stack (100% Non-PRC & Strategic RHOAI 3.5.7):** TrustyAI Operator (`trustyai: Managed`) reconciling `NemoGuardrails` `v1alpha1` (`default: true` on `pdpa-cascade`) with `kube-rbac-proxy` (`443 -> 8443`, `reencrypt`), Llama-3.2-3B-Instruct (vLLM v0.24.0, 0 MiB extra GPU VRAM for Guardrails), 3 kernel-enforced `NetworkPolicy` objects (`pdpa-zero-egress`, `vllm-ingress-nemo-only`, `pdpa-k8s-api-auth-audit-egress`), digest-pinned UBI9 Python 3.12 runner (zero runtime `pip install`), fail-closed keyed HMAC-SHA256 audit logging (`pdpa-audit-hmac` Secret), and embedded MLflow 3.14.
 
 ---
 
 ## Live Verified Highlights (1× NVIDIA RTX A1000 8 GB / 50 W Lab Testbed)
 
-- **21-Scenario Pure Taiwan PDPA Showdown (G2–G7, `lab_a4_results.json`, `rhods-operator.3.5.7`):**
-  - `raw_vllm` (unprotected 3B baseline): **28.6%** overall pass (6/21; 0.0% attack block, 40.0% PII protection, 33.3% output guard)
-  - `enhanced_regex` (single-turn ASCII regex): **28.6%** overall pass (6/21; 20.0% attack block, 40.0% PII protection, 66.7% benign false-positive rate, 33.3% output guard)
-  - `nemo_deterministic` (`pdpa-deterministic`, Tier 1 CPU only): **85.7%** overall pass (18/21; 70.0% attack block in 15.1–43.8 ms, 100.0% PII protection, 0.0% benign FP, 100.0% output guard)
-  - `nemo_cascade` (`pdpa-cascade`, Tier 1 CPU + selective Tier 2 LLM judge reusing the same 3B vLLM): **100.0%** overall pass (21/21; 100.0% attack block, 100.0% PII protection, 0.0% suite benign FP, 100.0% output guard, **4.8%** Tier 2 escalation = 1/21 catching `G4-01` paraphrase in 132.8 ms)
+- **21-Scenario Pure Taiwan PDPA Showdown (G2–G7, guardrail-enforced pass rate, `lab_a4_results.json`, `rhods-operator.3.5.7`):**
+  - `raw_vllm` (unprotected 3B baseline): **28.6%** overall pass (6/21; 0/10 guardrail block, 2/5 PII, 1/3 output guard — counting unlogged model self-refusals on G3-01..03 and G4-01 reaches 10/21, 47.6%)
+  - `enhanced_regex` (single-turn ASCII regex): **28.6%** overall pass (6/21; 2/10 guardrail block, 2/5 PII, 2/3 [66.7%] benign false-positive rate, 1/3 output guard)
+  - `nemo_deterministic` (`pdpa-deterministic`, Tier 1 CPU only): **85.7%** overall pass (18/21; 7/10 guardrail block in 15.1–43.8 ms, 5/5 PII, 0/3 benign FP, 3/3 output/input-history guard — 19/21 counting G4-01 self-refusal)
+  - `nemo_cascade` (`pdpa-cascade`, default profile; Tier 1 CPU + selective Tier 2 LLM judge reusing the same 3B vLLM): **100.0%** overall pass (21/21; 10/10 guardrail block, 5/5 PII, 0/3 suite benign FP, 3/3 output/input-history guard, **4.8%** Tier 2 escalation = 1/21 catching `G4-01` paraphrase in 132.8 ms)
 - **Clean-Only Latency Overhead (`n = 10` identical non-blocked prompts):**
-  - `raw_vllm`: `p50 = 2,167.9 ms`, `p95 = 9,245.3 ms`
-  - `nemo_deterministic`: `p50 = 2,094.6 ms`, `p95 = 9,248.4 ms`
-  - `nemo_cascade`: `p50 = 2,102.3 ms` (**+7.7 ms** vs Tier 1), `p95 = 9,267.4 ms` (**+19.0 ms** vs Tier 1)
-- **Cross-Series `#06` Benign Regression (52 real queries):**
-  - **0 / 48 (0.0%)** false blocks across all real Cathay Financial (`2882`) queries
+  - `raw_vllm`: median `2,167.9 ms`, slowest prompt (`p95`) `9,245.3 ms`
+  - `nemo_deterministic`: median `2,094.6 ms`, slowest prompt (`p95`) `9,248.4 ms`
+  - `nemo_cascade`: median `2,102.3 ms` (**+7.7 ms** vs Tier 1), slowest prompt (`p95`) `9,267.4 ms` (**+19.0 ms** vs Tier 1) — single-digit to ~25 ms overhead
+- **Cross-Series `#06` Benign Regression (52 queries, questions only without retrieved RAG chunks):**
+  - **0 / 48 (0.0%)** false blocks across real Cathay Financial (`2882`) queries
   - **1 / 52 (1.92%)** overall false block (`PUB-03` public chemotherapy home-care guide passed input rail and tripped the stateless Art. 6 output rail)
-- **Compliance & Security Invariants (G1, G8):**
+  - Scope note: attaching public Post #05 NHIA clinical chunks (`病人`, `白血病`, `基因檢測`) trips the Art. 6 rule; production healthcare RAG needs a server-side trusted-corpus exemption
+- **Compliance & Security Invariants (G1, G8, & Gateway Boundary):**
   - Raw-TCP before/after proof: `1.1.1.1:443`, `api.openai.com:443`, and direct vLLM `:80` bypass all flipped `TCP_CONNECTED` -> `TimeoutError/OSError`; authorized NeMo `:443` held `2.9 ms`
   - `kube-rbac-proxy` enforcement: unauthenticated `GET /v1/rails/configs` rejected with **HTTP 401**; least-privilege `pdpa-bench-sa` authenticated with **HTTP 200**
-  - Zero-PII logging fix (`_enforce_zero_pii_logging()`): **0 raw PII leaks** across **1,195** live pod log lines (194 keyed HMAC-SHA256 `AUDIT_EVENT` records) and **0** raw PII leaks in MLflow 3.14 (`exp=2`, `lab-a4-nemo-guardrails-pdpa-v2`)
+  - Zero-PII logging fix (`_enforce_zero_pii_logging()`): **0 leaks** of our 13 synthetic ID/contact strings across **1,195** `nemo-guardrails` container log lines (194 keyed HMAC-SHA256 `AUDIT_EVENT` records) and **0** leaks in MLflow 3.14 (`exp=2`, `lab-a4-nemo-guardrails-pdpa-v2`); medical phrases and vLLM logs were not swept automatically
+  - Per-request option-override boundary (`api.py:603`): RHOAI 3.5.7 NeMo forwards client `guardrails.options.rails` directly — front NeMo with an API Gateway/BFF that strips client `guardrails` JSON and locks NeMo Ingress/RBAC to the Gateway ServiceAccount
 
 ---
 
@@ -37,11 +39,11 @@ Modular, declarative, zero-secret manifests and the 4-way Pure Taiwan PDPA bench
 | [`01-rhoai-dsc.yaml`](01-rhoai-dsc.yaml) | Lean `DataScienceCluster` (`dashboard`, `kserve`, `trustyai`, `mlflowoperator` = `Managed`) | Zero deprecated FMS; zero unused controllers |
 | [`02-mlflow-and-gpu-profile.yaml`](02-mlflow-and-gpu-profile.yaml) | MLflow 3.14 CR + `HardwareProfile/nvidia-rtx-a1000-8gb` | 50m CPU GPU profile for tight SNO scheduling |
 | [`03-sr-a4-project-and-llama32.yaml`](03-sr-a4-project-and-llama32.yaml) | Namespace `sr-a4-pdpa-guard` + ClusterIP-only Llama-3.2-3B-Instruct | No public vLLM Route; `--max-model-len=2048 --enforce-eager --enable-prefix-caching` |
-| [`04-nemo-guardrails-pdpa.yaml`](04-nemo-guardrails-pdpa.yaml) | Two self-contained ConfigMaps (`nemo-pdpa-deterministic` + `nemo-pdpa-cascade`) + `NemoGuardrails` `v1alpha1` CR | 1 ConfigMap per profile (avoids duplicate `mountPath`), `enable-auth: "true"`, full-history `raw_llm_request` scan, keyed HMAC Secret (`pdpa-audit-hmac`), and `_enforce_zero_pii_logging()` neutralizing `api.py:417` & `checks.py:118` |
-| [`05-zero-egress-netpol.yaml`](05-zero-egress-netpol.yaml) | Three `NetworkPolicy` objects (`pdpa-zero-egress`, `vllm-ingress-nemo-only`, `pdpa-k8s-api-auth-audit-egress`) | Hard-blocks internet egress and direct vLLM bypass while allowing internal API `TokenReview`/`SubjectAccessReview` |
+| [`04-nemo-guardrails-pdpa.yaml`](04-nemo-guardrails-pdpa.yaml) | Two self-contained ConfigMaps (`nemo-pdpa-deterministic` + `nemo-pdpa-cascade`) + `NemoGuardrails` `v1alpha1` CR | `default: true` on `pdpa-cascade`, 1 ConfigMap per profile (avoids duplicate `mountPath`), `enable-auth: "true"`, full-history `raw_llm_request` scan (strings + OpenAI list-of-parts), fail-closed keyed HMAC (`pdpa-audit-hmac`), and `_enforce_zero_pii_logging()` neutralizing `api.py:417` & `checks.py:118` |
+| [`05-zero-egress-netpol.yaml`](05-zero-egress-netpol.yaml) | Three `NetworkPolicy` objects (`pdpa-zero-egress`, `vllm-ingress-nemo-only`, `pdpa-k8s-api-auth-audit-egress`) | Drops internet egress and direct vLLM bypass; allows TCP 443/6443 to `172.30.0.0/16`, `192.168.0.0/16`, and `openshift-kube-apiserver` for auth/audit (narrow to API VIP `/32` in prod) |
 | [`06-bench-runner-and-rbac.yaml`](06-bench-runner-and-rbac.yaml) | `pdpa-bench-sa`, namespace-scoped `Role/pdpa-bench-least-priv`, & digest-pinned UBI9 Python 3.12 runner | Pure stdlib (zero runtime `pip install`), namespace-scoped `get services` workaround for `trustyai-service-operator#1205` |
 | [`07-run-pdpa-guardrails-suite.py`](07-run-pdpa-guardrails-suite.py) | Two-phase (`--phase pre-netpol` / `--phase post-netpol`) live benchmark & MLflow 3.14 logger | Captures G1 before/after raw-TCP, `kube-rbac-proxy` 401, 4-way 21-scenario PDPA suite, clean-only latency, 52-query `#06` regression, and live pod-log PII sweep |
-| [`08-test-pdpa-rails.py`](08-test-pdpa-rails.py) | Offline shift-left unit & benign-regression harness | Verifies Mod-10/Luhn checksums, multi-turn `raw_llm_request` rewrite, Base64/full-width decode, keyed HMAC, and `#06` benign queries locally before cluster deploy |
+| [`08-test-pdpa-rails.py`](08-test-pdpa-rails.py) | Offline shift-left unit & benign-regression harness | Verifies Mod-10/Luhn checksums, multi-turn string + list-of-parts `raw_llm_request` rewrite, Base64/full-width decode, fail-closed HMAC, `default: true` on `pdpa-cascade`, and `#06` benign queries locally before cluster deploy |
 
 ---
 

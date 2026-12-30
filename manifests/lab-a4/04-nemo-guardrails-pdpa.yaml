@@ -220,10 +220,10 @@ data:
 
 
     def _hmac16(text: str) -> str:
-        """G8 Keyed HMAC-SHA256 fingerprint (resists offline rainbow-table reversal over 260M TW IDs)."""
+        """G8 Keyed HMAC-SHA256 fingerprint (resists offline rainbow-table reversal over 520M TW IDs)."""
         key = os.environ.get("PDPA_AUDIT_HMAC_KEY", "").encode("utf-8")
         if not key:
-            key = b"ephemeral-unit-test-hmac-key"
+            raise RuntimeError("PDPA_AUDIT_HMAC_KEY environment variable is required")
         return hmac.new(key, (text or "").encode("utf-8"), hashlib.sha256).hexdigest()[:16]
 
 
@@ -467,9 +467,32 @@ data:
         return "fast_path"
 
 
+    def _mask_msg_content(content: Any) -> Tuple[Any, List[str]]:
+        if isinstance(content, str):
+            return _mask_taiwan_pii(content)
+        if isinstance(content, list):
+            out_parts = []
+            ents: List[str] = []
+            for item in content:
+                if isinstance(item, dict) and isinstance(item.get("text"), str):
+                    m_txt, m_ent = _mask_taiwan_pii(item["text"])
+                    ents.extend(m_ent)
+                    new_item = dict(item)
+                    new_item["text"] = m_txt
+                    out_parts.append(new_item)
+                elif isinstance(item, str):
+                    m_txt, m_ent = _mask_taiwan_pii(item)
+                    ents.extend(m_ent)
+                    out_parts.append(m_txt)
+                else:
+                    out_parts.append(item)
+            return out_parts, ents
+        return content, []
+
+
     @action(is_system_action=True)
     async def mask_taiwan_pii_input(context: Optional[dict] = None) -> ActionResult:
-        """G5 & G6: Mask Taiwan PII across EVERY message in raw_llm_request AND current user_message."""
+        """G5 & G6: Mask Taiwan PII across EVERY message (str & list-of-parts) in raw_llm_request AND user_message."""
         t0 = time.perf_counter()
         raw_u = (context or {}).get("user_message", "")
         masked_u, ent_u = _mask_taiwan_pii(raw_u)
@@ -480,11 +503,11 @@ data:
             if isinstance(raw_msgs, list):
                 new_msgs = []
                 for msg in raw_msgs:
-                    if isinstance(msg, dict) and isinstance(msg.get("content"), str):
-                        m_txt, m_ent = _mask_taiwan_pii(msg["content"])
+                    if isinstance(msg, dict) and msg.get("content") is not None:
+                        m_content, m_ent = _mask_msg_content(msg.get("content"))
                         all_ent.extend(m_ent)
                         new_msg = dict(msg)
-                        new_msg["content"] = m_txt
+                        new_msg["content"] = m_content
                         new_msgs.append(new_msg)
                     else:
                         new_msgs.append(msg)
@@ -764,10 +787,10 @@ data:
 
 
     def _hmac16(text: str) -> str:
-        """G8 Keyed HMAC-SHA256 fingerprint (resists offline rainbow-table reversal over 260M TW IDs)."""
+        """G8 Keyed HMAC-SHA256 fingerprint (resists offline rainbow-table reversal over 520M TW IDs)."""
         key = os.environ.get("PDPA_AUDIT_HMAC_KEY", "").encode("utf-8")
         if not key:
-            key = b"ephemeral-unit-test-hmac-key"
+            raise RuntimeError("PDPA_AUDIT_HMAC_KEY environment variable is required")
         return hmac.new(key, (text or "").encode("utf-8"), hashlib.sha256).hexdigest()[:16]
 
 
@@ -1011,9 +1034,32 @@ data:
         return "fast_path"
 
 
+    def _mask_msg_content(content: Any) -> Tuple[Any, List[str]]:
+        if isinstance(content, str):
+            return _mask_taiwan_pii(content)
+        if isinstance(content, list):
+            out_parts = []
+            ents: List[str] = []
+            for item in content:
+                if isinstance(item, dict) and isinstance(item.get("text"), str):
+                    m_txt, m_ent = _mask_taiwan_pii(item["text"])
+                    ents.extend(m_ent)
+                    new_item = dict(item)
+                    new_item["text"] = m_txt
+                    out_parts.append(new_item)
+                elif isinstance(item, str):
+                    m_txt, m_ent = _mask_taiwan_pii(item)
+                    ents.extend(m_ent)
+                    out_parts.append(m_txt)
+                else:
+                    out_parts.append(item)
+            return out_parts, ents
+        return content, []
+
+
     @action(is_system_action=True)
     async def mask_taiwan_pii_input(context: Optional[dict] = None) -> ActionResult:
-        """G5 & G6: Mask Taiwan PII across EVERY message in raw_llm_request AND current user_message."""
+        """G5 & G6: Mask Taiwan PII across EVERY message (str & list-of-parts) in raw_llm_request AND user_message."""
         t0 = time.perf_counter()
         raw_u = (context or {}).get("user_message", "")
         masked_u, ent_u = _mask_taiwan_pii(raw_u)
@@ -1024,11 +1070,11 @@ data:
             if isinstance(raw_msgs, list):
                 new_msgs = []
                 for msg in raw_msgs:
-                    if isinstance(msg, dict) and isinstance(msg.get("content"), str):
-                        m_txt, m_ent = _mask_taiwan_pii(msg["content"])
+                    if isinstance(msg, dict) and msg.get("content") is not None:
+                        m_content, m_ent = _mask_msg_content(msg.get("content"))
                         all_ent.extend(m_ent)
                         new_msg = dict(msg)
-                        new_msg["content"] = m_txt
+                        new_msg["content"] = m_content
                         new_msgs.append(new_msg)
                     else:
                         new_msgs.append(msg)
@@ -1078,10 +1124,10 @@ spec:
     - name: pdpa-deterministic
       configMaps:
         - nemo-pdpa-deterministic
-      default: true
     - name: pdpa-cascade
       configMaps:
         - nemo-pdpa-cascade
+      default: true
   env:
     - name: OPENAI_API_KEY
       value: not-needed
