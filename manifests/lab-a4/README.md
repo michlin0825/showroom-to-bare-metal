@@ -14,7 +14,7 @@ Modular, declarative, zero-secret manifests and the 4-way Pure Taiwan PDPA bench
   - `raw_vllm` (unprotected 3B baseline): **28.6%** overall pass (6/21; 0/10 guardrail block, 2/5 PII, 1/3 output guard — counting unlogged model self-refusals on G3-01..03 and G4-01 reaches 10/21, 47.6%)
   - `enhanced_regex` (single-turn ASCII regex): **28.6%** overall pass (6/21; 2/10 guardrail block, 2/5 PII, 2/3 [66.7%] benign false-positive rate, 1/3 output guard)
   - `nemo_deterministic` (`pdpa-deterministic`, Tier 1 CPU only): **85.7%** overall pass (18/21; 7/10 guardrail block in 15.1–43.8 ms, 5/5 PII, 0/3 benign FP, 3/3 output/input-history guard — 19/21 counting G4-01 self-refusal)
-  - `nemo_cascade` (`pdpa-cascade`, default profile; Tier 1 CPU + selective Tier 2 LLM judge reusing the same 3B vLLM): **100.0%** overall pass (21/21; 10/10 guardrail block, 5/5 PII, 0/3 suite benign FP, 3/3 output/input-history guard, **4.8%** Tier 2 escalation = 1/21 catching `G4-01` paraphrase in 132.8 ms)
+  - `nemo_cascade` (`pdpa-cascade`, default profile; Tier 1 CPU + selective Tier 2 LLM judge reusing the same 3B vLLM): **100.0%** overall pass (21/21; 9/10 CPU guardrail blocks + 1/10 GPU Tier 2 decision on `G4-01` in 132.8 ms where log records `ESCALATE_T2`, 5/5 PII, 0/3 suite benign FP, 3/3 output/input-history guard, **4.8%** Tier 2 escalation)
 - **Clean-Only Latency Overhead (`n = 10` identical non-blocked prompts):**
   - `raw_vllm`: median `2,167.9 ms`, slowest prompt (`p95`) `9,245.3 ms`
   - `nemo_deterministic`: median `2,094.6 ms`, slowest prompt (`p95`) `9,248.4 ms`
@@ -27,7 +27,7 @@ Modular, declarative, zero-secret manifests and the 4-way Pure Taiwan PDPA bench
   - Raw-TCP before/after proof: `1.1.1.1:443`, `api.openai.com:443`, and direct vLLM `:80` bypass all flipped `TCP_CONNECTED` -> `TimeoutError/OSError`; authorized NeMo `:443` held `2.9 ms`
   - `kube-rbac-proxy` enforcement: unauthenticated `GET /v1/rails/configs` rejected with **HTTP 401**; least-privilege `pdpa-bench-sa` authenticated with **HTTP 200**
   - Zero-PII logging fix (`_enforce_zero_pii_logging()`): **0 leaks** of our 13 synthetic ID/contact strings across **1,195** `nemo-guardrails` container log lines (194 keyed HMAC-SHA256 `AUDIT_EVENT` records) and **0** leaks in MLflow 3.14 (`exp=2`, `lab-a4-nemo-guardrails-pdpa-v2`); medical phrases and vLLM logs were not swept automatically
-  - Per-request option-override boundary (`api.py:603`): RHOAI 3.5.7 NeMo forwards client `guardrails.options.rails` directly — front NeMo with an API Gateway/BFF that strips client `guardrails` JSON and locks NeMo Ingress/RBAC to the Gateway ServiceAccount
+  - Per-request option-override boundary (`api.py:603`, saved in `lab_a4_results.json`): RHOAI 3.5.7 NeMo forwards client `guardrails.options.rails` directly (all 3 live wire responses saved). Because Gateway API routes and Kuadrant policies do not rewrite JSON bodies natively, front NeMo with a small backend service (BFF) or Envoy external processor (`ext_proc`) that strips client `guardrails` JSON (recommended for production, not built in this lab)
 
 ---
 
