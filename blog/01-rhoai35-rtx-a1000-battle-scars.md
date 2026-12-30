@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 Red Hat's workshop model wouldn't start on our GPU. It needed 2.14 GiB of cache memory, and we had 0.43. That was the first of six things that broke when we moved a cloud AI workshop onto one $3,000 machine.
 
-In this walkthrough, we rebuilt Red Hat's OpenShift AI 3.5 workshop declaratively on an on-premises Single-Node OpenShift (SNO) 4.20 VM running on ESXi 8 with PCIe GPU passthrough, 8 vCPUs, 8 GB of VRAM, and no cloud load balancer. Across 20 verified-TLS streaming requests through a ClusterIP Gateway API HTTPRoute, tuned FP16 Llama-3.2-3B-Instruct delivered **28.02 tok/s** median decode at 49.3 ms p50 Time-to-First-Token (TTFT), while Red Hat's digest-pinned W8A8-INT8 ModelCar reached **41.95 tok/s** (+49.7%) and added **+2.58 GiB** of KV cache, or +24,176 tokens.
+In this walkthrough, we rebuilt Red Hat's OpenShift AI 3.5 workshop declaratively on an on-premises Single-Node OpenShift (SNO) 4.20 VM running on ESXi 8 with PCIe GPU passthrough, 8 vCPUs, 8 GB of VRAM, and no cloud load balancer. Through a ClusterIP Gateway API route with verified TLS, tuned FP16 Llama-3.2-3B-Instruct delivered **28.02 tok/s** median decode at 49.3 ms median Time-to-First-Token (TTFT). Swapping to Red Hat's digest-pinned W8A8-INT8 ModelCar lifted decode 49.7% to **41.95 tok/s** and added **+2.58 GiB** of KV cache.
 
 *(Part 01 of our "Showroom to Bare Metal" series — written to stand completely on its own.)*
 
@@ -72,7 +72,7 @@ Older RHOAI 3.0 and 3.3 workshops target moved APIs and images. A 10-second chec
 | Gateway TLS Secret | Hardcoded `default-gateway-tls` | Fresh SNO ships `router-certs-default` in `openshift-ingress`. |
 | Dashboard Labels | Projects -> Models, Started | Renamed to Projects -> Deployments with a green Ready badge. |
 
-Per the official [Red Hat OpenShift AI 3.5 Release Notes](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/3.5_release_notes/index), Lab A1 spans three explicit support tiers:
+Per the official [Red Hat OpenShift AI 3.5 Release Notes](https://docs.redhat.com/en/documentation/red_hat_openshift_ai/3.5/html/release_notes/index), Lab A1 spans three explicit support tiers:
 
 | Component | Support Tier (RHOAI 3.5) | Lab vs. Production Note |
 | :--- | :--- | :--- |

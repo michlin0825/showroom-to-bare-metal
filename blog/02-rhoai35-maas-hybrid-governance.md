@@ -153,7 +153,7 @@ Restarting maas-api succeeded cleanly, `pg_stat_ssl` returned `2|2` — two of t
 
 ## 5. Streaming Token Metering, Subscriptions, & Scoped Tenant Keys
 
-OpenShift AI connects four resources to govern access: OpenShift Groups separating `system:authenticated:oauth` for Free from `maas-gold-users` for Gold, MaaSModelRef catalog entries, MaaSSubscription quotas with `priority` tie-breaking where Gold's 10 beats Free's 0 when a user sits in both groups, and MaaSAuthPolicy allowlists returning HTTP 403 on disallowed models.
+OpenShift AI connects four resources to govern access: OpenShift Groups separating `system:authenticated:oauth` for Free from `maas-gold-users` for Gold, MaaSModelRef catalog entries, MaaSSubscription quotas, and MaaSAuthPolicy allowlists. MaaSSubscription uses `priority` tie-breaking where Gold's 10 beats Free's 0 when a user sits in both groups, while MaaSAuthPolicy returns HTTP 403 on disallowed models.
 
 ### Two-Layer Streaming Enforcement: Gateway Plugin & vLLM Flag
 

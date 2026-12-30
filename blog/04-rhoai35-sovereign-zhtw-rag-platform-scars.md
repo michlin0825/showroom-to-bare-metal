@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 The first upload crashed with a database error — and that was the easy kind of failure. The dangerous ones returned success: scanned pages skipped, a repealed rule brought back to life, a filing dropped behind an HTTP 200, and mid-write crashes that erased active rules.
 
-On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.7 node, we hardened an event-driven ingestion plane onto Red Hat UBI 9.7 with zero public storage or model Routes, webhook NetworkPolicy isolation, a durable PVC retry queue, and a transparent Dual-ServiceAccount RBAC audit. Our committed adversarial harness (`15-test-ingestion-lifecycle.py`) plus live cluster retries verified **six failures that look like success** alongside **four failures you notice**.
+On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.7 node, we hardened an event-driven ingestion plane onto Red Hat UBI 9.7. The build eliminates public storage and model Routes, isolates the webhook with a NetworkPolicy, adds a durable PVC retry queue, and includes a transparent Dual-ServiceAccount RBAC audit. Our committed adversarial harness (`15-test-ingestion-lifecycle.py`) plus live cluster retries verified **six failures that look like success** alongside **four failures you notice**.
 
 *(Part 04 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 1 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -17,7 +17,7 @@ On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.7 node, we hardened an
 
 ## 1. Splitting RAG Into Ingestion and Query Planes
 
-Batch document ingestion and live user Q&A have opposite resource profiles. Corporate filing waves drive heavy CPU parsing, OCR, and embedding, while live analysts expect steady latency from the serving GPU. We therefore split the platform into **two decoupled planes bridged by Milvus 2.5**: **Plane 1** runs offline S3-triggered triage, OCR, parsing, and versioned upserts on CPU worker pods (this post and Part 05), while **Plane 2** serves live queries against Milvus 2.5 and vLLM without touching raw PDFs (Part 06).
+Batch document ingestion and live user Q&A have opposite resource profiles. Corporate filing waves drive heavy CPU parsing, OCR, and embedding, while live analysts expect steady latency from the serving GPU. We therefore split the platform into **two decoupled planes bridged by Milvus 2.5**: **Plane 1** runs offline S3-triggered triage, OCR, parsing, and versioned upserts on CPU worker pods (this post and Part 05). Meanwhile, **Plane 2** serves live queries against Milvus 2.5 and vLLM without touching raw PDFs (Part 06).
 
 > **Testbed & Context at a Glance**
 >
@@ -163,7 +163,7 @@ In `03-minio-s3-and-buckets.yaml`, we split landing (`s3-a3-rag-docs`, `.pdf` we
 In `07-kfp-s3-webhook.yaml`, a 25m-CPU UBI 9.7 Python `ThreadingHTTPServer` verifies DSPA TLS via `service-ca.crt` and enforces ingress isolation through `NetworkPolicy/kfp-s3-webhook-allow-minio`, allowing TCP 8080 strictly from namespace `minio` and our in-cluster benchmark pod `app: rag-runner`. On-cluster testing from `mariadb-dspa` confirmed unauthorized pods are BLOCKED. Because the webhook accepts unauthenticated HTTP inside that network boundary in this lab, production should add an HMAC signature or shared-secret header alongside the NetworkPolicy.
 
 Auditing **both** ServiceAccounts on the cluster exposed an important OpenShift AI RBAC nuance:
-- `kfp-s3-webhook` (custom SA used by the webhook and `rag-runner`): Bound only to `ds-pipeline-user-access-dspa` (to submit KFP runs) and `rag-mlflow-writer` (MLflow experiments/datasets/models). Direct checks confirmed `get secrets = no`, `list secrets = no`, and `delete pods = no`.
+- `kfp-s3-webhook` (custom SA used by the webhook and `rag-runner`): Bound only to `ds-pipeline-user-access-dspa` to submit KFP runs and `rag-mlflow-writer` for MLflow experiments/datasets/models. Direct checks confirmed `get secrets = no`, `list secrets = no`, and `delete pods = no`.
 - `pipeline-runner-dspa` (DSPA Operator-managed SA that executes KFP ingestion pods): Direct inspection of RHOAI's default `Role/pipeline-runner-dspa` confirmed it natively grants `secrets get/list`, pod/deployment/PVC/InferenceService deletion, and MLflow access in the project namespace. Tightening only the webhook SA does not restrict the pods parsing untrusted PDFs — production clusters must run ingestion in a dedicated namespace containing no unrelated application Secrets (or bind custom minimal step ServiceAccounts).
 
 Figure 4 shows the on-cluster footprint, Dual-SA RBAC truth, NetworkPolicy enforcement, and S3 bucket split.

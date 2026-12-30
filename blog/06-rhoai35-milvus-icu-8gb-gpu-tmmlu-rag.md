@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 We gave two models the exact same retrieved pages from a bank's annual report. When the answer sat inside the retrieved text, both models did reasonably well. When search missed or a requested detail was absent, the large model almost always refused — while the small model invented another subsidiary's revenue, wrong executives, and a 32.6% non-performing loan ratio that would signal bank insolvency.
 
-Testing **60 difficulty-stratified questions** against Cathay Financial Holding (2882) on Red Hat OpenShift AI (RHOAI) 3.5.7 exposed where compact models actually break in enterprise RAG. Milvus's built-in Chinese BM25 matched a 1.16-second hybrid reranker at 330× lower latency (**3.5 ms**). Across identical retrieved chunks, a local 8 GB 3B model produced **15 wrong figures** and **20 wrong facts total**, counting misnamed roles, versus **1 wrong figure** and **2 wrong facts** for a 120B model (**p = 0.00012**). Thirteen of 3B's 15 wrong figures occurred when the answer was missing from the sent text.
+Testing **60 difficulty-stratified questions** against Cathay Financial Holding (2882) on Red Hat OpenShift AI (RHOAI) 3.5.7 exposed where compact models actually break in enterprise RAG. Milvus's built-in Chinese BM25 matched a 1.16-second hybrid reranker at 330× lower latency (**3.5 ms**). Across identical retrieved chunks, a local 8 GB 3B model produced **15 wrong figures** versus **1 wrong figure** for a 120B model (**p = 0.00012**). Counting misnamed roles, that reached **20 wrong facts total** for 3B versus **2 wrong facts** for 120B. Thirteen of 3B's 15 wrong figures occurred when the answer was missing from the sent text.
 
 *(Part 06 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 3 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -97,7 +97,7 @@ Figure 3 plots all seven exact-number stages alongside the mMARCO gate audit.
 
 _Figure 3: Symmetric 7-stage retrieval comparison (N = 48 real queries, exact-number Sent-Text Recall@3) — `chinese` BM25 (3.5 ms) matched hybrid reranking at 330× lower latency, while `mMARCO < 2.5` falsely blocked 7/48 valid questions._
 
-Because `chinese` BM25 matched hybrid reranking at 3.5 ms without false blocks, we wired it — top-3, row-aware, a zero-hit floor that refuses immediately when Milvus returns 0 chunks, plus LLM refusal — directly into our 60-question model matrix so both models use the exact retriever we recommend.
+Because `chinese` BM25 matched hybrid reranking at 3.5 ms without false blocks, we wired it directly into our 60-question model matrix so both models use the exact retriever we recommend. The wired pipeline pairs top-3 row-aware retrieval with a zero-hit floor that refuses immediately when Milvus returns 0 chunks, plus LLM refusal.
 
 ---
 

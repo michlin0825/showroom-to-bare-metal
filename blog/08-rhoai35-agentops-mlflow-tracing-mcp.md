@@ -233,7 +233,7 @@ Our 8 vCPU / 8 GB node already sits near 94% CPU requests, so NeMo Guardrails fr
 
 _Figure 7: Target multi-node RHOAI 3.5 production blueprint assembling Posts #01–#08 — target enterprise design, not co-hosted on this lab's single 8 GB node._
 
-As of December 2026, EvalHub v1, KServe, Core MaaS, and NetworkPolicy are GA in RHOAI 3.5.6 — support tiers live in Parts 01 and 04 — MLflow 3.14 is managed since 3.4, and Red Hat AI 3.6's rolling-out Managed MCP Gateway centralizes Figure 7's MCP boundary.
+As of December 2026, EvalHub v1, KServe, Core MaaS, and NetworkPolicy are GA in RHOAI 3.5.6, with support tiers covered in Parts 01 and 04. MLflow 3.14 is managed since 3.4, and Red Hat AI 3.6's rolling-out Managed MCP Gateway centralizes Figure 7's MCP boundary.
 
 > **Production Guardrails Beyond This Benchmark**
 >
