@@ -28,4 +28,43 @@ Modular, declarative, zero-secret manifests deploying **RHOAI 3.5.6 (`eus-3.5`, 
 | [`07-llmd-operators.yaml`](07-llmd-operators.yaml) | Installs `leader-worker-set` (`stable-v1.1`) + `rhcl-operator` (`stable`, `AUTH_SERVICE_TIMEOUT=2s` preparing for Post #02 auth) |
 | [`08-llmd-gateway.yaml`](08-llmd-gateway.yaml) | On-prem `GatewayClass` + `ConfigMap` (`spec.type: ClusterIP`) + `Gateway` (`allowedRoutes` selector) + passthrough `Route` + attached `HTTPRoute` |
 | [`09-bench-a1-baseline.py`](09-bench-a1-baseline.py) | Verified-TLS (`--cacert`) 20-request streaming A/B harness + `--verify` Gateway/HTTPRoute/SCC check |
-| [`lab_a1_results.json`](lab_a1_results.json) | Raw & summarized live `n = 20` FP16 vs. W8A8-INT8 benchmark telemetry from the 8 GB RTX A1000 ESXi SNO testbed |
+| [`lab_a1_results.json`](lab_a1_results.json) | Raw & summarized live n = 20 FP16 vs. W8A8-INT8 benchmark telemetry from the 8 GB RTX A1000 ESXi SNO testbed |
+
+---
+
+## Directory Layout
+
+```text
+manifests/lab-a1/
+├── optional/00-lean-sno-gitops.yaml # SNO-only: disables Argo CD (+1,875m)
+├── 01-rhoai-operator.yaml           # Pins rhods-operator.3.5.6 + Manual
+├── 02-rhoai-dsc.yaml                # Lean DSC (dashboard/kserve/ogx/trustyai)
+├── 03-gpu-hardwareprofile.yaml      # HardwareProfile v1 (1x nvidia.com/gpu)
+├── 04-my-first-model-ns-conn.yaml   # Namespace + digest-pinned FP16 Secret
+├── 05-llama-32-3b-runtime-isvc.yaml # Digest-pinned FP16 + Recreate + HF_HOME
+├── 05b-llama-32-3b-int8-isvc.yaml   # Optional A/B: INT8 Secret + Recreate ISVC
+├── 06-mcp-servers.yaml + 06a-ogx-playground.yaml
+├── 07-llmd-operators.yaml           # LWS stable-v1.1 + RHCL stable
+├── 08-llmd-gateway.yaml             # ClusterIP Gateway + Route + HTTPRoute
+└── 09-bench-a1-baseline.py + lab_a1_results.json
+```
+
+---
+
+## SNO CPU Budget Breakdown & Operational Notes
+
+On an 8 vCPU SNO (7,500m allocatable), default cluster components pushed CPU requests to 7,494m (99%). Declarative tuning reclaimed **3,075m** without hot-patching OLM-managed Deployments:
+
+- **Default Argo CD instance disabled** via [`optional/00-lean-sno-gitops.yaml`](optional/00-lean-sno-gitops.yaml): **+1,875m** (multi-node clusters keep GitOps on infra nodes; removing the idle GitOps operator on a lab SNO frees an additional **+500m**, bringing the total to **3,575m**).
+- **RHOAI operator tuning** via `Subscription.spec.config.resources` in [`01-rhoai-operator.yaml`](01-rhoai-operator.yaml): lowering `rhods-operator` from 500m to 100m across 3 replicas frees **+1,200m**.
+- **Lean DataScienceCluster** via [`02-rhoai-dsc.yaml`](02-rhoai-dsc.yaml): setting unused modules such as `workbenches` to `Removed` frees another **+1,000m**.
+- **Gateway namespace selector note (`RHOAIENG-83207`):** Lab A1 scopes `allowedRoutes` in [`08-llmd-gateway.yaml`](08-llmd-gateway.yaml) by `kubernetes.io/metadata.name` to prevent cross-namespace route hijacking (`RHOAIENG-80360`). Clusters using Red Hat's `maas-gateway-access: "true"` label instead should pair it with `oc label ns redhat-ods-applications maas-gateway-access=true` per Red Hat Jira `RHOAIENG-83207`.
+
+---
+
+## Archived Console Verification Screenshots
+
+Additional RHOAI 3.5.6 Console screenshots captured during Lab A1 verification (trimmed from the main blog post to keep reading flow focused):
+
+- **Projects -> Deployments Ready:** [02-rhoai35-deployments-ready.png](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/assets/a1/02-rhoai35-deployments-ready.png) — confirms `llama-32-3b-instruct` Ready on vLLM NVIDIA GPU ServingRuntime v0.24.0 bound to `HardwareProfile/gpu-profile`.
+- **Gen AI Playground MCP Settings:** [03-playground-mcp-settings.png](https://github.com/michlin0825/showroom-to-bare-metal/blob/main/assets/a1/03-playground-mcp-settings.png) — confirms declarative zero-secret discovery of `GitHub-MCP-Server` from `ConfigMap/gen-ai-aa-mcp-servers`.

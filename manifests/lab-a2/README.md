@@ -59,6 +59,39 @@ Modular, declarative, zero-secret manifests and Python evaluation/benchmark harn
 
 ---
 
+## MaaS Control-Plane Component Map
+
+| Component | Role | Namespace |
+| :--- | :--- | :--- |
+| **MaaS Gateway** (`maas-default-gateway`) | Shared Envoy front door at `https://maas.apps.<your-cluster-domain>` for local and external models. | `openshift-ingress` |
+| **Authorino** | Validates Bearer keys (`sk-oai-...`), resolves tiers, and rejects forged keys or disallowed models with HTTP 403. | `kuadrant-system` |
+| **Limitador** | Reads prompt and completion token totals and rejects over-quota traffic at Envoy with HTTP 429. | `kuadrant-system` |
+| **Inference Payload Processing (IPP)** | Runs `stream-usage-enforcer`, resolves ExternalModel CRDs, and injects cluster-owned provider API keys on egress. | `openshift-ingress` |
+| **TelemetryPolicy** | Attaches `cost_center`, `subscription`, `model`, and `user` labels to Prometheus metrics for showback. | `openshift-ingress` |
+| **PostgreSQL 16** | Persists `maas-api` key hashes and expirations in the `maas` DB (plus the separate `evalhub` DB for Post #03) over Service CA `hostssl` TLS. | `redhat-ods-applications` |
+
+---
+
+## PostgreSQL 16 Service CA TLS & `hostnossl` Setup (`02-postgres-and-mlflow.yaml`)
+
+1. Annotate `Service/postgres` with `service.beta.openshift.io/serving-cert-secret-name: postgres-tls` so OpenShift's Service CA signs a cert for `postgres.redhat-ods-applications.svc`.
+2. Run a `restricted-v2`-safe `initContainer` (`copy-tls-cert`) that copies `tls.crt` and `tls.key` into `emptyDir` with `chmod 600`, paired with `strategy: Recreate` for `ReadWriteOnce` PVC rollouts (cert rotation requires a pod restart or reloader).
+3. Mount `tls.conf` (`ssl = on`, `hba_file = '/etc/pg-hba/pg_hba.conf'`) at `/opt/app-root/src/postgresql-cfg` and mount `pg_hba.conf` separately at `/etc/pg-hba` because `rhel9/postgresql-16` parses every `*.conf` in `postgresql-cfg` as `postgresql.conf`. Inside `pg_hba.conf`, `hostnossl` rejects plaintext TCP, `hostssl` enforces TLS, and `local` Unix sockets stay open for readiness probes.
+4. Point `maas-db-config` at `postgres.redhat-ods-applications.svc` with `?sslmode=verify-full&sslrootcert=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt`.
+
+---
+
+## Archived Reference Screenshots (`assets/a2/`)
+
+The following verified captures remain archived in `assets/a2/` for reference after tightening Post #02 (7 to 5) and Post #03 (7 to 6):
+
+- `assets/a2/01b-maas-governance-admin.png` — Admin MaaS governance dashboard showing `maas-free-subscription` (priority 0, 1 model) and `maas-gold-subscription` (priority 10, 2 models) Ready.
+- `assets/a2/02-maas-api-keys-tiers.png` — Gen AI studio API keys view listing active 30-day `tenant-gold-key` and `tenant-free-key` credentials.
+- `assets/a2/03-maas-429-vs-200-hybrid-proof.png` — Monochrome CLI scorecard generated from `lab_a2_results.json` (data summarized inline in Post #02 Section 7).
+- `assets/a2/06-tmmluplus-zhtw-3b-vs-120b.png` — Monochrome CLI scorecard of the matched 4 × 411 Taiwan TMMLU+ benchmark and paired McNemar matrix (tabulated inline in Post #03 Section 4).
+
+---
+
 ## Required Secrets (Created Out-of-Band — NEVER Commit to Git!)
 
 1. **External NVIDIA NIM Key (MUST carry IPP security label!):**
