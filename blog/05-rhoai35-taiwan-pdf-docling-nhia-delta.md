@@ -1,15 +1,15 @@
 ---
 title: "Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG"
 published: true
-description: "Auditing Taiwan NHIA oncology PDFs on OpenShift AI 3.5.6: 87/100 fast TableFormer cells (with original PDF P044 proof), reading-order clause-table binding, 37/37 rule-retirement tests, and a controlled 2x2 OCR matrix."
+description: "Auditing Taiwan NHIA oncology PDFs on OpenShift AI 3.5.6: 87/100 fast TableFormer cells (with original PDF P044 proof), live 9.69 clause-table binding, dual-write metadata, and a controlled 2x2 OCR matrix."
 tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=7
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=8
 ---
 
 One cell in our index said a cancer drug was not reimbursed. The same cell also gave the score needed to qualify: IC >= 5%. The Markdown was valid, no error was raised, and it went straight into the search index.
 
-Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), reading-order table binding and multi-shape rule retirement closed stale-rule leaks across **37/37 automated lifecycle tests**, and stripping inter-CJK spaces lifted Docling OCR phrase search from **0/6 to 5/6**.
+Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), reading-order table binding and multi-shape rule retirement closed stale-rule leaks across our **live index and lifecycle harness**, and stripping inter-CJK spaces lifted Docling OCR phrase search from **0/6 to 5/6**.
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -36,7 +36,7 @@ Before diving into each failure mode, the table below separates what we built an
 | :--- | :--- | :--- |
 | **10-col biomarker tables** | Fast TableFormer shifted P013, bled IC >= 5% into P044, dropped P051 cells, and split P072 | Built: header-preserving split (87/100 clean live). Not built yet: selective Accurate mode & contradiction check |
 | **Nested clause chunking** | Fixed chunks mixed 9.1.1, 9.1.2, and 9.1.3; loose regex matched lab values like 9.5 ng/mL | Built: trailing-dot regex (9.1.1., 9.67.) with clinical/time unit guards (harness CLAUSE-01) |
-| **2-col amendment & updates** | Fixed 48% cut risked drift; tables bound to page end or GENERAL; prose edits wiped tables; full-chapter, price, & same-date updates left old rows active | Built: dynamic 原給付規定 cut, reading-order table binding (excluding `PictureItem`), prose-only table preservation, & multi-shape retirement (37/37 harness; table tagging & query also live) |
+| **2-col amendment & updates** | Fixed 48% cut risked drift; tables bound to page end or GENERAL; prose edits wiped tables; full-chapter, price, & same-date updates left old rows active | Built: dynamic 原給付規定 cut, reading-order table binding (excluding `PictureItem`), prose-only table preservation, & multi-shape retirement (stand-in harness; table tagging & query also live) |
 | **Temporal staging & clock** | Early upload retired live rules; UTC clock lagged Taipei by 8h; old baseline revived repealed 9.67 | Built: Taipei UTC+8 clock, simulated 1160101 cutover & Revival Guard (live cluster). Not built yet: query-time date filter |
 | **Scanned clinical OCR** | Raw Docling OCR matched 0/6 clinical phrases because of inter-CJK spacing | Built: per-page <40-char triage + blank-OCR fail-closed + CJK space strip (0/6 to 5/6 phrases live) |
 
@@ -139,7 +139,7 @@ Auditing our initial ingestion code and probing live Milvus chunks on pages 50�
 1. **Multi-page & shared-page table ownership (verified live + harness):** Checking our earlier Milvus index confirmed pages 51–53 (the PD-L1 matrix under Clause 9.69) held zero prose items. The old per-page lookup therefore tagged them `NHIA-T1..T3` (or `GENERAL`) instead of `9.69`, and a table belonging to `9.1.1` on a page ending with `9.67` would bind to `9.67`. In `10-compile-kfp-pipeline.py`, Stage 2 now walks `iterate_items()` in **reading order** — matching strictly `TableItem` / `table` labels so Docling `PictureItem` blocks are never indexed as fake tables (test PICTURE-01). Each table binds to the immediately preceding clause and carries `cur_clause` across continuation pages (tests TABLE-ORDER-01, TABLE-CARRY-01). Re-ingesting the full 109-page `nhia-sec9-1151123.pdf` live on our OpenShift cluster (`SUCCEEDED` in 405.6 s; `milvus_p50_54_live_after_reingest` in `lab_a3_results.json`) confirmed all **16 active PD-L1 table chunks across pages 51–54** now carry `clause_id = 9.69` with **0** picture-as-table hits.
 2. **Prose-only edits, replacement tables, & replay (stand-in harness):** Prose-only amendments must not drop untouched tables. Stage 3 retires only matching `chunk_kind`s — keeping untouched tables active with `[TABLE-REVIEW-FLAG]` (SUPERSEDE-PROSE-ONLY), even on old-baseline re-uploads (REVIVAL-KEEP-TABLE-01). Multi-column tables (3+ cols) emit `kind="table"` to retire old tables (SUPERSEDE-TABLE-REPLACED, REVIVAL-BLOCK-OLD-TABLE-01). Headerless 2-col tables after a comparison table read as continuations (keeping Col 0 only, so a 2-col data table after one needs manual review); standalone 2-col tables without comparison headers fail closed (AMEND-TBL-LEAK).
 3. **Full-chapter & price replacement (stand-in harness):** A newer full Chapter 9 (`116/06/01`, SUPERSEDE-FULL) retires older clauses cleanly, while updated price sheets evaluate per-drug `effective_date_int` so a `116/01/01` price retires `115/11/23` for `BC27269100` (SUPERSEDE-PRICE).
-4. **Same-date corrections & upload-order guard (stand-in harness):** A revised `116/01/01` notice (`amend-967-v2`, new `doc_hash`) retires the prior same-date notice (SAME-DATE-01). Meanwhile, `ingested_at_ts` (S3 `LastModified`) and an already-superseded `doc_hash` check stop older v1 redeliveries from overwriting v2 (SAME-DATE-ORDER-01, FSC-ORDER-01), reaching **37/37 passing tests**; existing collections must be recreated to add `ingested_at_ts` for out-of-order uploads (v2 before v1).
+4. **Same-date corrections & upload-order guard (stand-in harness):** A revised `116/01/01` notice (`amend-967-v2`, new `doc_hash`) retires the prior same-date notice (SAME-DATE-01). Meanwhile, `ingested_at_ts` (S3 `LastModified`) and an already-superseded `doc_hash` check stop older v1 redeliveries from overwriting v2 (SAME-DATE-ORDER-01, FSC-ORDER-01 in `15-test-ingestion-lifecycle.py`); existing collections must be recreated to add `ingested_at_ts` for out-of-order uploads (v2 before v1).
 
 Here is the core reading-order loop in `10-compile-kfp-pipeline.py` that carries the active clause across multi-page tables:
 
@@ -268,4 +268,4 @@ Have you ever hand-audited your RAG parser's output on a dense 10-column regulat
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/)
-- **Reproducible Code & Manifests:** All declarative manifests, KFP v2 Docling/Tesseract pipelines, and 37 lifecycle tests live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.
+- **Reproducible Code & Manifests:** All declarative manifests, KFP v2 Docling/Tesseract pipelines, and our automated lifecycle harness live in **[`manifests/lab-a3/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a3)**.
