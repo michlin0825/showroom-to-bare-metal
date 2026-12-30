@@ -21,7 +21,7 @@ Traditional monitoring assumes a clean contract: if a pod is Running and the end
 
 Single-pass RAG retrieves chunks once and generates once — it cannot follow a cross-page filing pointer, delegate 10-digit division to exact arithmetic, or pause mid-turn for human sign-off. Wrapping inference inside a **LangGraph state machine** turns that one-way pass into a bounded workflow, while **Model Context Protocol (MCP)** inserts a typed JSON-RPC 2.0 boundary so the untrusted model never holds SQL credentials or sees raw tables.
 
-This episode focuses on **Taiwan Financial Disclosure Review** using three strictly read-only MCP tools over six audited Taiwan Financial Supervisory Commission (FSC) annual-report rows for Cathay Financial Holdings 2882 and TSMC 2330:
+This episode focuses on **Taiwan Financial Disclosure Review** using three strictly read-only MCP tools over six structured PostgreSQL rows for Cathay Financial Holdings 2882 and TSMC 2330. Those six audited Taiwan Financial Supervisory Commission (FSC) filing rows stand in for an enterprise ERP ledger or MOPS XBRL structured feed rather than unstructured RAG chunks:
 
 1. **Cross-page filing recovery (`lookup_filing_page`):** Follow printed-vs-PDF page offsets across at most 2 hops and stop cleanly when absent.
 2. **Exact ratio math (`calc_financial_ratio`):** Run gross-profit and margin division in Python `Decimal` over MCP so a 3B model never drifts.
