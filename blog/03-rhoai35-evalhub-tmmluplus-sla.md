@@ -226,7 +226,7 @@ Three findings stand out from those readings:
 
 - **Steady state held under 500 ms through C = 24:** Once variable completions staggered arrivals in Minutes 2–4, this 8 GB GPU delivered 481.1 decode tok/s — about 52,400 combined prompt-plus-completion tok/min, 17.8× single-user decode — at 320–334 ms TTFT p95. C = 20 ran slower than C = 24 at 388–413 ms; single runs per level cannot explain that gap.
 - **Synchronized bursts breached 500 ms everywhere:** When 12–24 users hit Send simultaneously, TTFT p95 jumps to 600–1,112 ms, so report both metrics.
-- **Live pod CPU ruled out gateway saturation — Peak KV is the rising wall:** At C = 24, 20 s `oc adm top pods` samples peaked at 2.15 of 8 vCPUs: `llama-32-3b` 1,102m, `authorino` 866m, `maas-default-gateway` 136m, `router-default` 42m, and `limitador` 4m. Coarse polling cannot rule out a first-second launch spike. Instead, FP16's Peak KV climbed to 77% of 4,208 KV token slots — right where W8A8-INT8's halved weights free VRAM for 24,176 more token slots.
+- **Live pod CPU ruled out gateway saturation — Peak KV is the rising wall:** At C = 24, 20 s `oc adm top pods` samples peaked at 2.15 of 8 vCPUs: `llama-32-3b` 1,102m, `authorino` 866m, `maas-default-gateway` 136m, `router-default` 42m, and `limitador` 4m. Coarse polling cannot rule out a first-second launch spike. Instead, FP16's Peak KV climbed to 77% of 4,208 KV token slots — right where W8A8-INT8's 43% smaller weights free VRAM for 24,176 more token slots.
 
 Next, we tested multi-minute quota exhaustion and thermal stability.
 

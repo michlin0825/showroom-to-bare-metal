@@ -256,7 +256,7 @@ spec:
 
 ### Setup Fix #5: LoadBalancer Pending -> ClusterIP Gateway API + HTTPRoute
 
-Symptom: After installing Leader Worker Set on stable-v1.1 — installed upfront for Post #02's multi-node llm-d stack — and Red Hat Connectivity Link (`rhcl-operator`, stable), our Envoy pod for `Gateway/openshift-ai-inference` started, yet the Gateway stayed Programmed False with its LoadBalancer Service stuck Pending.
+Symptom: After installing Leader Worker Set on stable-v1.1 — installed upfront for Post #02's llm-d stack — and Red Hat Connectivity Link (`rhcl-operator`, stable), our Envoy pod for `Gateway/openshift-ai-inference` started, yet the Gateway stayed Programmed False with its LoadBalancer Service stuck Pending.
 
 Cause: On user-provisioned `platform: none` OpenShift clusters without MetalLB, nothing allocates external LoadBalancer IPs.
 

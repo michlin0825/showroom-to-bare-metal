@@ -73,7 +73,7 @@ Walking each checkpoint shows what earned its keep and what did not:
 
 - **Scalar Pre-Filter:** Masks repealed rules and other issuers before BM25 scoring starts.
 - **Database Analyzer (`standard` -> `icu` -> `chinese`):** On space-free Chinese such as `"國泰金控稅後淨利"`, Milvus's default `standard` tokenizer emits one unmatchable string and scored 0.0% (0/48), `icu` splits generic Unicode boundaries at 54.2%, and `chinese` uses a dictionary segmenter to isolate exact terms. Switching to `chinese` BM25 hit **58.3% SentR@3** (28/48; 62.5% Full) in **3.5 ms**, tying the 1,156.5 ms `icu_hybrid_rerank` pipeline at 330× lower latency (p = 1.0).
-- **Equal-Weight Hybrid RRF:** Pooling 12 lexical and 12 dense hits into a top-8 pool before sending top-3 *hurt* pure `icu_bm25` — dropping recall from 54.2% to 45.8% as weaker vector matches diluted exact accounting terms.
+- **Equal-Weight Hybrid RRF:** Fusing 12 lexical and 12 dense hits and sending the top 3 *hurt* pure `icu_bm25` — dropping recall from 54.2% to 45.8% as weaker vector matches diluted exact accounting terms.
 - **CPU Cross-Encoder Reranker (mMARCO):** Reranking top-8 down to top-3 took 1,173.8 ms (335× slower) for just +1 net hit out of 48 (58.3% to 60.4%, p = 1.0), though Rank-1 rose from 39.6% to 47.9%. A static mMARCO logit cutoff that refuses before calling the LLM whenever `top_score < 2.5` blocked 9/12 traps while **falsely rejecting 7/48 valid queries (14.6%)**, including HO-02 bank targets and HO-06 CTO roster.
 - **Why SentR@3 settled at 58.3%:** Condensed subsidiary tables on p.50–81 omitted the subsidiary name inside the table chunk, and 520-char trimming clipped the answer row on HO-06 CTO roster and HO-12 group headcount — present in the full chunk, missing from the sent slice.
 
