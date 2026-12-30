@@ -2126,7 +2126,7 @@
       {
         "test": "AMEND-TBL-LEAK",
         "status": "PASS",
-        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
+        "detail": "Two-column amendment table route blocks Col 0 leaks, keeps Col 0 on headerless p.2 continuations (preserving active table), and fails closed on ambiguous 2-col tables"
       },
       {
         "test": "SUPERSEDE-PROSE-ONLY",
@@ -8986,7 +8986,7 @@
       {
         "test": "AMEND-TBL-LEAK",
         "status": "PASS",
-        "detail": "Two-column amendment table route fails closed when old-column header leaks into Col 0"
+        "detail": "Two-column amendment table route blocks Col 0 leaks, keeps Col 0 on headerless p.2 continuations (preserving active table), and fails closed on ambiguous 2-col tables"
       },
       {
         "test": "SUPERSEDE-PROSE-ONLY",

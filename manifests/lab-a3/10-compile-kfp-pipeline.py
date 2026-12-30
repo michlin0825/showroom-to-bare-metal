@@ -392,8 +392,10 @@ def docling_parse_normalize(
     amendment_route = ""
     if domain == "nhia" and is_amendment:
         ordered_events = []  # list of (ev_kind, orig_pg, payload) where ev_kind in ("prose", "table")
+        seen_cmp = False
         for d_obj, pmap, was_ocr in doc_runs:
             cmp_table_ids = set()
+            cont_cmp_table_ids = set()
             for tbl in getattr(d_obj, "tables", []):
                 df_chk = tbl.export_to_dataframe(doc=d_obj)
                 if df_chk is None or df_chk.shape[1] < 2:
@@ -408,6 +410,19 @@ def docling_parse_normalize(
                 first_rows = "".join(first_vals)
                 if NEW_HDR in hdr_join or OLD_HDR in hdr_join or NEW_HDR in first_rows or OLD_HDR in first_rows:
                     cmp_table_ids.add(id(tbl))
+                    seen_cmp = True
+                elif df_chk.shape[1] == 2:
+                    if seen_cmp:
+                        # Continuation of an earlier 2-column comparison table without repeated headers:
+                        # keep ONLY Column 0 (never index repealed Column 1 or emit kind="table"!).
+                        cmp_table_ids.add(id(tbl))
+                        cont_cmp_table_ids.add(id(tbl))
+                    else:
+                        orig_pg_amb = pmap.get(int(tbl.prov[0].page_no), 1) if getattr(tbl, "prov", None) else 1
+                        raise RuntimeError(
+                            f"Ambiguous 2-column table without comparison headers on p.{orig_pg_amb} of '{fname}'. "
+                            "Failing closed to prevent repealed-column leakage."
+                        )
 
             seen_tbl_ids = set()
 
@@ -416,11 +431,22 @@ def docling_parse_normalize(
                 orig_pg = pmap.get(int(tbl_obj.prov[0].page_no), 1) if getattr(tbl_obj, "prov", None) else 1
                 if id(tbl_obj) in cmp_table_ids:
                     df = tbl_obj.export_to_dataframe(doc=d_obj)
-                    col0_hdr = re.sub(r"\s+", "", str(df.columns[0]))
+                    col0_raw = str(df.columns[0]).strip()
+                    if was_ocr:
+                        col0_raw = strip_cjk_ocr_spaces(col0_raw)
+                    col0_hdr = re.sub(r"\s+", "", col0_raw)
                     if OLD_HDR in col0_hdr:
                         raise RuntimeError(
                             f"Old-column header '{OLD_HDR}' detected in Column 0 on p.{orig_pg} of '{fname}'."
                         )
+                    if (
+                        id(tbl_obj) in cont_cmp_table_ids
+                        and col0_raw
+                        and NEW_HDR not in col0_hdr
+                        and not col0_raw.startswith("Unnamed:")
+                        and not col0_raw.isdigit()
+                    ):
+                        ordered_events.append(("prose", orig_pg, col0_raw))
                     for v in df.iloc[:, 0].tolist():
                         sv = str(v).strip()
                         if was_ocr:

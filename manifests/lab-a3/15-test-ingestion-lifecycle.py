@@ -718,7 +718,8 @@ def run_pipeline_and_scorer_tests():
         assert cl_stats["supersede_clauses"] == ["9.1.1"], cl_stats["supersede_clauses"]
         record("CLAUSE-01", "Line-start 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, 9.0 個月 all rejected; 9.1.1. matched")
 
-        # 13c. Two-column table route fails closed if old-column header leaks into Column 0 (Post #05 W5!)
+        # 13c. Two-column table route fails closed on Col 0 leak, keeps Col 0 ONLY on headerless p.2
+        # continuation tables (preserving existing active clause table), and fails closed on ambiguous 2-col tables!
         lk_pdf = os.path.join(td, "lk.pdf")
         FakePdfReader.PAGES_BY_FILE[lk_pdf] = [FakePage("text " * 20)]
         fake_s3[("b", "nhia/nhia-amend-leak-1160101.pdf")] = b"lk"
@@ -731,7 +732,44 @@ def run_pipeline_and_scorer_tests():
             raise AssertionError("Expected RuntimeError on old-column leak in table route")
         except RuntimeError as exc:
             assert "leaked" in str(exc) or "Old-column" in str(exc)
-        record("AMEND-TBL-LEAK", "Two-column amendment table route fails closed when old-column header leaks into Col 0")
+        # Ambiguous 2-col table with NO prior comparison header in amendment -> MUST fail closed!
+        df_amb = FakeDF(["療程以6個月為限", "療程以3個月為限"], [["新規定", "舊規定"]])
+        doc_hook["fn"] = lambda p, o: FakeDoc(
+            [FakeItem("修訂後給付規定", page_no=1, l=30, r=180), FakeItem("原給付規定", page_no=1, l=280, r=420)],
+            tables=[FakeTable(df=df_amb, page_no=1)],
+            md="修訂後給付規定 原給付規定 116/01/01",
+        )
+        try:
+            docling_parse_normalize(Art(lk_pdf), Art(tri_lk), os.path.join(td, "amb.ch.json"), os.path.join(td, "amb.st.json"))
+            raise AssertionError("Expected RuntimeError on ambiguous 2-column table in amendment")
+        except RuntimeError as exc:
+            assert "Ambiguous 2-column" in str(exc), str(exc)
+        # Multi-page 2-col comparison table continuing onto p.2 WITHOUT repeating headers:
+        # MUST keep p.2 Col 0 ("6個月"), drop repealed Col 1 ("3個月"), emit 0 kind="table" chunks,
+        # and leave an existing active clause table untouched in Milvus!
+        cont_pdf = os.path.join(td, "cont.pdf")
+        FakePdfReader.PAGES_BY_FILE[cont_pdf] = [FakePage("text " * 20), FakePage("text " * 20)]
+        fake_s3[("b", "nhia/nhia-amend-cont-1160101.pdf")] = b"cont"
+        tri_cont = os.path.join(td, "cont.tri.json")
+        download_and_triage("b", "nhia/nhia-amend-cont-1160101.pdf", "nhia", Art(cont_pdf), Art(tri_cont))
+        t_p1 = FakeTable(df=FakeDF(["修訂後給付規定", "原給付規定"], [["9.67. Ponatinib 自116年1月1日生效新規", "9.67. 舊規"]]), page_no=1)
+        t_p2 = FakeTable(df=FakeDF(["(1) 療程以6個月為限", "(1) 療程以3個月為限"], [["(2) 每6個月再次申請", "(2) 每3個月再次申請"]]), page_no=2)
+        doc_hook["fn"] = lambda p, o: FakeDoc([t_p1, t_p2], tables=[t_p1, t_p2], md="修訂後給付規定 原給付規定 自116年1月1日生效")
+        ch_ct, st_ct = os.path.join(td, "ct.ch.json"), os.path.join(td, "ct.st.json")
+        docling_parse_normalize(Art(cont_pdf), Art(tri_cont), Art(ch_ct), Art(st_ct))
+        ct_chunks = json.loads(pathlib.Path(ch_ct).read_text("utf-8"))
+        assert all(c["chunk_kind"] == "nhia_amendment" for c in ct_chunks), ct_chunks
+        ct_all_txt = "\n".join(c["text"] for c in ct_chunks)
+        assert "6個月" in ct_all_txt and "每6個月再次申請" in ct_all_txt and "3個月" not in ct_all_txt, ct_all_txt
+        FakeMilvus.STORE.clear()
+        FakeMilvus().insert("col", [
+            {"text": "old 9.67 prose", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.67", "fiscal_year": "115", "effective_date": "115/11/23", "effective_date_int": 1151123, "doc_hash": "bhash", "source_file": "sec9.pdf", "page_num": 1, "chunk_kind": "prose", "status": "active", "dense_vec": [0.1] * 768},
+            {"text": "| 藥品 | 條件 |\n| --- | --- |\n| Ponatinib | 既有附表 |", "domain": "nhia", "company_code": "NHIA", "clause_id": "9.67", "fiscal_year": "115", "effective_date": "115/11/23", "effective_date_int": 1151123, "doc_hash": "bhash", "source_file": "sec9.pdf", "page_num": 2, "chunk_kind": "table", "status": "active", "dense_vec": [0.1] * 768},
+        ])
+        embed_milvus_delta_upsert(Art(ch_ct), Art(st_ct), "col", 1160101, Art(up_out))
+        kept_tbl = [r for r in FakeMilvus.STORE["col"] if r["clause_id"] == "9.67" and r["chunk_kind"] == "table" and r["status"] == "active"]
+        assert len(kept_tbl) == 1 and "既有附表" in kept_tbl[0]["text"], kept_tbl
+        record("AMEND-TBL-LEAK", "Two-column amendment table route blocks Col 0 leaks, keeps Col 0 on headerless p.2 continuations (preserving active table), and fails closed on ambiguous 2-col tables")
 
         # 13d. Three previously missed retirement paths (Post #05 PSA #2!):
         #   (i) New full Chapter 9 retires old Chapter 9;
