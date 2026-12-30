@@ -212,7 +212,7 @@ Teams coming from AWS often ask why database charsets or UBI OCR builds never su
 | :--- | :--- | :--- |
 | Control plane & residency | Managed UTF-8 metadata; verify in-Region vs. Global routing per model in ap-east-2 | Platform team owns DB charsets, UBI 9 builds, and sizing; 100% of bytes stay on-premises |
 | Tables & scanned PDFs | [Bedrock Knowledge Bases](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-build.html) extracts plain text by default; dense tables or scans need FM Parser or Data Automation | Local Docling 2.x (MIT) + Tesseract 5 (Apache 2.0) in KFP v2 pods with zero per-page SaaS fees |
-| Chinese search & deltas | [OpenSearch Serverless](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless.html) defaults to Lucene standard — splitting CJK char-by-char instead of words — and ships `icu_analyzer` / `smartcn` | Milvus 2.5 also defaults to standard and enables native ICU / Chinese BM25 plus clause-level effective-date staging |
+| Chinese search & deltas | [OpenSearch Serverless](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless.html) defaults to Lucene standard — splitting CJK char-by-char instead of words — and ships `icu_analyzer` / `smartcn` | Milvus 2.5's default standard has the opposite problem — keeping a whole space-free Chinese phrase as one token — and enables native ICU / Chinese BM25 plus clause-level staging |
 
 In short, regional cloud endpoints simplify operations, while self-hosted OpenShift AI trades higher platform ownership for guaranteed in-country residency and zero per-page parsing fees.
 

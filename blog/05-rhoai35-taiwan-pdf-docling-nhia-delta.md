@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-meta
 
 One cell in our index said a cancer drug was not reimbursed. The same cell also gave the score needed to qualify: IC >= 5%. The Markdown was valid, no error was raised, and it went straight into the search index.
 
-Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), while reading-order table binding and multi-shape retirement closed stale-rule leaks across our **live index and harness**. On scanned pages, deleting spaces Docling added between Chinese characters restored **5 of 6** searchable clinical phrases (up from **0/6**).
+Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), while reading-order table binding and rule retirement closed stale-rule leaks — proven live on Clauses **9.67 and 9.69**, with other update types tested in our harness. On scanned pages, deleting spaces Docling added between Chinese characters restored **5 of 6** searchable clinical phrases (up from **0/6**).
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -147,9 +147,9 @@ for item, _ in d_obj.iterate_items():
 
 Re-ingesting the full 109-page `nhia-sec9-1151123.pdf` live on our OpenShift cluster — `SUCCEEDED` in 405.6 s — confirmed all **16 active PD-L1 table chunks across pages 51–54** now carry `clause_id = 9.69` with **0** picture-as-table hits.
 
-Three additional update patterns are verified in our local stand-in harness (`15-test-ingestion-lifecycle.py`):
+None of our real PDFs contains an amendment with a table, so the amendment-table cases and three additional update patterns below run as synthetic tests in our local stand-in harness (`15-test-ingestion-lifecycle.py`):
 
-- **Prose-only edits and replacement tables:** A prose-only 9.69 edit retires `kind="prose"` chunks while leaving 9.69's `kind="table"` PD-L1 rows active with `[TABLE-REVIEW-FLAG]`, even on old-baseline replay. Because 2-column amendment tables can be Revised-vs.-Repealed diffs, only 3+ column tables emit `kind="table"` to retire prior tables; headerless 2-column continuations keep Col 0 only — so a 2-column data table after one needs manual review — while standalone 2-column tables without comparison headers fail closed.
+- **Prose-only edits and replacement tables:** A prose-only 9.69 edit retires `kind="prose"` chunks while keeping 9.69's `kind="table"` PD-L1 rows active with `[TABLE-REVIEW-FLAG]`, even on old-baseline replay. Only 3+ column amendment tables auto-retire prior tables; headerless 2-column continuations keep Col 0 only, and standalone 2-column tables without comparison headers fail closed.
 - **Full-chapter and price-list replacements:** Newer full chapters retire older clauses cleanly, while price sheets compare per-drug `effective_date_int` so a `116/01/01` price retires `115/11/23` for `BC27269100`. Clauses completely omitted from a newer full chapter still need an explicit deletion flag or tombstone notice.
 - **Same-date corrections and upload order:** Revised same-date notices retire prior uploads via `<= effective_date_int`, while `ingested_at_ts` from S3 `LastModified` and an already-superseded `doc_hash` check stop older v1 redeliveries from overwriting v2 across both healthcare and financial notices. Because Milvus 2.5 schemas are immutable, existing collections must be recreated to add `ingested_at_ts`.
 
@@ -188,7 +188,7 @@ Even after Stage 2 binds pages 51–54 to `clause_id = 9.69`, one vector-databas
 
 Our `add_chunks()` helper in `10-compile-kfp-pipeline.py` therefore dual-writes key context into two places at ingestion time:
 
-- **Scalar columns (`filter=`):** Hard boundaries that can never leak — `status == "active"`, `domain == "nhia"`, `clause_id == "9.69"` during rule retirement, or tenant ACL groups in multi-tenant clusters — stay locked in Milvus's scalar pre-filter.
+- **Scalar columns (`filter=`):** Hard boundaries, enforced whenever the query passes `filter=`, lock `status == "active"`, `domain == "nhia"`, `clause_id == "9.69"` during retirement, or tenant ACL groups in Milvus's pre-filter.
 - **Structured `text` header for BM25 and embeddings:** Descriptive anchors are prepended inside each chunk's indexed `text`, such as `[領域:NHIA | 對象:NHIA | 條次:9.69 | 年度/生效日:115/11/23 | 來源:nhia-sec9-1151123.pdf p.51 | 表格#1(TableFormer)]`. Querying Milvus for *"9.69 PD-L1 給付條件"* — coverage criteria — with only `domain == "nhia" and status == "active"` and no `clause_id` filter pulled page 51's zero-prose PD-L1 table, whose body never prints `"9.69"`, to **Rank #2** at BM25 score 13.60, with `9.69` prose at Ranks #4–#5. Neighboring clauses `9.101` on p.82 (Rank #1) and `9.91` on p.76 (Rank #3) surfaced on shared keywords — consistent with `text` prefixes aiding discovery while `filter=` enforces strict isolation.
 
 That dual-write design shows why clean PDF parsing is only half the ingestion job. Teams must study real filings with domain experts before indexing so hard filters and search prefixes exist from day one — and evolve those tags as new questions expose missing context.
