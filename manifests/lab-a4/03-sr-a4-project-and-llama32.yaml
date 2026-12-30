@@ -1,6 +1,6 @@
-# Lab A4 — Sovereign Project (sr-a4-pdpa-guard) + Llama-3.2-3B-Instruct on RTX A1000 8 GB
-# Same 100% Non-PRC Red Hat OCI ModelCar as Labs A1–A3 (zero extra GPU VRAM for Guardrails!)
-# Verified against live RHOAI 3.5.6 v0.24.0 vllm-cuda-rhel9 digest & 8 GB VRAM KV math.
+# Lab A4 — Sovereign Project (sr-a4-pdpa-guard) + ClusterIP-Only Llama-3.2-3B-Instruct on RTX A1000 8 GB
+# Zero public Route on vLLM: all inference MUST traverse NemoGuardrails (enforced by 05-zero-egress-netpol.yaml).
+# Pinned immutable ModelCar & vLLM digests + Recreate strategy for single-GPU SNO; verified live on RHOAI 3.5.7.
 ---
 apiVersion: v1
 kind: Namespace
@@ -64,7 +64,7 @@ metadata:
   annotations:
     serving.kserve.io/stop: "false"
     security.opendatahub.io/enable-auth: "false"
-    openshift.io/description: "Llama-3.2-3B-Instruct (8 GB RTX A1000 + Prefix Caching)"
+    openshift.io/description: "Llama-3.2-3B-Instruct (ClusterIP-only, 8 GB RTX A1000 + Prefix Caching)"
     openshift.io/display-name: llama-32-3b-instruct
     serving.kserve.io/deploymentMode: RawDeployment
     opendatahub.io/hardware-profile-namespace: redhat-ods-applications
@@ -73,6 +73,8 @@ metadata:
 spec:
   predictor:
     automountServiceAccountToken: false
+    deploymentStrategy:
+      type: Recreate
     minReplicas: 1
     maxReplicas: 1
     model:
@@ -80,7 +82,7 @@ spec:
         name: vLLM
       name: ""
       runtime: llama-32-3b-instruct
-      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+      storageUri: oci://quay.io/redhat-ai-services/modelcar-catalog@sha256:86547525f5ec2f1641215b7ee4bb1a591952ff7098b75461dfaae0477c46fbc4
       args:
         - --dtype=half
         - --max-model-len=2048
@@ -96,18 +98,3 @@ spec:
           cpu: "4"
           memory: 8Gi
           nvidia.com/gpu: "1"
----
-apiVersion: route.openshift.io/v1
-kind: Route
-metadata:
-  name: llama-32-3b-vllm
-  namespace: sr-a4-pdpa-guard
-spec:
-  to:
-    kind: Service
-    name: llama-32-3b-instruct-predictor
-  port:
-    targetPort: 8080
-  tls:
-    termination: edge
-    insecureEdgeTerminationPolicy: Redirect

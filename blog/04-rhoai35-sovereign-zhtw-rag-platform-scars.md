@@ -196,7 +196,7 @@ Comparing that single solo run against our single 4-filing burst (`lab_a3_result
 
 Even with only two heavy parser pods active at peak on 8 vCPUs, the identical 109-page PDF stretched from 2.3 to 4.6 minutes of parse time (**2.02× slower**), and full-DAG execution added 2.4 to 7.4 minutes per filing on top of Docling. Even 1-page Cathay CPA took 3.9 min because per-step pod startup, model loads, and full-page CJK OCR all ran under CPU contention. Dense table layouts like Cathay 82p at 10.1 min also cost more than twice as much per page as clean text like NHIA 109p at 4.6 min. Figure 6 visualizes both gaps.
 
-![Concurrent ingestion chart comparing NHIA Ch. 9 solo (2.3m parse / 6.2m full DAG) vs 4 filings submitted together (4.6m parse / 9.3m full DAG), Cathay 82p (10.1m / 15.4m), and TSMC 92p (10.8m / 18.2m wall clock) with 2 active worker pods peaking at 6.4 cores](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06a-burst-sizing-chart.png?v=5)
+![Concurrent ingestion chart comparing NHIA Ch. 9 solo (2.3m parse / 6.2m full DAG) vs 4 filings submitted together (4.6m parse / 9.3m full DAG), Cathay 82p (10.1m / 15.4m), and TSMC 92p (10.8m / 18.2m wall clock) with 2 active worker pods peaking at 6.4 cores](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06a-burst-sizing-chart.png?v=6)
 
 _Figure 6: Single solo vs. 4 filings submitted together on 8 vCPUs (2 active worker pods, 6.4 cores peak) — CPU contention doubled parse time, and full DAG steps added 3–7 minutes per filing._
 

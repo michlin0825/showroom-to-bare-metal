@@ -209,7 +209,7 @@ Our first 200-request sweep in `bench-concurrency.py` — unique ~91-token promp
 
 With Gold's quota lifted, we ran four 4-minute runs at C = 12, 16, 20, and 24 — 3,339/3,339 HTTP 200, 90 s cool-downs — sampling `oc adm top pods -A` every 20 s in `lab_a2_steady_c12..24.json` and `lab_a2_steady_cpu.log`. Splitting Minute 1 Burst from Minutes 2–4 Steady State flipped the verdict:
 
-![FP16 sustained 4-minute concurrency chart comparing red dashed start-up burst p95 600 to 1112 ms above 500 ms SLA against green solid steady-state p95 259 to 397 ms below 500 ms through 24 users with throughput and Peak KV below each tick](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=9)
+![FP16 sustained 4-minute concurrency chart comparing red dashed start-up burst p95 600 to 1112 ms above 500 ms SLA against green solid steady-state p95 259 to 397 ms below 500 ms through 24 users with throughput and Peak KV below each tick](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a2/07-concurrency-sla-knee-chart.png?v=10)
 
 *Figure 4: FP16 4-minute sustained concurrency comparing Minute 1 burst p95 against Minutes 2–4 steady-state p95 and steady throughput.*
 

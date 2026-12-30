@@ -1,9 +1,14 @@
-# Lab A4 — G1 Sovereign Zero-Egress NetworkPolicy (PDPA Art. 8/21 + FSC/MOHW Perimeter)
-# Blocks ALL outbound public internet egress from sr-a4-pdpa-guard pods while allowing:
-#   1. OpenShift CoreDNS (openshift-dns UDP/TCP 53 & 5353)
-#   2. Intra-namespace pod traffic (NemoGuardrails <-> Llama-3.2-3B vLLM <-> Bench Runner)
-#   3. In-cluster MLflow 3.14 Tracking Server (redhat-ods-applications TCP 8443)
-# Apply AFTER all pods in sr-a4-pdpa-guard are Running (so initial image pulls complete).
+# Lab A4 — G1 Sovereign Zero-Egress & vLLM Guardrail-Only Ingress NetworkPolicies (PDPA Art. 21/27)
+# 1. pdpa-zero-egress: Blocks ALL outbound internet egress from sr-a4-pdpa-guard pods while allowing:
+#      - OpenShift CoreDNS (openshift-dns UDP/TCP 53 & 5353)
+#      - Intra-namespace pod traffic (NemoGuardrails <-> Llama-3.2-3B vLLM <-> Bench Runner)
+#      - In-cluster MLflow 3.14 Tracking Server (redhat-ods-applications TCP 8443)
+# 2. vllm-ingress-nemo-only: Locks vLLM predictor port 8080 so ONLY nemo-pdpa-guardrails pods
+#    can reach the GPU — blocking direct bypass even from other pods inside sr-a4-pdpa-guard!
+# 3. pdpa-k8s-api-auth-audit-egress: Allows ONLY nemo-pdpa-guardrails (kube-rbac-proxy TokenReview /
+#    SubjectAccessReview) and pdpa-bench-runner (read-only G8 pod-log sweep) to reach the local
+#    cluster API on private CIDRs (TCP 443/6443) — zero public internet egress, zero GPU pod API access.
+# Apply AFTER initial image pulls and unprotected baseline measurements complete.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -37,3 +42,53 @@ spec:
       ports:
         - protocol: TCP
           port: 8443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vllm-ingress-nemo-only
+  namespace: sr-a4-pdpa-guard
+spec:
+  podSelector:
+    matchLabels:
+      serving.kserve.io/inferenceservice: llama-32-3b-instruct
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: nemo-pdpa-guardrails
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pdpa-k8s-api-auth-audit-egress
+  namespace: sr-a4-pdpa-guard
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - pdpa-bench-runner
+          - nemo-pdpa-guardrails
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-kube-apiserver
+        - ipBlock:
+            cidr: 172.30.0.0/16
+        - ipBlock:
+            cidr: 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443

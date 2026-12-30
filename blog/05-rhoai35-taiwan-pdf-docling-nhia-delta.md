@@ -217,7 +217,7 @@ Keep one benchmark boundary in mind: rasterizing a clean digital PDF is a best-c
 
 Figure 5 compares all four controlled runs alongside both takeaways.
 
-![Controlled 2x2 Traditional Chinese OCR benchmark comparing 200 DPI vs 300 DPI across Direct Tesseract and Docling Pipeline on real NHIA Chapter 9 page 1 showing CJK space stripping lifting Docling from 0 to 5 of 6 clinical phrases and no clear DPI gain on single-page digits](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=7)
+![Controlled 2x2 Traditional Chinese OCR benchmark comparing 200 DPI vs 300 DPI across Direct Tesseract and Docling Pipeline on real NHIA Chapter 9 page 1 showing CJK space stripping lifting Docling from 0 to 5 of 6 clinical phrases and no clear DPI gain on single-page digits](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=8)
 
 _Figure 5: Controlled 2×2 OCR matrix on NHIA Chapter 9 page 1 (989 chars, 118 digits — mostly dates) showing the 0/6 to 5/6 CJK space-strip lift and mixed single-page DPI results._
 

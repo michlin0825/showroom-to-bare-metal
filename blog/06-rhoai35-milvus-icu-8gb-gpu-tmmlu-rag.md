@@ -133,7 +133,7 @@ Most paired comparisons cleared p < 0.05 under exact two-sided McNemar tests:
 
 Figure 4 summarizes the full 60-question benchmark and context split.
 
-![Stratified 60-question Cathay Financial 2882 benchmark chart comparing all six arms showing 120B Chinese BM25 RAG at 63.3% (38/60) with 1 wrong figure vs 3B Chinese BM25 RAG at 51.7% (31/60) with 15 wrong figures at p=0.00012 and 13 of 15 occurring when search missed or hit traps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07a-scale-vs-retrieval-2x2-hero.png?v=9)
+![Stratified 60-question Cathay Financial 2882 benchmark chart comparing all six arms showing 120B Chinese BM25 RAG at 63.3% (38/60) with 1 wrong figure vs 3B Chinese BM25 RAG at 51.7% (31/60) with 15 wrong figures at p=0.00012 and 13 of 15 occurring when search missed or hit traps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07a-scale-vs-retrieval-2x2-hero.png?v=10)
 
 _Figure 4: Exact-number 60-question Cathay 2882 benchmark — 120B cut wrong figures from 15 to 1 (p = 0.00012) and wrong facts from 20 to 2 (p = 0.000008)._
 
@@ -233,7 +233,7 @@ All three Sovereign RAG episodes are now complete: ingestion control plane (Part
 
 In your own RAG tests, how did smaller models behave when search missed — did they refuse cleanly, or invent figures from the top chunk? Share in the comments.
 
-**Series Navigation:** **[<- Previous: Post #05 — Valid Markdown, Wrong Medicine](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** · *Part 06 (You are here)* · **[Next: Post #07 — Stopping Taiwan PDPA Leaks with NeMo Guardrails ->](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)**
+**Series Navigation:** **[<- Previous: Post #05 — Valid Markdown, Wrong Medicine](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** · *Part 06 (You are here)* · **[Next: Post #07 — Stopping Taiwan PDPA Leaks on OpenShift AI 3.5 ->](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI](https://michlin0825.github.io/showroom-to-bare-metal/track-a/06-milvus-icu-8gb-gpu-tmmlu-rag/)

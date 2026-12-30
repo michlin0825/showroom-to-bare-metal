@@ -1,5 +1,9 @@
 # Lab A4 — Lean 25m-CPU In-Cluster Benchmark & Audit Runner (restricted-v2 SCC, UBI9 Python 3.12)
-# Uses pure Python stdlib urllib -> MLflow 3.14 REST API (zero pip install, 100% zero-egress safe!)
+# Least-privilege namespace Role (ZERO ClusterRole/edit!):
+#   - mlflow.kubeflow.org: log metrics/runs in sr-a4-pdpa-guard workspace
+#   - pods & pods/log: read-only G8 live pod-log PII leak sweep & T2 escalation count
+#   - services (nemo-pdpa-guardrails): kube-rbac-proxy SubjectAccessReview auth
+# Pure Python 3.12 stdlib (zero pip install, 100% zero-egress safe; immutable digest pinned).
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -8,9 +12,28 @@ metadata:
   namespace: sr-a4-pdpa-guard
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pdpa-bench-least-priv
+  namespace: sr-a4-pdpa-guard
+rules:
+  - apiGroups: ["mlflow.kubeflow.org"]
+    resources: ["experiments", "runs", "registeredmodels", "datasets"]
+    verbs: ["get", "list", "create", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+  # RHOAI 3.5.7 TrustyAI kube-rbac-proxy scar: the Operator writes `resourceName:` instead of
+  # kube-rbac-proxy's `name:` field in rbac-proxy-config, so SubjectAccessReview evaluates
+  # `verb=get, resource=services, name=""` (namespace-scoped without resourceNames).
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: pdpa-bench-mlflow-edit
+  name: pdpa-bench-least-priv-binding
   namespace: sr-a4-pdpa-guard
 subjects:
   - kind: ServiceAccount
@@ -18,8 +41,8 @@ subjects:
     namespace: sr-a4-pdpa-guard
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: edit
+  kind: Role
+  name: pdpa-bench-least-priv
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -41,13 +64,13 @@ spec:
       serviceAccountName: pdpa-bench-sa
       containers:
         - name: runner
-          image: registry.access.redhat.com/ubi9/python-312:latest
+          image: registry.access.redhat.com/ubi9/python-312@sha256:808aa8b97c56ff055beafc58f3bb37557ec422f97dcb78740434c04586d829a7
           command: ["sleep", "infinity"]
           env:
             - name: VLLM_URL
               value: "http://llama-32-3b-instruct-predictor.sr-a4-pdpa-guard.svc.cluster.local/v1"
             - name: NEMO_URL
-              value: "http://nemo-pdpa-guardrails.sr-a4-pdpa-guard.svc.cluster.local"
+              value: "https://nemo-pdpa-guardrails.sr-a4-pdpa-guard.svc.cluster.local"
             - name: MLFLOW_TRACKING_URI
               value: "https://mlflow.redhat-ods-applications.svc.cluster.local:8443/mlflow"
             - name: MLFLOW_WORKSPACE

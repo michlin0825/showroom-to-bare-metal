@@ -1,5 +1,5 @@
-# Lab A4 (Sovereign NeMo Guardrails & Taiwan PDPA) — Lean 8 vCPU DataScienceCluster (RHOAI 3.5.6)
-# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.6:
+# Lab A4 (Sovereign NeMo Guardrails & Taiwan PDPA) — Lean 8 vCPU DataScienceCluster (RHOAI 3.5.7)
+# Verified against live `oc explain datasciencecluster.spec.components` on RHOAI 3.5.7:
 #   - dashboard, kserve, trustyai (NemoGuardrails CR), mlflowoperator (MLflow 3.14) = Managed
 #   - All 13 unused components Removed to stay safely under 7500m (8 vCPU ESXi Free ceiling)
 ---

@@ -1,5 +1,5 @@
-# Lab A4 (Sovereign NeMo Guardrails & Taiwan PDPA Art. 6) — Lean 8 vCPU RHOAI 3.5 Operator
-# Verified against live OCP 4.20 SNO packagemanifests + RHOAI 3.5.6 (eus-3.5)
+# Lab A4 (Sovereign NeMo Guardrails & Taiwan PDPA) — Lean 8 vCPU RHOAI 3.5 Operator
+# Verified live on VMID 6 (OCP 4.20.43 SNO + rhods-operator.3.5.7 on eus-3.5)
 # Reclaims +1,425m idle CPU vs default 500m x 3 rhods-operator requests
 ---
 apiVersion: v1
@@ -21,7 +21,8 @@ metadata:
   namespace: redhat-ods-operator
 spec:
   channel: eus-3.5
-  installPlanApproval: Automatic
+  installPlanApproval: Manual
+  startingCSV: rhods-operator.3.5.7
   name: rhods-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace
