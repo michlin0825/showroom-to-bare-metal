@@ -27,7 +27,7 @@ Textbook fixed-character RAG pipelines assume documents are flat, static prose. 
 
 > **Testbed & Context at a Glance**
 >
-> - Platform & Worker Stack: Built on the RHOAI 3.5.7 Kubeflow Pipelines v2 (KFP v2) plane from [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) using our UBI 9.7 worker (`rag-worker:ubi9`), Docling 2.159.2, Tesseract 5, Granite 278M, and Milvus 2.5.27. The 4-step DAG runs Stage 1 triage, Stage 2 per-page OCR and Docling parsing, Stage 3 embedding and Milvus upsert, and Stage 4 verification and MLflow logging on an 8 vCPU / 52 GB Single Node OpenShift (SNO) 4.20 lab below Red Hat's 32 vCPU / 128 GiB minimum.
+> - Platform & Worker Stack: Built on the RHOAI 3.5.7 Kubeflow Pipelines v2 (KFP v2) plane from [Part 04](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6) using our UBI 9.7 worker (`rag-worker:ubi9`), Docling 2.159.2, Tesseract 5, Granite 278M, and Milvus 2.5.27. The 4-step DAG runs Stage 1 triage, Stage 2 per-page OCR and Docling parsing, Stage 3 embedding and Milvus upsert, and Stage 4 verification and MLflow logging on an 8 vCPU / 52 GB Single Node OpenShift (SNO) 4.20 lab below Red Hat's 32 vCPU / 128 GiB minimum.
 > - Healthcare Corpus Used as Workload: Untouched public Taiwan NHIA Chapter 9 oncology rules (`nhia-sec9-1151123.pdf`, 109 pages, Republic of China [ROC] date 115/11/23 / 2026-11-23) plus December 2026 Clause 9.67 Ponatinib amendment and price bulletins (`nhia-amend-967-v2-1160101.pdf`, `nhia-price-967-v2-1160101.pdf`, effective 116/01/01 / 2027-01-01). We also rasterized Chapter 9 page 1 at 200 and 300 DPI for controlled OCR testing.
 
 Before diving into each failure mode, the table below separates live cluster proofs from our stand-in harness — a local mock-Milvus Python suite in `15-test-ingestion-lifecycle.py` — and unbuilt production safeguards, all backed by our committed run receipt `lab_a3_results.json`:
@@ -170,7 +170,7 @@ elif stats["domain_profile"] == "nhia" and c_eff > eff_today_roc:
     c["status"] = "scheduled"   # Future rule staged; active rules untouched
 ```
 
-We ran this lab on December 29–30, 2026 and **simulated the January 1 cutover with `as_of_roc_int = 1160101`**. Because Milvus has no in-place field update, Stage 3 embeds and inserts new rows and superseded copies before deleting old active IDs, detailed in [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k). Production clusters should also enforce `effective_date_int <= today_roc_int` at query time so cutovers never depend on batch re-runs.
+We ran this lab on December 29–30, 2026 and **simulated the January 1 cutover with `as_of_roc_int = 1160101`**. Because Milvus has no in-place field update, Stage 3 embeds and inserts new rows and superseded copies before deleting old active IDs, detailed in [Part 04](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6). Production clusters should also enforce `effective_date_int <= today_roc_int` at query time so cutovers never depend on batch re-runs.
 
 Live Milvus 2.5 checks confirmed all three Clause 9.67 phases (Figure 4). Dec 29 staging parked both 9.67 chunks and price rows as `scheduled` while leaving active 115/11/23 chunks untouched. Simulated Jan 1 cutover inserted 116/01/01 as `active` before archiving 115/11/23 as `superseded`. Finally, re-uploading the old 109-page baseline kept 116/01/01 active and forced old 9.67 chunks straight to `superseded`.
 
@@ -235,7 +235,7 @@ Before promoting a healthcare or regulatory document parser into production, run
 4. Future-dated staging & baseline replay: Verify active rules stay untouched before local-timezone cutover and old baselines cannot revive repealed rules.
 5. 2×2 OCR + phrase-match check: Confirm the pipeline strips spaces between Chinese characters while routing scanned dosing or price queries to human review or a vision model.
 
-This healthcare pipeline shares the [RHOAI 3.5 support posture](https://docs.redhat.com/en/documentation/red_hat_openshift_ai/3.5/html/release_notes/index) established in [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k), pairing AI Pipelines GA with Community Docling 2.159.2, Tesseract 5, and standalone Milvus 2.5.27. For hospital clusters, add four production guardrails:
+This healthcare pipeline shares the [RHOAI 3.5 support posture](https://docs.redhat.com/en/documentation/red_hat_openshift_ai/3.5/html/release_notes/index) established in [Part 04](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6), pairing AI Pipelines GA with Community Docling 2.159.2, Tesseract 5, and standalone Milvus 2.5.27. For hospital clusters, add four production guardrails:
 
 > **Production Guardrails Beyond This Benchmark**
 >
@@ -244,11 +244,11 @@ This healthcare pipeline shares the [RHOAI 3.5 support posture](https://docs.red
 > - Human-in-the-Loop or Vision Fallback for Scanned Numbers: Link `chunk_kind == "ocr_text"` results to source PDF pages and route scanned dosing or price queries to pharmacist review or a vision model.
 > - Multi-Chapter Clause Generalization & Deletion Manifests: Generalize `CLAUSE_RE` across all NHIA chapters (`^\d+\.\d+(?:\.\d+)*\.`) and pair full-chapter uploads with deletion manifests.
 
-With healthcare table limits, reading-order binding, rule retirement, and OCR limits verified, **[Part 06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** shifts to Financial Services (Cathay Financial Holding 2882) — covering 7-stage Milvus retrieval, a 60-question 3B vs. 120B matrix, and 8 GB GPU prefix-caching benchmarks.
+With healthcare table limits, reading-order binding, rule retirement, and OCR limits verified, **[Part 06](https://dev.to/michlin0825/when-search-misses-small-models-invent-3b-vs-120b-rag-on-openshift-ai-2666)** shifts to Financial Services (Cathay Financial Holding 2882) — covering 7-stage Milvus retrieval, a 60-question 3B vs. 120B matrix, and 8 GB GPU prefix-caching benchmarks.
 
 Have you ever hand-audited your RAG parser's output on a dense 10-column regulatory or clinical table — and what silent cell merge or column shift surprised you most? Share your war stories in the comments.
 
-**Series Navigation:** **[<- Previous: Post #04 — Six Silent Bugs That Corrupt Your RAG Index](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k)** · *Part 05 (You are here)* · **[Next: Post #06 — When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI ->](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)**
+**Series Navigation:** **[<- Previous: Post #04 — Six Silent Bugs That Corrupt Your RAG Index](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6)** · *Part 05 (You are here)* · **[Next: Post #06 — When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI ->](https://dev.to/michlin0825/when-search-misses-small-models-invent-3b-vs-120b-rag-on-openshift-ai-2666)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://michlin0825.github.io/showroom-to-bare-metal/track-a/05-taiwan-pdf-docling-nhia-delta/)

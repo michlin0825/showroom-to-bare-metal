@@ -2,9 +2,9 @@
 
 Modular, declarative, zero-secret manifests, evaluation harnesses, and committed telemetry adapted from Red Hat Summit 2026's **[rhpds/intelligent-apps-python-rag-showroom](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[rhpds/lb1768-intelligent-apps-rag-automation](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)**, hardened on **OpenShift 4.20.43 SNO (ESXi 8 GPU passthrough) + Red Hat OpenShift AI 3.5.7 (`eus-3.5`) + Milvus 2.5.27 + 1× NVIDIA RTX A1000 (8 GB / 50 W)**.
 
-- **Part 04 (Ingestion Control Plane — Purely Infra):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) · [Markdown source](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
-- **Part 05 (Document Parsing & Temporal Lifecycle — Healthcare NHIA):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) · [Markdown source](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)
-- **Part 06 (Query & Serving Pipeline — FSI Cathay 2882):** [When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4) · [Markdown source](../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)
+- **Part 04 (Ingestion Control Plane — Purely Infra):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6) · [Markdown source](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
+- **Part 05 (Document Parsing & Temporal Lifecycle — Healthcare NHIA):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk) · [Markdown source](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)
+- **Part 06 (Query & Serving Pipeline — FSI Cathay 2882):** [When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI](https://dev.to/michlin0825/when-search-misses-small-models-invent-3b-vs-120b-rag-on-openshift-ai-2666) · [Markdown source](../../blog/06-rhoai35-milvus-icu-8gb-gpu-tmmlu-rag.md)
 
 ---
 

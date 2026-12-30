@@ -314,7 +314,7 @@ Figure 5 pairs Gold TTFT with separate-run pod CPU:
 
 > **Production Guardrails Beyond This Benchmark**
 >
-> - **Cloud Data Sovereignty:** External-authorized Gold users can still send confidential prompts off-cluster without egress DLP, covered with NeMo Guardrails in [Post #07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7).
+> - **Cloud Data Sovereignty:** External-authorized Gold users can still send confidential prompts off-cluster without egress DLP, covered with NeMo Guardrails in [Post #07](https://dev.to/michlin0825/stopping-taiwan-pdpa-leaks-on-openshift-ai-35-2bie).
 > - **GitOps & HA:** Package these YAMLs in OpenShift GitOps, replace the status shim with MetalLB or F5/HAProxy, run HA Kuadrant and PostgreSQL on infra nodes, and sync OIDC groups.
 
 ### Day-0 Production Checklist

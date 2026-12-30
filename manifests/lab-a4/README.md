@@ -2,7 +2,7 @@
 
 Modular, declarative, zero-secret manifests and the 4-way Pure Taiwan PDPA benchmark harness for **Post #07** (*"Showroom to Bare Metal"*).
 
-- **Deep Dive Article (Dev.to):** [Stopping Taiwan PDPA Leaks on OpenShift AI 3.5](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) ([Markdown source](../../blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md))
+- **Deep Dive Article (Dev.to):** [Stopping Taiwan PDPA Leaks on OpenShift AI 3.5](https://dev.to/michlin0825/stopping-taiwan-pdpa-leaks-on-openshift-ai-35-2bie) ([Markdown source](../../blog/07-rhoai35-nemo-guardrails-taiwan-pdpa.md))
 - **Full Retina Edition (GitHub Pages):** [Track A · Post #07](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/)
 - **Stack (100% Non-PRC & Strategic RHOAI 3.5.7):** TrustyAI Operator (`trustyai: Managed`) reconciling `NemoGuardrails` `v1alpha1` (`default: true` on `pdpa-cascade`) with `kube-rbac-proxy` (`443 -> 8443`, `reencrypt`), Llama-3.2-3B-Instruct (vLLM v0.24.0, 0 MiB extra GPU VRAM for Guardrails), 3 kernel-enforced `NetworkPolicy` objects (`pdpa-zero-egress`, `vllm-ingress-nemo-only`, `pdpa-k8s-api-auth-audit-egress`), digest-pinned UBI9 Python 3.12 runner (zero runtime `pip install`), fail-closed keyed HMAC-SHA256 audit logging (`pdpa-audit-hmac` Secret), and embedded MLflow 3.14.
 

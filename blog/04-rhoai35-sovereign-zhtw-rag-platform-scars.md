@@ -245,11 +245,11 @@ Every cluster component maps cleanly to Red Hat's RHOAI 3.5 support posture:
 > - **Production Storage & Eventing:** Replace archived MinIO CE with Red Hat ODF or enterprise S3; promote the 25m webhook to Kafka + KEDA above 100 uploads/sec.
 > - **Entitled UBI 9 Builds & Dedicated Pools:** Mirror EPEL/RHEL packages through Satellite and Quay with Clair scans, and autoscale dedicated ingestion nodes away from live vLLM GPUs.
 
-With all six silent data-integrity bugs closed and our ingestion control plane audited, [Part 05](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) shifts purely to Healthcare (NHIA) data engineering — tackling 100-cell TableFormer audits, reading-order table binding, single/multi-clause/full-chapter retirement, and a 2×2 CJK OCR matrix comparing 200 vs. 300 DPI across Direct Tesseract and Docling.
+With all six silent data-integrity bugs closed and our ingestion control plane audited, [Part 05](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk) shifts purely to Healthcare (NHIA) data engineering — tackling 100-cell TableFormer audits, reading-order table binding, single/multi-clause/full-chapter retirement, and a 2×2 CJK OCR matrix comparing 200 vs. 300 DPI across Direct Tesseract and Docling.
 
 When hardening RAG ingestion on Kubernetes, which silent failure bit your team first — dropped webhook events, write-order corruption during retries, or broad pipeline-runner RBAC? Share your experience in the comments.
 
-**Series Navigation:** **[<- Previous: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)** · *Part 04 (You are here)* · **[Next: Post #05 — Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG ->](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)**
+**Series Navigation:** **[<- Previous: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)** · *Part 04 (You are here)* · **[Next: Post #05 — Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG ->](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://michlin0825.github.io/showroom-to-bare-metal/track-a/04-sovereign-zhtw-rag-platform/)

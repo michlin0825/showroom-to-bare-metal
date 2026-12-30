@@ -19,7 +19,7 @@ In this walkthrough, we built a programmable NVIDIA NeMo Guardrails perimeter on
 
 Business sign-off tests retrieval quality. Passing a bank or hospital CISO review in Taipei asks a sharper question about where sensitive text travels.
 
-Coming off our Traditional Chinese (zh-TW) RAG build in [Posts #04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) through [#06](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4), we put three realistic privacy scenarios on the table:
+Coming off our Traditional Chinese (zh-TW) RAG build in [Posts #04](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6) through [#06](https://dev.to/michlin0825/when-search-misses-small-models-invent-3b-vs-120b-rag-on-openshift-ai-2666), we put three realistic privacy scenarios on the table:
 
 1. A clinician pastes a patient's lung-cancer and EGFR genetic chart with **no ID number anywhere in the text** and asks for a summary.
 2. A customer enters a Taiwan National ID in full-width letters and digits (Ａ１２３４５６７８９) next to a warehouse clerk checking a look-alike product SKU (A123456788).
@@ -36,7 +36,7 @@ In Taiwan's regulated enterprises, these controls map directly to **Taiwan PDPA*
 
 Technical guardrails enforce confidentiality, purpose boundaries, and log hygiene. Legal basis, consent workflows, and retention schedules remain separate organizational controls.
 
-Figure 1 shows the complete two-phase perimeter verified on RHOAI 3.5.7:
+Figure 1 shows the two-phase perimeter verified on RHOAI 3.5.7:
 
 ![Sovereign NeMo Guardrails architecture on OpenShift AI 3.5.7 showing Phase 1 authenticated ingress and two-tier CPU input rails and Phase 2 isolated 8 GB GPU vLLM inference output scrubbing and keyed HMAC audit into MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a4/00-a4-guardrails-architecture.png?v=7)
 
@@ -293,7 +293,7 @@ Yet stateless prompt-and-response guardrails still cannot govern multi-step work
 
 When your team deployed AI guardrails on Kubernetes or OpenShift, did default container logs, per-request options, or RAG chunks surprise you in testing? Share what slipped past your first audit in the comments.
 
-**Series Navigation:** **[<- Previous: Post #06 — When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI](https://dev.to/michlin0825/data-engineering-beats-parameter-count-milvus-25-icu-hybrid-rag-8-gb-gpu-prefix-caching--3ie4)** · *Part 07 (You are here)* · **[Next: Post #08 — Debugging Silent HTTP 200 Failures in Enterprise AI Agents ->](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp)**
+**Series Navigation:** **[<- Previous: Post #06 — When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI](https://dev.to/michlin0825/when-search-misses-small-models-invent-3b-vs-120b-rag-on-openshift-ai-2666)** · *Part 07 (You are here)* · **[Next: Post #08 — Debugging Silent HTTP 200 Failures in Enterprise AI Agents ->](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-ai-agents-on-openshift-ai-35-72h)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Stopping Taiwan PDPA Leaks on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/07-nemo-guardrails-taiwan-pdpa/)

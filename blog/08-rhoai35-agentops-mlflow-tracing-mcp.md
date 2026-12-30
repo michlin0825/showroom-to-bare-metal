@@ -254,7 +254,7 @@ Every one of those looked fine until we pushed harder. So don't ask whether your
 
 When your team moved AI agents onto self-hosted Kubernetes, which seam bit first — lost approvals on pod kills, database ownership gaps, or connection-pool deadlocks? Share your war stories below.
 
-**Series Navigation:** **[<- Previous: Post #07 — Stopping Taiwan PDPA Leaks on OpenShift AI 3.5](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)** · *Part 08 (Track A Finale — You are here)*
+**Series Navigation:** **[<- Previous: Post #07 — Stopping Taiwan PDPA Leaks on OpenShift AI 3.5](https://dev.to/michlin0825/stopping-taiwan-pdpa-leaks-on-openshift-ai-35-2bie)** · *Part 08 (Track A Finale — You are here)*
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Sovereign AgentOps on OpenShift AI 3.5: MLflow 3.14 Tracing, PostgresSaver HITL, & Read-Only MCP](https://michlin0825.github.io/showroom-to-bare-metal/track-a/08-agentops-mlflow-tracing-mcp/)

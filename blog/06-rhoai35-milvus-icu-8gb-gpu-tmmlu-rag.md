@@ -19,7 +19,7 @@ Testing **60 difficulty-stratified questions** against Cathay Financial Holding 
 
 On a 200K-token cloud API, stuffing 10 loose PDF chunks into a prompt hides weak retrieval behind a larger token bill. On an 8 GB on-premises GPU, there is zero slack: Llama-3.2-3B-Instruct and its KV cache (`--max-model-len=2048`) already occupy 7,475 / 8,188 MiB, so sloppy chunking crashes immediately with HTTP 400.
 
-Here in the Query & Serving Pipeline — building on [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) and [Part 05](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) — we evaluate every retrieval hop symmetrically, wire the winning retriever directly into both models, and separate what happens when search succeeds versus when search misses. Every open weight in the stack (`granite-embedding-278m-multilingual`, `mmarco-mMiniLMv2`, Llama-3.2-3B, and Nemotron 120B) reflects common Taiwan banking internal supply-chain preferences for non-PRC weights and offline execution; full component swap notes live in the manifests README linked below.
+Here in the Query & Serving Pipeline — building on [Part 04](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6) and [Part 05](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk) — we evaluate every retrieval hop symmetrically, wire the winning retriever directly into both models, and separate what happens when search succeeds versus when search misses. Every open weight in the stack (`granite-embedding-278m-multilingual`, `mmarco-mMiniLMv2`, Llama-3.2-3B, and Nemotron 120B) reflects common Taiwan banking internal supply-chain preferences for non-PRC weights and offline execution; full component swap notes live in the manifests README linked below.
 
 > **Testbed & Context at a Glance**
 >
@@ -204,7 +204,7 @@ Every evaluation arm lands in OpenShift AI's managed MLflow 3.14 ledger (`cathay
 
 _Figure 7: Live RHOAI 3.5.7 MLflow 3.14 ledger (`cathay-2882-rag-evals`) — showing all six `current` exact-number arms, `real_passed_48` vs. `trap_refused_12`, and blank recall on No-RAG baselines._
 
-Even at 63.3% (38/60) with 12/12 trap refusals, single-pass RAG still stops short of regulated production on its own. Unlabeled table chunks and 520-char trimming capped recall at 58.3%. Meanwhile, raw RAG lacks Taiwan Personal Data Protection Act (PDPA) Article 6 screening — tackled in [Part 07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) — and multi-page reconciliation moves to our LangGraph + Model Context Protocol (MCP) agent in [Part 08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp).
+Even at 63.3% (38/60) with 12/12 trap refusals, single-pass RAG still stops short of regulated production on its own. Unlabeled table chunks and 520-char trimming capped recall at 58.3%. Meanwhile, raw RAG lacks Taiwan Personal Data Protection Act (PDPA) Article 6 screening — tackled in [Part 07](https://dev.to/michlin0825/stopping-taiwan-pdpa-leaks-on-openshift-ai-35-2bie) — and multi-page reconciliation moves to our LangGraph + Model Context Protocol (MCP) agent in [Part 08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-ai-agents-on-openshift-ai-35-72h).
 
 ---
 
@@ -229,11 +229,11 @@ Our external 120B NVIDIA NIM endpoint sits outside the cluster strictly as a par
 > - Workload-Routed Scale & GPU Reranking: Keep plain-text lookups on `chinese` BM25 (3.5 ms) + compact models; route statutory KPIs, executive rosters, and missing-detail queries to on-prem 70B–120B models on L40S/H100 GPUs.
 > - Multi-Issuer Regression Suites: Expanding to 4–5 issuers in a pre-committed suite validates cross-company generalization before promotion.
 
-All three Sovereign RAG episodes are now complete: ingestion control plane (Part 04), healthcare parsing (Part 05), and query serving (Part 06). Next, [Part 07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) stops Taiwan PDPA Article 6 leaks at the model boundary with NVIDIA NeMo Guardrails.
+All three Sovereign RAG episodes are now complete: ingestion control plane (Part 04), healthcare parsing (Part 05), and query serving (Part 06). Next, [Part 07](https://dev.to/michlin0825/stopping-taiwan-pdpa-leaks-on-openshift-ai-35-2bie) stops Taiwan PDPA Article 6 leaks at the model boundary with NVIDIA NeMo Guardrails.
 
 In your own RAG tests, how did smaller models behave when search missed — did they refuse cleanly, or invent figures from the top chunk? Share in the comments.
 
-**Series Navigation:** **[<- Previous: Post #05 — Valid Markdown, Wrong Medicine](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402)** · *Part 06 (You are here)* · **[Next: Post #07 — Stopping Taiwan PDPA Leaks on OpenShift AI 3.5 ->](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7)**
+**Series Navigation:** **[<- Previous: Post #05 — Valid Markdown, Wrong Medicine](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk)** · *Part 06 (You are here)* · **[Next: Post #07 — Stopping Taiwan PDPA Leaks on OpenShift AI 3.5 ->](https://dev.to/michlin0825/stopping-taiwan-pdpa-leaks-on-openshift-ai-35-2bie)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI](https://michlin0825.github.io/showroom-to-bare-metal/track-a/06-milvus-icu-8gb-gpu-tmmlu-rag/)
