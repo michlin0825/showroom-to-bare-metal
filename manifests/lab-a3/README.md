@@ -20,6 +20,17 @@ Modular, declarative, zero-secret manifests, evaluation harnesses, and committed
 
 *(Zero Fedora 40 EOL, zero AGPL `pymupdf`, zero public MinIO or vLLM Routes — ClusterIP-only — and least-privilege `rag-mlflow-writer` RBAC verified via `oc auth can-i` and Kubernetes `SubjectAccessReview`.)*
 
+### Component Swap Trade-Offs (Referenced by Post #06)
+
+| Pipeline Hop | Active Component (RHOAI 3.5 Tier) | Alternatives & Trade-Offs |
+| :--- | :--- | :--- |
+| **Keyword Search** | Milvus 2.5 `chinese` BM25 (Community / Self-Managed) | Avoids dual-DB sync drift vs. Elasticsearch on 52 GB SNO; dictionary segmentation fixes default 0% Chinese recall (SLA teams pair Zilliz or OpenSearch/pgvector) |
+| **Semantic Embedder** | `granite-embedding-278m-multilingual` (Apache 2.0, US) | Fits non-PRC open-weight policies (over `BAAI/bge-m3`) while keeping embeddings offline on CPU with zero GPU VRAM tax |
+| **Reranker** | `mmarco-mMiniLMv2-L12-H384-v1` (Apache 2.0, EU) | Same non-PRC offline posture (over `bge-reranker-v2-m3` or Cohere API); skipped on CPU after proving +1.17 s cost for +1/48 net hit |
+| **Serving & Ledger** | KServe + vLLM (GA) · MLflow 3.14 (Managed since 3.4) | OCI-packaged Llama-3.2-3B ModelCar fits 8 GB VRAM; on enterprise L40S/H100 clusters, the same RHOAI ServingRuntime scales to 70B–120B on-premises |
+
+*(Full CLI scorecard snapshot archived in `../../assets/a3/09-plane2-live-scorecard-terminal.png`.)*
+
 ---
 
 ## Committed Live Telemetry (`lab_a3_results.json`)
