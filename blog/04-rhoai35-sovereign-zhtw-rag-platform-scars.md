@@ -1,15 +1,15 @@
 ---
 title: "Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index"
 published: true
-description: "Hardening an event-driven RAG ingestion plane on RHOAI 3.5.6: 6 silent data-integrity bugs, live pod-kill PVC MinIO retries, UBI 9.7 Docling, Dual-SA RBAC + NetworkPolicy, Granite 6.63x CPU speedup, and AWS Taipei Bedrock reality check."
+description: "Hardening an event-driven RAG ingestion plane on RHOAI 3.5.7: 6 silent data-integrity bugs, live pod-kill PVC MinIO retries, UBI 9.7 Docling, Dual-SA RBAC + NetworkPolicy, Granite 6.63x CPU speedup, and AWS Taipei Bedrock reality check."
 tags: openshift, ai, rag, kubernetes
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/04-cover.png?v=8
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/04-cover.png?v=9
 ---
 
 The first upload crashed with a database error — and that was the easy kind of failure. The dangerous ones returned success: scanned pages skipped, a repealed rule brought back to life, a filing dropped behind an HTTP 200, and mid-write crashes that erased active rules.
 
-On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.6 node, we hardened an event-driven ingestion plane onto Red Hat UBI 9.7 with zero public storage or model Routes, webhook NetworkPolicy isolation, a durable PVC retry queue, and a transparent Dual-ServiceAccount RBAC audit. Our committed adversarial harness (`15-test-ingestion-lifecycle.py`) plus live cluster retries verified **six failures that look like success** alongside **four failures you notice**.
+On our 8 vCPU / 8 GB GPU Red Hat OpenShift AI (RHOAI) 3.5.7 node, we hardened an event-driven ingestion plane onto Red Hat UBI 9.7 with zero public storage or model Routes, webhook NetworkPolicy isolation, a durable PVC retry queue, and a transparent Dual-ServiceAccount RBAC audit. Our committed adversarial harness (`15-test-ingestion-lifecycle.py`) plus live cluster retries verified **six failures that look like success** alongside **four failures you notice**.
 
 *(Part 04 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 1 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -21,7 +21,7 @@ Batch document ingestion and live user Q&A have opposite resource profiles. Corp
 
 > **Testbed & Context at a Glance**
 >
-> - Hardware & Platform: Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 on ESXi 8 with 8 vCPU, 52 GB RAM, and 1× 8 GB NVIDIA RTX A1000 passthrough, running RHOAI 3.5.6 (`eus-3.5`), Kubeflow Pipelines v2 (KFP v2), embedded MLflow 3.14.0, standalone Milvus 2.5.27, ClusterIP-only MinIO S3, and Logical Volume Manager Storage (LVMS). This node sits below Red Hat's 32 vCPU / 128 GiB SNO minimum and serves strictly as an engineering proving ground.
+> - Hardware & Platform: Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 on ESXi 8 with 8 vCPU, 52 GB RAM, and 1× 8 GB NVIDIA RTX A1000 passthrough, running RHOAI 3.5.7 (`eus-3.5`), Kubeflow Pipelines v2 (KFP v2), embedded MLflow 3.14.0, standalone Milvus 2.5.27, ClusterIP-only MinIO S3, and Logical Volume Manager Storage (LVMS). This node sits below Red Hat's 32 vCPU / 128 GiB SNO minimum and serves strictly as an engineering proving ground.
 > - Ingestion Payloads: One KFP v2 DAG routes `fsc/` Taiwan financial filings by 4-digit issuer ticker and `nhia/` National Health Insurance Administration (NHIA) notices. This post covers control-plane infrastructure; healthcare parsing lives in Part 05 and financial retrieval in Part 06.
 
 Every failure we hit fell into two buckets: **four failures you notice** (crashing or stalling visibly), and **six failures that look like success** (exiting zero while corrupting the vector index):
@@ -35,9 +35,9 @@ Every failure we hit fell into two buckets: **four failures you notice** (crashi
 
 Figure 1 maps the event-driven ingestion plane across both phases.
 
-![Plane 1 Event-Driven Sovereign Ingestion Architecture on OpenShift AI 3.5.6 showing MinIO S3 split with PVC retry queue, 25m Python webhook with NetworkPolicy, KFP v2 DSPA with MariaDB latin1 ASCII escapes, and 4-step UBI 9.7 worker DAG with insert-before-delete persistence to Milvus 2.5 and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=10)
+![Plane 1 Event-Driven Sovereign Ingestion Architecture on OpenShift AI 3.5.7 showing MinIO S3 split with PVC retry queue, 25m Python webhook with NetworkPolicy, KFP v2 DSPA with MariaDB latin1 ASCII escapes, and 4-step UBI 9.7 worker DAG with insert-before-delete persistence to Milvus 2.5 and MLflow 3.14](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00a-plane1-ingestion-architecture.png?v=11)
 
-_Figure 1: Event-driven ingestion architecture on RHOAI 3.5.6 — splitting landing and artifact S3 buckets, isolating `mariadb-dspa` (latin1) from native UTF-8 Milvus 2.5, and keeping ingestion on CPU._
+_Figure 1: Event-driven ingestion architecture on RHOAI 3.5.7 — splitting landing and artifact S3 buckets, isolating `mariadb-dspa` (latin1) from native UTF-8 Milvus 2.5, and keeping ingestion on CPU._
 
 ---
 
@@ -112,7 +112,7 @@ _Figure 2: Direct schema check — `mariadb-dspa` enforces latin1 on `PipelineRu
   - Cast `.float()` (float32, 512 tokens): **9.76 s** (4.73× faster on native AVX2 float32)
   - FP32 + 384-token cap: **6.96 s** (1.40× further gain, **6.63× combined**) while keeping 100% of the 8 GB GPU free for serving.
 
-![Isolated 3-arm CPU micro-benchmark for IBM Granite 278M on Intel i9-13900HK showing bfloat16 at 512 tokens taking 46.11 s, float32 at 512 tokens dropping to 9.76 s (4.73x faster), and float32 at 384 tokens reaching 6.96 s (6.63x total)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06b-granite-cpu-tuning-chart.png?v=4)
+![Isolated 3-arm CPU micro-benchmark for IBM Granite 278M on Intel i9-13900HK showing bfloat16 at 512 tokens taking 46.11 s, float32 at 512 tokens dropping to 9.76 s (4.73x faster), and float32 at 384 tokens reaching 6.96 s (6.63x total)](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06b-granite-cpu-tuning-chart.png?v=5)
 
 _Figure 3: Isolated 16-chunk CPU micro-benchmark on Intel i9-13900HK — casting bfloat16 to float32 delivers 4.73× speedup, and capping `max_seq_length` at 384 adds 1.40× (6.63× total)._
 
@@ -168,7 +168,7 @@ Auditing **both** ServiceAccounts on the cluster exposed an important OpenShift 
 
 Figure 4 shows the on-cluster footprint, Dual-SA RBAC truth, NetworkPolicy enforcement, and S3 bucket split.
 
-![Live terminal proof showing kfp-s3-webhook at 1m CPU, Dual-SA RBAC audit contrasting kfp-s3-webhook secrets=no against pipeline-runner-dspa secrets=yes, NetworkPolicy blocking unauthorized pods, zero public routes, and separated MinIO buckets](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/10-webhook-25m-and-s3-split-cli.png?v=5)
+![Live terminal proof showing kfp-s3-webhook at 1m CPU, Dual-SA RBAC audit contrasting kfp-s3-webhook secrets=no against pipeline-runner-dspa secrets=yes, NetworkPolicy blocking unauthorized pods, zero public routes, and separated MinIO buckets](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/10-webhook-25m-and-s3-split-cli.png?v=6)
 
 _Figure 4: ClusterIP audit — 25m webhook footprint, honest Dual-SA RBAC (`kfp-s3-webhook` vs. `pipeline-runner-dspa`), enforced NetworkPolicy, zero public Routes, and separated MinIO buckets._
 
@@ -180,9 +180,9 @@ Naive capacity plans multiply one solo filing's Docling speed linearly across 20
 
 We submitted four real filings concurrently — 284 total pages across TSMC 92p, Cathay 82p, Cathay CPA OCR 1p, and NHIA Ch. 9 109p — through `kfp-s3-webhook` on our 8 vCPU node and compared them against one solo NHIA Ch. 9 baseline. Direct `oc adm top pods` sampling showed **up to two heavy `rag-worker` pods parsing or embedding simultaneously**. Natural DAG phase staggering under 50m CPU requests and 4-core / 6 GiB limits kept peak use at 6.4 cores — roughly 3.2 cores and 2.3 GiB RAM per active worker — without OOM (Figure 5).
 
-![Live Red Hat OpenShift AI 3.5.6 Pipelines Runs view filtered to the four concurrent v3-hardened UBI 9 runs showing nhia-sec9 at 9m 15s, tsmc-2330 at 18m 12s, cathay-cpa-ocr at 3m 54s, and cathay-2882 at 15m 21s all Complete](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/02-kfp-v2-runs-multi-industry.png?v=3)
+![Live Red Hat OpenShift AI 3.5.7 Pipelines Runs view filtered to the four concurrent v3-hardened UBI 9 runs showing nhia-sec9 at 9m 15s, tsmc-2330 at 18m 12s, cathay-cpa-ocr at 3m 54s, and cathay-2882 at 15m 21s all Complete](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/02-kfp-v2-runs-multi-industry.png?v=3)
 
-_Figure 5: RHOAI 3.5.6 Pipelines dashboard showing all four concurrent hardened UBI 9 runs completing with zero OOM._
+_Figure 5: RHOAI 3.5.7 Pipelines dashboard showing all four concurrent hardened UBI 9 runs completing with zero OOM._
 
 Comparing that single solo run against our single 4-filing burst (`lab_a3_results.json`) illustrates both sizing traps clearly:
 
@@ -196,7 +196,7 @@ Comparing that single solo run against our single 4-filing burst (`lab_a3_result
 
 Even with only two heavy parser pods active at peak on 8 vCPUs, the identical 109-page PDF stretched from 2.3 to 4.6 minutes of parse time (**2.02× slower**), and full-DAG execution added 2.4 to 7.4 minutes per filing on top of Docling. Even 1-page Cathay CPA took 3.9 min because per-step pod startup, model loads, and full-page CJK OCR all ran under CPU contention. Dense table layouts like Cathay 82p at 10.1 min also cost more than twice as much per page as clean text like NHIA 109p at 4.6 min. Figure 6 visualizes both gaps.
 
-![Concurrent ingestion chart comparing NHIA Ch. 9 solo (2.3m parse / 6.2m full DAG) vs 4 filings submitted together (4.6m parse / 9.3m full DAG), Cathay 82p (10.1m / 15.4m), and TSMC 92p (10.8m / 18.2m wall clock) with 2 active worker pods peaking at 6.4 cores](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06a-burst-sizing-chart.png?v=4)
+![Concurrent ingestion chart comparing NHIA Ch. 9 solo (2.3m parse / 6.2m full DAG) vs 4 filings submitted together (4.6m parse / 9.3m full DAG), Cathay 82p (10.1m / 15.4m), and TSMC 92p (10.8m / 18.2m wall clock) with 2 active worker pods peaking at 6.4 cores](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/06a-burst-sizing-chart.png?v=5)
 
 _Figure 6: Single solo vs. 4 filings submitted together on 8 vCPUs (2 active worker pods, 6.4 cores peak) — CPU contention doubled parse time, and full DAG steps added 3–7 minutes per filing._
 
@@ -208,7 +208,7 @@ _Figure 6: Single solo vs. 4 filings submitted together on 8 vCPUs (2 active wor
 
 Teams coming from AWS often ask why database charsets or UBI OCR builds never surface on Amazon Bedrock. While `bedrock-runtime.ap-east-2.amazonaws.com` runs in Taipei ([AWS Bedrock Endpoints](https://docs.aws.amazon.com/general/latest/gr/bedrock.html)), many flagship models use Global or Cross-Region profiles that can route outside Taiwan ([Inference Profiles](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference-support.html)), and [Bedrock Knowledge Bases](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-supported.html) parity lags older Regions. Taiwan's Financial Supervisory Commission (FSC) governs cloud outsourcing under Articles 18–19 — last amended April 13, 2026 via 金管銀外字第11502708171號 — requiring prior approval mainly for material overseas consumer financial systems alongside local backup, KMS control, and exit plans. When strict in-country residency, non-PRC model policies, or fixed-capacity TCO push teams on-premises, the trade-off looks like this:
 
-| Engineering Layer | AWS Bedrock & OpenSearch Serverless | Self-Hosted RHOAI 3.5.6 Equivalent |
+| Engineering Layer | AWS Bedrock & OpenSearch Serverless | Self-Hosted RHOAI 3.5.7 Equivalent |
 | :--- | :--- | :--- |
 | Control plane & residency | Managed UTF-8 metadata; verify in-Region vs. Global routing per model in ap-east-2 | Platform team owns DB charsets, UBI 9 builds, and sizing; 100% of bytes stay on-premises |
 | Tables & scanned PDFs | [Bedrock Knowledge Bases](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-build.html) extracts plain text by default; dense tables or scans need FM Parser or Data Automation | Local Docling 2.x (MIT) + Tesseract 5 (Apache 2.0) in KFP v2 pods with zero per-page SaaS fees |

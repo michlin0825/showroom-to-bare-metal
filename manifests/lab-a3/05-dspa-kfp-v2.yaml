@@ -1,5 +1,5 @@
 # Lab A3 — DataSciencePipelinesApplication (KFP v2) tuned for 8 vCPU Bare-Metal SNO
-# Verified live via `oc explain dspa.spec` on RHOAI 3.5.6:
+# Verified live via `oc explain dspa.spec` on RHOAI 3.5.7:
 #   - Native RHOAI 3.5 MLflow integration (`mlflow.integrationMode: AUTODETECT`)
 #   - Lean 25m CPU request per DSPA component (~175m total vs ~2,000m default!)
 #   - Internal MinIO S3 (pipelines bucket) + managed MariaDB on LVMS (5Gi)
@@ -67,7 +67,7 @@ spec:
         memory: 512Mi
   scheduledWorkflow:
     deploy: true
-    # RHOAI 3.5.6 Battle Scar: minimal UBI scheduledworkflow image lacks tzdata
+    # RHOAI 3.5.7 Battle Scar: minimal UBI scheduledworkflow image lacks tzdata
     # ("unknown time zone Asia/Taipei" -> CrashLoopBackOff); must remain UTC!
     cronScheduleTimezone: UTC
     resources:

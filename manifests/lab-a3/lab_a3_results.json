@@ -1,5 +1,13 @@
 {
   "schema_version": "lab-a3-v4-fsi-2882",
+  "cluster_receipt": {
+    "vmid": 5,
+    "namespace": "sr-a3-rag-zhtw",
+    "ocp_version": "4.20.43",
+    "rhoai_csv": "rhods-operator.3.5.7",
+    "rhoai_csv_created": "2026-12-27T18:38:01Z",
+    "verified_live_at": "2026-12-30T17:45:40+08:00"
+  },
   "corpus": "Cathay Financial Holdings (2882) 2025 Annual Report (82p) + 1p Scanned CPA Audit Report (p.48)",
   "ablation_6stage": {
     "std_bm25": {

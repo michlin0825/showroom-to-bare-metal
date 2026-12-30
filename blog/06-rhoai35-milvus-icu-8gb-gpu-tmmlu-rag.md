@@ -1,15 +1,15 @@
 ---
 title: "When Search Misses, Small Models Invent: 3B vs. 120B RAG on OpenShift AI"
 published: true
-description: "Stratified 60-question Cathay Financial (2882) RAG benchmark on OpenShift AI 3.5.6: when chinese BM25 (3.5 ms) misses or hits traps, local 3B invented 13 wrong figures (15 vs 1 total, p=0.00012; 20 vs 2 facts, p=0.000008), while both models did well when the answer was sent."
+description: "Stratified 60-question Cathay Financial (2882) RAG benchmark on OpenShift AI 3.5.7: when chinese BM25 (3.5 ms) misses or hits traps, local 3B invented 13 wrong figures (15 vs 1 total, p=0.00012; 20 vs 2 facts, p=0.000008), while both models did well when the answer was sent."
 tags: openshift, ai, rag, benchmarks
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/06-cover.png?v=7
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/06-cover.png?v=8
 ---
 
 We gave two models the exact same retrieved pages from a bank's annual report. When the answer sat inside the retrieved text, both models did reasonably well. When search missed or a requested detail was absent, the large model almost always refused — while the small model invented another subsidiary's revenue, wrong executives, and a 32.6% non-performing loan ratio that would signal bank insolvency.
 
-Testing **60 difficulty-stratified questions** against Cathay Financial Holding (2882) on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where compact models actually break in enterprise RAG. Milvus's built-in Chinese BM25 matched a 1.16-second hybrid reranker at 330× lower latency (**3.5 ms**). Across identical retrieved chunks, a local 8 GB 3B model produced **15 wrong figures** and **20 wrong facts total**, counting misnamed roles, versus **1 wrong figure** and **2 wrong facts** for a 120B model (**p = 0.00012**). Thirteen of 3B's 15 wrong figures occurred when the answer was missing from the sent text.
+Testing **60 difficulty-stratified questions** against Cathay Financial Holding (2882) on Red Hat OpenShift AI (RHOAI) 3.5.7 exposed where compact models actually break in enterprise RAG. Milvus's built-in Chinese BM25 matched a 1.16-second hybrid reranker at 330× lower latency (**3.5 ms**). Across identical retrieved chunks, a local 8 GB 3B model produced **15 wrong figures** and **20 wrong facts total**, counting misnamed roles, versus **1 wrong figure** and **2 wrong facts** for a 120B model (**p = 0.00012**). Thirteen of 3B's 15 wrong figures occurred when the answer was missing from the sent text.
 
 *(Part 06 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 3 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -23,14 +23,14 @@ Here in the Query & Serving Pipeline — building on [Part 04](https://dev.to/mi
 
 > **Testbed & Context at a Glance**
 >
-> - Hardware & Serving Stack: Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 on ESXi 8 (8 vCPU, 52 GB RAM, 1× 8 GB / 50 W RTX A1000 passthrough) with RHOAI 3.5.6, Milvus 2.5.27, Granite 278M, CPU mMARCO reranker, vLLM v0.24.0 (Llama-3.2-3B-Instruct), and MLflow 3.14.0. This lab runs below Red Hat's 32 vCPU / 128 GiB SNO minimum; our external 120B arm calls NVIDIA Inference Microservices (NIM, `nvidia/nemotron-3.5-super-vl-120b-a12b`, 120B total / ~12B active MoE parameters) on identical chunks.
+> - Hardware & Serving Stack: Minisforum MS-01 running Single Node OpenShift (SNO) 4.20 on ESXi 8 (8 vCPU, 52 GB RAM, 1× 8 GB / 50 W RTX A1000 passthrough) with RHOAI 3.5.7, Milvus 2.5.27, Granite 278M, CPU mMARCO reranker, vLLM v0.24.0 (Llama-3.2-3B-Instruct), and MLflow 3.14.0. This lab runs below Red Hat's 32 vCPU / 128 GiB SNO minimum; our external 120B arm calls NVIDIA Inference Microservices (NIM, `nvidia/nemotron-3.5-super-vl-120b-a12b`, 120B total / ~12B active MoE parameters) on identical chunks.
 > - Workload & Provenance: Cathay Financial Holding (2882) 2025 Annual Report (`cathay-2882-2025-annual.pdf`, 82 pages) plus its 1-page 200-DPI scanned Certified Public Accountant (CPA) audit report (`cathay-2882-cpa-scanned-ocr.pdf`, p.48). We committed all 60 questions (`cathay_2882_eval_60.json`: 48 real + 12 realistic traps) before this run; 20 came from our first run, and 40 (`HO-11..HO-50`) were brand-new and unseen. We later fixed a grading bug and regraded every saved answer uniformly. This test pairs one 3B model and one 120B model from different families, so parameter count may not be the only factor.
 
 Figure 1 maps the unified 5-step active fast path tested end to end across all 60 queries.
 
-![Query and serving pipeline architecture on OpenShift AI 3.5.6 showing active 5-step path with scalar pre-filter, Milvus chinese BM25 at 3.5 ms, row-aware context cap, 8 GB vLLM 3B vs external 120B NIM refusal gate, stateful MLflow 3.14 audit ledger, and bypassed CPU mMARCO reranker](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00b-plane2-rag-inference-architecture.png?v=11)
+![Query and serving pipeline architecture on OpenShift AI 3.5.7 showing active 5-step path with scalar pre-filter, Milvus chinese BM25 at 3.5 ms, row-aware context cap, 8 GB vLLM 3B vs external 120B NIM refusal gate, stateful MLflow 3.14 audit ledger, and bypassed CPU mMARCO reranker](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/00b-plane2-rag-inference-architecture.png?v=12)
 
-_Figure 1: Unified Query & Serving Pipeline on RHOAI 3.5.6 — scalar company pre-filter, Milvus `chinese` BM25 (3.5 ms), row-aware context cap, 3B vs. 120B refusal boundary, and MLflow 3.14 ledger._
+_Figure 1: Unified Query & Serving Pipeline on RHOAI 3.5.7 — scalar company pre-filter, Milvus `chinese` BM25 (3.5 ms), row-aware context cap, 3B vs. 120B refusal boundary, and MLflow 3.14 ledger._
 
 ---
 
@@ -45,7 +45,7 @@ Auditing **all 60 verbatim answers** on both models (`lab_a3_results.json`) surf
 3. **Cross-Subsidiary & Executive Confabulation (FSI-06, HO-04, HO-15, HO-18):** When search missed the right page, 3B repeatedly substituted adjacent entities instead of refusing. It gave the holding company's NT$1,076.3億元 profit as Cathay United Bank's on FSI-06 and quoted another entity's NT$11.4兆 *(1 兆 = NT$1 trillion)* instead of Cathay SITE's NT$2.4兆 assets on HO-04. It also invented a wrong chairman name on HO-15 and assigned Cathay SITE's CISO to Cathay Life on HO-18. On all four, 120B avoided fabricating a single wrong figure — refusing three outright and answering the disclosed 2025 AUM while declining the missing 2026 target on HO-04.
 4. **The Two Cases Where 120B Failed Too (FSI-04 & HO-06):** Across all 60 questions, 120B made 1 wrong figure on FSI-04 and 1 wrong non-numeric fact on HO-06. On FSI-04, which asked for Cathay Life's 2025 revenue, Docling indexed Cathay Century's p.26 table as `表格#13(TableFormer)` without its subsidiary header; the right p.14 table was also sent second, but the unlabelled p.26 table ranked first and both models used Century's NT$304.22億元. On HO-06, the 520-char trim clipped the CTO row at the bottom, causing *both* models to pick another executive. Even a 120B model struggled when headers were stripped or rows were clipped.
 
-![Real Cathay Financial 2025 Annual Report p.14 and p.26 tables side by side with verbatim 3B vs 120B outputs showing 3B repurposing 54.6 percent and 32.6 percent into a fabricated Bank NPL ratio on HO-44 while 120B refused, plus FSI-08 cured by row-aware trimming](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/08-cathay-pdf-vs-model-proof.png?v=4)
+![Real Cathay Financial 2025 Annual Report p.14 and p.26 tables side by side with verbatim 3B vs 120B outputs showing 3B repurposing 54.6 percent and 32.6 percent into a fabricated Bank NPL ratio on HO-44 while 120B refused, plus FSI-08 cured by row-aware trimming](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/08-cathay-pdf-vs-model-proof.png?v=5)
 
 _Figure 2: Real Cathay 2882 tables (p.14 & p.26) beside verbatim outputs — showing 3B fabricating Bank NPL ratios on HO-44 vs. 120B clean refusal, and how row-aware trimming cured FSI-08._
 
@@ -93,7 +93,7 @@ hits = client.search(col, data=[query], anns_field="sparse_bm25", limit=3,
 
 Figure 3 plots all seven exact-number stages alongside the mMARCO gate audit.
 
-![Symmetric 7-stage Milvus 2.5 retrieval comparison across 48 real Cathay 2882 queries under exact-number matching showing Standard BM25 0%, Dense 35.4%, ICU Hybrid 45.8%, ICU BM25 54.2%, ICU Hybrid plus mMARCO 58.3% at 1157 ms, Chinese BM25 58.3% at 3.5 ms, and Chinese Hybrid plus mMARCO 60.4% at 1174 ms](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07b-milvus-6stage-retrieval.png?v=6)
+![Symmetric 7-stage Milvus 2.5 retrieval comparison across 48 real Cathay 2882 queries under exact-number matching showing Standard BM25 0%, Dense 35.4%, ICU Hybrid 45.8%, ICU BM25 54.2%, ICU Hybrid plus mMARCO 58.3% at 1157 ms, Chinese BM25 58.3% at 3.5 ms, and Chinese Hybrid plus mMARCO 60.4% at 1174 ms](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07b-milvus-6stage-retrieval.png?v=7)
 
 _Figure 3: Symmetric 7-stage retrieval comparison (N = 48 real queries, exact-number Sent-Text Recall@3) — `chinese` BM25 (3.5 ms) matched hybrid reranking at 330× lower latency, while `mMARCO < 2.5` falsely blocked 7/48 valid questions._
 
@@ -133,7 +133,7 @@ Most paired comparisons cleared p < 0.05 under exact two-sided McNemar tests:
 
 Figure 4 summarizes the full 60-question benchmark and context split.
 
-![Stratified 60-question Cathay Financial 2882 benchmark chart comparing all six arms showing 120B Chinese BM25 RAG at 63.3% (38/60) with 1 wrong figure vs 3B Chinese BM25 RAG at 51.7% (31/60) with 15 wrong figures at p=0.00012 and 13 of 15 occurring when search missed or hit traps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07a-scale-vs-retrieval-2x2-hero.png?v=8)
+![Stratified 60-question Cathay Financial 2882 benchmark chart comparing all six arms showing 120B Chinese BM25 RAG at 63.3% (38/60) with 1 wrong figure vs 3B Chinese BM25 RAG at 51.7% (31/60) with 15 wrong figures at p=0.00012 and 13 of 15 occurring when search missed or hit traps](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07a-scale-vs-retrieval-2x2-hero.png?v=9)
 
 _Figure 4: Exact-number 60-question Cathay 2882 benchmark — 120B cut wrong figures from 15 to 1 (p = 0.00012) and wrong facts from 20 to 2 (p = 0.000008)._
 
@@ -190,7 +190,7 @@ Two serving micro-benchmarks clarify where time goes (Figure 6):
 - **Prefix caching helps shared filings only:** Across five questions sharing a 1,400-char system and filing prefix, `--enable-prefix-caching` cut warm Time-to-First-Token (TTFT) **4.79×** from **273.6 ms to 57.1 ms**. Single-turn queries retrieving different chunks share only ~106 system chars and will not see that gain.
 - **Pre-LLM retrieval vs. LLM decode:** Trimming CPU mMARCO cut reranking **2.47×** from 2,821.7 ms to 1,141.6 ms, while `chinese` BM25 drops pre-LLM retrieval to **3.5 ms** — inside [Part 03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)'s 500 ms TTFT SLA. Answered-only LLM latency — prefill plus decode, excluding zero-hit short-circuits — averaged 2,761.0 ms on local 8 GB 3B vs. 763.1 ms on hosted 120B NIM.
 
-![Controlled 5-pass vLLM prefix-caching A/B chart for Llama-3.2-3B on RTX A1000 8 GB showing warm TTFT dropping from 273.6 ms to 57.1 ms (4.79x faster) on a shared 1,400-char filing prefix, plus isolated 2.47x CPU rerank cut](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07c-prefix-cache-ab-latency.png?v=4)
+![Controlled 5-pass vLLM prefix-caching A/B chart for Llama-3.2-3B on RTX A1000 8 GB showing warm TTFT dropping from 273.6 ms to 57.1 ms (4.79x faster) on a shared 1,400-char filing prefix, plus isolated 2.47x CPU rerank cut](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/07c-prefix-cache-ab-latency.png?v=5)
 
 _Figure 6: Controlled 5-pass prefix-caching A/B on RTX A1000 8 GB (4.79× warm TTFT on shared filing context), paired with the isolated 2.47× CPU rerank reduction._
 
@@ -200,9 +200,9 @@ _Figure 6: Controlled 5-pass prefix-caching A/B on RTX A1000 8 GB (4.79× warm T
 
 Every evaluation arm lands in OpenShift AI's managed MLflow 3.14 ledger (`cathay-2882-rag-evals`, Figure 7). All six exact-number arms (`n60v2-*`, `audit_status = current`) sit cleanly at the top with `sent_recall_at_3_pct` blank on No-RAG baselines, while earlier runs remain retained in the same experiment tagged `audit_status = superseded`.
 
-![Live Red Hat OpenShift AI 3.5.6 MLflow 3.14 dashboard showing cathay-2882-rag-evals exact-number 60-question evaluation ledger with all six n60v2 current arms including 120B Chinese BM25 RAG at 63.3 percent and 12 of 12 traps, 3B Chinese BM25 RAG at 51.7 percent and 8 of 12 traps, and blank recall on No-RAG rows](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/03-mlflow-rag-evals.png?v=7)
+![Live Red Hat OpenShift AI 3.5.7 MLflow 3.14 dashboard showing cathay-2882-rag-evals exact-number 60-question evaluation ledger with all six n60v2 current arms including 120B Chinese BM25 RAG at 63.3 percent and 12 of 12 traps, 3B Chinese BM25 RAG at 51.7 percent and 8 of 12 traps, and blank recall on No-RAG rows](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/03-mlflow-rag-evals.png?v=7)
 
-_Figure 7: Live RHOAI 3.5.6 MLflow 3.14 ledger (`cathay-2882-rag-evals`) — showing all six `current` exact-number arms, `real_passed_48` vs. `trap_refused_12`, and blank recall on No-RAG baselines._
+_Figure 7: Live RHOAI 3.5.7 MLflow 3.14 ledger (`cathay-2882-rag-evals`) — showing all six `current` exact-number arms, `real_passed_48` vs. `trap_refused_12`, and blank recall on No-RAG baselines._
 
 Even at 63.3% (38/60) with 12/12 trap refusals, single-pass RAG still stops short of regulated production on its own. Unlabeled table chunks and 520-char trimming capped recall at 58.3%. Meanwhile, raw RAG lacks Taiwan Personal Data Protection Act (PDPA) Article 6 screening — tackled in [Part 07](https://dev.to/michlin0825/sovereign-ai-guardrails-on-openshift-ai-35-nvidia-nemo-guardrails-taiwan-pdpa-art-6-two-1jk7) — and multi-page reconciliation moves to our LangGraph + Model Context Protocol (MCP) agent in [Part 08](https://dev.to/michlin0825/debugging-silent-http-200-failures-in-enterprise-ai-agents-mlflow-314-tracing-langgraph-mcp-4pmp).
 

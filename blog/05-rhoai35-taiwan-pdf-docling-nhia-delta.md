@@ -1,15 +1,15 @@
 ---
 title: "Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG"
 published: true
-description: "Auditing Taiwan NHIA oncology PDFs on OpenShift AI 3.5.6: 87/100 fast TableFormer cells (with original PDF P044 proof), live 9.69 clause-table binding, dual-write metadata, and a controlled 2x2 OCR matrix."
+description: "Auditing Taiwan NHIA oncology PDFs on OpenShift AI 3.5.7: 87/100 fast TableFormer cells (with original PDF P044 proof), live 9.69 clause-table binding, dual-write metadata, and a controlled 2x2 OCR matrix."
 tags: openshift, ai, rag, python
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=8
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/05-cover.png?v=9
 ---
 
 One cell in our index said a cancer drug was not reimbursed. The same cell also gave the score needed to qualify: IC >= 5%. The Markdown was valid, no error was raised, and it went straight into the search index.
 
-Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.6 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), while reading-order table binding and rule retirement closed stale-rule leaks — proven live on Clauses **9.67 and 9.69**, with other update types tested in our harness. On scanned pages, deleting spaces Docling added between Chinese characters restored **5 of 6** searchable clinical phrases (up from **0/6**).
+Auditing Taiwan's National Health Insurance Administration (NHIA) Chapter 9 oncology bulletins on Red Hat OpenShift AI (RHOAI) 3.5.7 exposed where clean pipelines quietly break on clinical documents. A 100-cell hand audit of fast TableFormer found **13 corrupted cells** (87/100 clean), while reading-order table binding and rule retirement closed stale-rule leaks — proven live on Clauses **9.67 and 9.69**, with other update types tested in our harness. On scanned pages, deleting spaces Docling added between Chinese characters restored **5 of 6** searchable clinical phrases (up from **0/6**).
 
 *(Part 05 of our ["Showroom to Bare Metal"](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5) series and Part 2 of our 3-part Sovereign RAG deep dive — written to stand completely on its own.)*
 
@@ -27,7 +27,7 @@ Textbook fixed-character RAG pipelines assume documents are flat, static prose. 
 
 > **Testbed & Context at a Glance**
 >
-> - Platform & Worker Stack: Built on the RHOAI 3.5.6 Kubeflow Pipelines v2 (KFP v2) plane from [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) using our UBI 9.7 worker (`rag-worker:ubi9`), Docling 2.159.2, Tesseract 5, Granite 278M, and Milvus 2.5.27. The 4-step DAG runs Stage 1 triage, Stage 2 per-page OCR and Docling parsing, Stage 3 embedding and Milvus upsert, and Stage 4 verification and MLflow logging on an 8 vCPU / 52 GB Single Node OpenShift (SNO) 4.20 lab below Red Hat's 32 vCPU / 128 GiB minimum.
+> - Platform & Worker Stack: Built on the RHOAI 3.5.7 Kubeflow Pipelines v2 (KFP v2) plane from [Part 04](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) using our UBI 9.7 worker (`rag-worker:ubi9`), Docling 2.159.2, Tesseract 5, Granite 278M, and Milvus 2.5.27. The 4-step DAG runs Stage 1 triage, Stage 2 per-page OCR and Docling parsing, Stage 3 embedding and Milvus upsert, and Stage 4 verification and MLflow logging on an 8 vCPU / 52 GB Single Node OpenShift (SNO) 4.20 lab below Red Hat's 32 vCPU / 128 GiB minimum.
 > - Healthcare Corpus Used as Workload: Untouched public Taiwan NHIA Chapter 9 oncology rules (`nhia-sec9-1151123.pdf`, 109 pages, Republic of China [ROC] date 115/11/23 / 2026-11-23) plus December 2026 Clause 9.67 Ponatinib amendment and price bulletins (`nhia-amend-967-v2-1160101.pdf`, `nhia-price-967-v2-1160101.pdf`, effective 116/01/01 / 2027-01-01). We also rasterized Chapter 9 page 1 at 200 and 300 DPI for controlled OCR testing.
 
 Before diving into each failure mode, the table below separates live cluster proofs from our stand-in harness — a local mock-Milvus Python suite in `15-test-ingestion-lifecycle.py` — and unbuilt production safeguards, all backed by our committed run receipt `lab_a3_results.json`:
@@ -68,7 +68,7 @@ Yet fast TableFormer bled `IC≧5%` vertically into P044 and wrote this exact ro
 
 That single cell tells a downstream LLM that atezolizumab is not reimbursed for P044 while simultaneously supplying the qualification score (`IC >= 5%`) from an adjacent indication. Figure 1 puts the original 300-DPI PDF crop of page 52 directly beside the corrupted Milvus output so the parser defect is unmistakable.
 
-![Real 300-DPI crop of NHIA Chapter 9 page 52 showing row P044 Column 5 atezolizumab reading solely Not Reimbursed in the source PDF while fast TableFormer bled IC >= 5 percent from neighboring rows P042 and P041 into the live Milvus Markdown chunk](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-p044-tableformer-proof.png?v=2)
+![Real 300-DPI crop of NHIA Chapter 9 page 52 showing row P044 Column 5 atezolizumab reading solely Not Reimbursed in the source PDF while fast TableFormer bled IC >= 5 percent from neighboring rows P042 and P041 into the live Milvus Markdown chunk](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-p044-tableformer-proof.png?v=3)
 
 _Figure 1: Source PDF ground truth vs. live Milvus output on page 52 — the PDF states atezolizumab is not reimbursed for P044, while fast TableFormer merged `IC >= 5%` from adjacent rows._
 
@@ -104,7 +104,7 @@ CLAUSE_RE = re.compile(
 
 Grouping page blocks by `(orig_pg, cur_clause, cur_sec, was_ocr)` binds every numbered sub-item (1) and (2) strictly to its parent `clause_id` and repeats that parent header on continuation chunks. Our regression test CLAUSE-01 in `15-test-ingestion-lifecycle.py` confirms that 9.1.1. and 9.67. match while 9.5 g/dL, 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, and 9.0 個月 are all rejected. Figure 2 shows the three page-1 drug clauses cleanly isolated with their exact indication-scoped limits.
 
-![Real 300-DPI crops of NHIA Chapter 9 page 1 isolating 9.1.1 Exemestane early adjuvant 3-year limit from neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole extended 2.5 mg 4-year limits with trailing-dot regex](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=5)
+![Real 300-DPI crops of NHIA Chapter 9 page 1 isolating 9.1.1 Exemestane early adjuvant 3-year limit from neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole extended 2.5 mg 4-year limits with trailing-dot regex](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=6)
 
 _Figure 2: Real 300-DPI crops of `nhia-sec9-1151123.pdf` page 1 — trailing-dot clause splitting isolates indication-scoped limits for 9.1.1, 9.1.2, and 9.1.3 cleanly._
 
@@ -122,7 +122,7 @@ Real bounding boxes on `nhia-amend-967-v2-1160101.pdf` revealed a sharp layout c
 
 Figure 3 shows the real 250-DPI two-column amendment and companion price schedule processed by those controls.
 
-![Real 250-DPI crops of NHIA 9.67 Ponatinib two-column comparison table and companion drug price schedule showing dynamic header column cut keeping left revised column and per-row 116/01/01 date lock on BC27269100](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=7)
+![Real 250-DPI crops of NHIA 9.67 Ponatinib two-column comparison table and companion drug price schedule showing dynamic header column cut keeping left revised column and per-row 116/01/01 date lock on BC27269100](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c7-nhia-967-spatial-cut.png?v=8)
 
 _Figure 3: Real 250-DPI crops of the NHIA 9.67 amendment and price bulletin — dynamic 原給付規定 header cutting drops repealed rules while per-row parsing locks 116/01/01 on BC27269100._
 
@@ -217,7 +217,7 @@ Keep one benchmark boundary in mind: rasterizing a clean digital PDF is a best-c
 
 Figure 5 compares all four controlled runs alongside both takeaways.
 
-![Controlled 2x2 Traditional Chinese OCR benchmark comparing 200 DPI vs 300 DPI across Direct Tesseract and Docling Pipeline on real NHIA Chapter 9 page 1 showing CJK space stripping lifting Docling from 0 to 5 of 6 clinical phrases and no clear DPI gain on single-page digits](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=6)
+![Controlled 2x2 Traditional Chinese OCR benchmark comparing 200 DPI vs 300 DPI across Direct Tesseract and Docling Pipeline on real NHIA Chapter 9 page 1 showing CJK space stripping lifting Docling from 0 to 5 of 6 clinical phrases and no clear DPI gain on single-page digits](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/05-nhia-ocr-dpi-hero.png?v=7)
 
 _Figure 5: Controlled 2×2 OCR matrix on NHIA Chapter 9 page 1 (989 chars, 118 digits — mostly dates) showing the 0/6 to 5/6 CJK space-strip lift and mixed single-page DPI results._
 

@@ -1,5 +1,5 @@
 # Lab A3 (Sovereign zh-TW RAG — FSC + NHIA) — Lean 8 vCPU RHOAI 3.5 Operator
-# Verified against live OCP 4.20 SNO packagemanifests + RHOAI 3.5.6 (eus-3.5)
+# Verified against live OCP 4.20.43 SNO packagemanifests + RHOAI 3.5.7 (eus-3.5)
 # Reclaims +1,425m idle CPU vs default 500m x 3 rhods-operator requests
 ---
 apiVersion: v1
@@ -22,7 +22,7 @@ metadata:
 spec:
   channel: eus-3.5
   installPlanApproval: Manual
-  startingCSV: rhods-operator.3.5.6
+  startingCSV: rhods-operator.3.5.7
   name: rhods-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace

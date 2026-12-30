@@ -1,6 +1,6 @@
-# Lab A3 — Sovereign Enterprise RAG (zh-TW) on Red Hat OpenShift AI 3.5.6
+# Lab A3 — Sovereign Enterprise RAG (zh-TW) on Red Hat OpenShift AI 3.5.7
 
-Modular, declarative, zero-secret manifests, evaluation harnesses, and committed telemetry adapted from Red Hat Summit 2026's **[rhpds/intelligent-apps-python-rag-showroom](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[rhpds/lb1768-intelligent-apps-rag-automation](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)**, hardened on **OpenShift 4.20 SNO (ESXi 8 GPU passthrough) + Red Hat OpenShift AI 3.5.6 (`eus-3.5`) + Milvus 2.5.27 + 1× NVIDIA RTX A1000 (8 GB / 50 W)**.
+Modular, declarative, zero-secret manifests, evaluation harnesses, and committed telemetry adapted from Red Hat Summit 2026's **[rhpds/intelligent-apps-python-rag-showroom](https://github.com/rhpds/intelligent-apps-python-rag-showroom)** (`summit-2026` / `lb1758-1.0.3`) and **[rhpds/lb1768-intelligent-apps-rag-automation](https://github.com/rhpds/lb1768-intelligent-apps-rag-automation)**, hardened on **OpenShift 4.20.43 SNO (ESXi 8 GPU passthrough) + Red Hat OpenShift AI 3.5.7 (`eus-3.5`) + Milvus 2.5.27 + 1× NVIDIA RTX A1000 (8 GB / 50 W)**.
 
 - **Part 04 (Ingestion Control Plane — Purely Infra):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://dev.to/michlin0825/building-sovereign-zh-tw-rag-on-openshift-ai-35-aws-bedrock-reality-check-5-bare-metal-scars--4p8k) · [Markdown source](../../blog/04-rhoai35-sovereign-zhtw-rag-platform-scars.md)
 - **Part 05 (Document Parsing & Temporal Lifecycle — Healthcare NHIA):** [Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG](https://dev.to/michlin0825/taming-real-taiwan-pdfs-for-sovereign-rag-docling-tableformer-0-byte-cpa-ocr-nhia-clause-402) · [Markdown source](../../blog/05-rhoai35-taiwan-pdf-docling-nhia-delta.md)
@@ -54,7 +54,7 @@ Modular, declarative, zero-secret manifests, evaluation harnesses, and committed
 
 | File | Purpose |
 | :--- | :--- |
-| `00-rhoai-operator.yaml` | Installs `rhods-operator` (`eus-3.5`, 3.5.6) tuned to 25m CPU for 8 vCPU SNO |
+| `00-rhoai-operator.yaml` | Installs `rhods-operator` (`eus-3.5`, 3.5.7) tuned to 25m CPU for 8 vCPU SNO |
 | `01-rhoai-dsc.yaml` | Lean 4-component `DataScienceCluster` v2 (`dashboard`, `kserve`, `aipipelines`, `mlflowoperator` = `Managed`) |
 | `02-mlflow-and-gpu-profile.yaml` | Embedded MLflow 3.14.0 (25m CPU, LVMS PVC) + `HardwareProfile/nvidia-rtx-a1000-8gb` |
 | `03-minio-s3-and-buckets.yaml` | ClusterIP-only MinIO S3 (`quay.io/rhpds/minio`, zero public Route), bucket split (`s3://s3-a3-rag-docs` vs. `s3://pipelines`), and dedicated `1 Gi` `minio-queue` PVC (`/var/lib/minio-queue`) |

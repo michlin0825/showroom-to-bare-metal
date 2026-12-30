@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lab A3 \u2014 Sovereign zh-TW Enterprise RAG KFP v2 Pipeline Compiler & Uploader.
 Compiles a 4-step parameterized KFP v2 DAG (`sovereign-zhtw-rag-ingest`) using our
-UBI 9 Non-PRC-weight `rag-worker:ubi9` image and uploads it to RHOAI 3.5.6 DSPA:
+UBI 9 Non-PRC-weight `rag-worker:ubi9` image and uploads it to RHOAI 3.5.7 DSPA:
   1. download_and_triage       : Fetch S3 PDF, SHA-256 doc_hash, dynamic ticker/year, per-page scan triage
   2. docling_parse_normalize   : True per-page OCR (Tesseract chi_tra+eng), CJK OCR space strip,
                                  TableFormer + repeated headers, dynamic NHIA column divider,
