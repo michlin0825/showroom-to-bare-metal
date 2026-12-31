@@ -86,7 +86,7 @@ Header-preserving chunk splits are built and verified in `10-compile-kfp-pipelin
 Even on clean prose pages with zero tables, oncology manuals create a hazard rarely seen in financial filings: **multiple high-cost drugs share one page with distinct, indication-scoped limits**. Page 1 of `nhia-sec9-1151123.pdf` packs three Aromatase Inhibitors into 28 lines:
 
 - 9.1.1. Exemestane: For early-stage, high-risk ER+ adjuvant therapy after at least 2 years of tamoxifen, usage must not exceed **3 years** (不得超過三年) and cannot combine with tamoxifen or another aromatase inhibitor.
-- 9.1.2. Anastrozole (five lines below): Duration should not exceed **5 years** in principle (以不超過五年為原則), with a specific clinical note for patients at high risk of thrombosis or endometrial hyperplasia.
+- 9.1.2. Anastrozole (immediately below): Duration should not exceed **5 years** in principle (以不超過五年為原則), with a specific clinical note for patients at high risk of thrombosis or endometrial hyperplasia.
 - 9.1.3. Letrozole (bottom of page 1): For extended adjuvant therapy after 5 years of tamoxifen, maximum daily dose is **2.5 mg** and usage must not exceed **4 years** (不得超過四年).
 
 Fixed-character chunkers slice straight across those headings, blending Anastrozole's 5-year limit or Letrozole's 4-year extended limit into Exemestane's chunk. Early regex prototypes failed in two ways: matching only `9\.\d+` truncated 9.1.1 down to 9.1, and accepting a bare space after the number falsely matched line-wrapped lab thresholds like 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, or durations like 9.0 個月.
@@ -102,11 +102,11 @@ CLAUSE_RE = re.compile(
 )
 ```
 
-Grouping page blocks by `(orig_pg, cur_clause, cur_sec, was_ocr)` binds every numbered sub-item (1) and (2) strictly to its parent `clause_id` and repeats that parent header on continuation chunks. Our regression test CLAUSE-01 in `15-test-ingestion-lifecycle.py` confirms that 9.1.1. and 9.67. match while 9.5 g/dL, 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, and 9.0 個月 are all rejected. Figure 2 shows the three page-1 drug clauses cleanly isolated with their exact indication-scoped limits.
+Grouping page blocks by `(orig_pg, cur_clause, cur_sec, was_ocr)` binds every numbered sub-item (1) and (2) strictly to its parent `clause_id` and repeats that parent header on continuation chunks. Our regression test CLAUSE-01 in `15-test-ingestion-lifecycle.py` confirms that 9.1.1. and 9.67. match while 9.5 g/dL, 9.5 ng/mL, 9.3 U/L, 9.5 公克/dL, and 9.0 個月 are all rejected. Figure 2 maps that exact page-1 boundary — contrasting a fixed-character window that bleeds 9.1.1 into 9.1.2 against the three isolated Milvus chunks produced by `CLAUSE_RE`.
 
-![Real 300-DPI crops of NHIA Chapter 9 page 1 isolating 9.1.1 Exemestane early adjuvant 3-year limit from neighboring 9.1.2 Anastrozole 5-year and 9.1.3 Letrozole extended 2.5 mg 4-year limits with trailing-dot regex](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=6)
+![Real 300-DPI crop of NHIA Chapter 9 page 1 contrasting a naive fixed-character window bleeding 9.1.1 Exemestane into 9.1.2 Anastrozole against three isolated Milvus chunks for 9.1.1, 9.1.2, and 9.1.3 split cleanly by trailing-dot regex](https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/a3/pdf-c4-nhia-exemestane.png?v=7)
 
-_Figure 2: Real 300-DPI crops of `nhia-sec9-1151123.pdf` page 1 — trailing-dot clause splitting isolates indication-scoped limits for 9.1.1, 9.1.2, and 9.1.3 cleanly._
+_Figure 2: Real 300-DPI crop of `nhia-sec9-1151123.pdf` page 1 showing fixed-window bleed across 9.1.1 and 9.1.2 versus three isolated Milvus chunks split cleanly by trailing-dot regex._
 
 ---
 
