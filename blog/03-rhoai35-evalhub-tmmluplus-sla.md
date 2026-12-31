@@ -4,7 +4,7 @@ published: true
 description: "Live OpenShift AI 3.5.7 EvalHub silent null-verdict bug, Two-CA TLS fix, 411-question Taiwan law eval (3B FP16/INT8 vs 120B thinking), 30.15s Gold 20K quota wall, steady-state vs start-up burst concurrency (C=12..24), and 15-min soak."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=6
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=7
 ---
 
 A green health check proves an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
