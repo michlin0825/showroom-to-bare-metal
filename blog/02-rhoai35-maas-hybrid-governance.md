@@ -333,7 +333,7 @@ In **[Post #03](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-e
 
 Have you tested early-disconnect streaming behavior or separated gateway CPU overhead from GPU queue latency on your own AI gateway? Share your field notes in the comments.
 
-**Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5 ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
+**Series Navigation:** **[<- Previous: Post #01 — OpenShift AI 3.5 on an 8 GB GPU](https://dev.to/michlin0825/running-red-hat-openshift-ai-35-on-an-8-gb-gpu-free-esxi-8-6-production-battle-scars-cloud-jd5)** · *Part 02 (You are here)* · **[Next: Post #03 — Testing AI Readiness Beyond the Demo on OpenShift AI 3.5 ->](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/02-maas-hybrid-governance/)

@@ -249,7 +249,7 @@ With all six silent data-integrity bugs closed and our ingestion control plane a
 
 When hardening RAG ingestion on Kubernetes, which silent failure bit your team first — dropped webhook events, write-order corruption during retries, or broad pipeline-runner RBAC? Share your experience in the comments.
 
-**Series Navigation:** **[<- Previous: Post #03 — Where AI Readiness Gates Fail on OpenShift AI 3.5](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)** · *Part 04 (You are here)* · **[Next: Post #05 — Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG ->](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk)**
+**Series Navigation:** **[<- Previous: Post #03 — Testing AI Readiness Beyond the Demo on OpenShift AI 3.5](https://dev.to/michlin0825/proving-ai-readiness-on-an-8-gb-gpu-evalhub-taiwan-tmmlu-3b-vs-120b-bare-metal-concurrency-nel)** · *Part 04 (You are here)* · **[Next: Post #05 — Valid Markdown, Wrong Medicine: Auditing Healthcare PDFs for RAG ->](https://dev.to/michlin0825/valid-markdown-wrong-medicine-auditing-healthcare-pdfs-for-rag-20fk)**
 
 ### Full Retina Edition & Declarative Manifests
 - **Full Retina Edition (GitHub Pages):** [Sovereign RAG on OpenShift AI 3.5: Six Silent Bugs That Corrupt Your Index](https://michlin0825.github.io/showroom-to-bare-metal/track-a/04-sovereign-zhtw-rag-platform/)

@@ -1,10 +1,10 @@
 ---
-title: "Where AI Readiness Gates Fail on OpenShift AI 3.5"
+title: "Testing AI Readiness Beyond the Demo on OpenShift AI 3.5"
 published: true
 description: "Live OpenShift AI 3.5.7 EvalHub silent null-verdict bug, Two-CA TLS fix, 411-question Taiwan law eval (3B FP16/INT8 vs 120B thinking), 30.15s Gold 20K quota wall, steady-state vs start-up burst concurrency (C=12..24), and 15-min soak."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=7
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/03-cover.png?v=9
 ---
 
 A green health check proves an AI gateway is online, not that models pass compliance exams or hold latency under load. Most proofs of concept stop at ten English questions and a five-second burst.
@@ -303,5 +303,5 @@ Which pre-launch AI readiness trap hit your team first — a silent null verdict
 **Series Navigation:** **[<- Previous: Post #02 — Where Token Limits Break: Governing Hybrid AI on OpenShift AI 3.5](https://dev.to/michlin0825/governing-hybrid-ai-on-openshift-ai-35-maas-token-limits-gateway-api-cloud-burst-failover-104i)** · *Part 03 (You are here)* · **[Next: Post #04 — Six Silent Bugs That Corrupt Your RAG Index ->](https://dev.to/michlin0825/sovereign-rag-on-openshift-ai-35-six-silent-bugs-that-corrupt-your-index-gb6)**
 
 ### Full Retina Edition & Declarative Manifests
-- **Full Retina Edition (GitHub Pages):** [Where AI Readiness Gates Fail on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
+- **Full Retina Edition (GitHub Pages):** [Testing AI Readiness Beyond the Demo on OpenShift AI 3.5](https://michlin0825.github.io/showroom-to-bare-metal/track-a/03-evalhub-tmmluplus-sla/)
 - **Reproducible Code & Manifests:** All YAML manifests, EvalHub JSON jobs, Python harnesses, live pod CPU trace (`lab_a2_steady_cpu.log`), and raw JSON telemetry (`lab_a2_evalhub_gate.json`, `lab_a2_tmmluplus_411.json`, `lab_a2_concurrency_v2.json`, `lab_a2_steady_c12..24.json`, `lab_a2_quota_collision.json`, `lab_a2_thermal_soak.json`) live in **[`manifests/lab-a2/`](https://github.com/michlin0825/showroom-to-bare-metal/tree/main/manifests/lab-a2)**.

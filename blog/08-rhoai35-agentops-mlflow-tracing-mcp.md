@@ -4,7 +4,7 @@ published: true
 description: "Sovereign Financial AgentOps on Red Hat OpenShift AI 3.5.7: 28.6% to 100.0% across 7 financial dev cases, 10/10 adversarial concurrency and DB-ownership checks, PostgreSQL 16 TLSv1.3 SIGKILL HITL, and fail-open MLflow 3.14 tracing with 0 MiB added GPU VRAM."
 tags: openshift, ai, devops, kubernetes
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/08-cover.png?v=5
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/08-cover.png?v=7
 ---
 
 Every infrastructure dashboard glows green and every API call returns HTTP 200 OK. Yet Tuesday morning arrives, and an analyst finds a financial assistant handed exact revenue and cost still drifted gross margin to 58.73% instead of 58.66% — a +7 bps error. Worse, it approved a 1,000× currency-unit drop from thousands to single dollars as "essentially correct" without raising an alert.

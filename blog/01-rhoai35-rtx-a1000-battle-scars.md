@@ -4,7 +4,7 @@ published: true
 description: "Six declarative on-premises OpenShift AI 3.5.6 fixes plus a live FP16 vs. Red Hat W8A8-INT8 benchmark (28.02 to 41.95 tok/s, +2.58 GiB KV cache) through a ClusterIP Gateway API HTTPRoute."
 tags: openshift, ai, kubernetes, llm
 series: "Showroom to Bare Metal"
-cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=6
+cover_image: https://raw.githubusercontent.com/michlin0825/showroom-to-bare-metal/main/assets/covers/01-cover.png?v=8
 ---
 
 Red Hat's workshop model wouldn't start on our GPU. It needed 2.14 GiB of cache memory, and we had 0.43. That was the first of six things that broke when we moved a cloud AI workshop onto one $3,000 machine.
